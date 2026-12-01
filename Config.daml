@@ -27,6 +27,7 @@
 				<group id="DuckDBGeoparquet_Group2" caption="GeoParquet" appearsOnAddInTab="false" keytip="M">
 					<labelControl refID="DuckDBGeoparquet_OvertureMapDescription" />
 					<button refID="DuckDBGeoparquet_Views_WizardDockpane_ShowButton" size="large" />
+					<button refID="DuckDBGeoparquet_ShowSettingsButton" size="large" />
 				</group>
 				<group id="DuckDBGeoparquet_Group_Overture" caption="Overture Maps" appearsOnAddInTab="false" keytip="T">
 					<button refID="DuckDBGeoparquet_DownloadOvertureButton" size="large" />
@@ -96,6 +97,11 @@
                         Open the GeoParquet Data Loader focused on your saved custom sources
 						<disabledText>Unable to launch GeoParquet Data Loader at this time</disabledText></tooltip>
 				</button>
+				<button id="DuckDBGeoparquet_ShowSettingsButton" caption="Settings" className="DuckDBGeoparquet.Views.ShowSettingsButton" loadOnClick="true" smallImage="Images\GeoParquetSettings16.png" largeImage="Images\GeoParquetSettings32.png" keytip="I" extendedCaption="GeoParquet Add-in Settings">
+					<tooltip heading="GeoParquet Settings">
+                        Proxy and DuckDB memory settings for GeoParquet downloads. Changes apply when you click OK.
+						<disabledText>Unable to open GeoParquet Settings at this time</disabledText></tooltip>
+				</button>
 				<button id="DuckDBGeoparquet_NenaGdbButton" caption="NENA File GDB" className="DuckDBGeoparquet.Views.NenaGdbButton" loadOnClick="true" smallImage="Images\FolderWithGISData16.png" largeImage="Images\FolderWithGISData32.png" keytip="W" extendedCaption="Build a NENA NG9-1-1 File Geodatabase from a NENA GeoPackage">
 					<tooltip heading="NENA File Geodatabase">
                         Load a statewide NENA GeoPackage into NENA's v3.0 file geodatabase template. Fields the export report lists as empty (agency-owned or missing in the source) are allowed empty, never filled in.
@@ -128,6 +134,14 @@
 					<content className="DuckDBGeoparquet.Views.MfcDockpaneView" />
 				</dockPane>
 			</dockPanes>
+			<propertySheets>
+				<!-- The sheet is framework-created and modal; values commit on OK. -->
+				<insertSheet id="DuckDBGeoparquet_SettingsSheet" caption="GeoParquet Settings">
+					<page id="DuckDBGeoparquet_SettingsPage" caption="Proxy and Memory" className="DuckDBGeoparquet.Views.SettingsPageViewModel">
+						<content className="DuckDBGeoparquet.Views.SettingsPageView" />
+					</page>
+				</insertSheet>
+			</propertySheets>
 		</insertModule>
 	</modules>
 	<categories>
