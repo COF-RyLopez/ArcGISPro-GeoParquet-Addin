@@ -481,7 +481,7 @@ namespace DuckDBGeoparquet.Views
         public string SelectedCompression
         {
             get => _selectedCompression;
-            set => SetProperty(ref _selectedCompression, value);
+            set { if (SetProperty(ref _selectedCompression, value)) PersistAddinSettings(refreshNetwork: false); }
         }
 
         public const string GeoParquetVersion1xOption = "1.x (default)";
@@ -491,7 +491,7 @@ namespace DuckDBGeoparquet.Views
         public string SelectedGeoParquetVersion
         {
             get => _selectedGeoParquetVersion;
-            set => SetProperty(ref _selectedGeoParquetVersion, value);
+            set { if (SetProperty(ref _selectedGeoParquetVersion, value)) PersistAddinSettings(refreshNetwork: false); }
         }
 
         public List<string> GeoParquetVersionOptions => new List<string>
@@ -508,7 +508,7 @@ namespace DuckDBGeoparquet.Views
         public bool AddSourceProvenanceFields
         {
             get => _addSourceProvenanceFields;
-            set => SetProperty(ref _addSourceProvenanceFields, value);
+            set { if (SetProperty(ref _addSourceProvenanceFields, value)) PersistAddinSettings(refreshNetwork: false); }
         }
 
         private bool _saveToFileGeodatabase;
@@ -518,7 +518,10 @@ namespace DuckDBGeoparquet.Views
             set
             {
                 if (SetProperty(ref _saveToFileGeodatabase, value))
+                {
                     (BrowseFileGeodatabaseCommand as RelayCommand)?.RaiseCanExecuteChanged();
+                    PersistAddinSettings(refreshNetwork: false);
+                }
             }
         }
 
@@ -526,11 +529,18 @@ namespace DuckDBGeoparquet.Views
         public string FileGeodatabasePath
         {
             get => _fileGeodatabasePath;
-            set => SetProperty(ref _fileGeodatabasePath, value);
+            set { if (SetProperty(ref _fileGeodatabasePath, value)) PersistAddinSettings(refreshNetwork: false); }
         }
 
         // Available compression options for binding
-        public List<string> CompressionOptions => new List<string> { "ZSTD", "SNAPPY", "GZIP" };
+        public List<string> CompressionOptions => new List<string>(AddinSettings.CompressionOptions);
+
+        /// <summary>Folder the user browsed to for downloads; null follows the default per-release folder.</summary>
+        private string _customDataOutputPath;
+
+        /// <summary>Download folder: the remembered custom folder, else the default for the current release.</summary>
+        private string ResolveDataOutputPath() =>
+            AddinSettings.ResolveDataOutputPath(_customDataOutputPath, DeterminedDefaultMfcBasePath, LatestRelease);
 
         private bool _loadingAddinSettings;
 
@@ -607,6 +617,14 @@ namespace DuckDBGeoparquet.Views
                 HttpProxyPassword = settings.HttpProxyPassword ?? string.Empty;
                 MemoryLimit = settings.EffectiveMemoryLimit;
                 MaxMemory = settings.EffectiveMaxMemory;
+                // Save preferences survive Finish and restarts.
+                _customDataOutputPath = settings.CustomDataOutputPath;
+                SelectedCompression = settings.EffectiveCompression;
+                if (GeoParquetVersionOptions.Contains(settings.GeoParquetVersion ?? string.Empty))
+                    SelectedGeoParquetVersion = settings.GeoParquetVersion;
+                AddSourceProvenanceFields = settings.AddSourceProvenanceFields;
+                SaveToFileGeodatabase = settings.SaveToFileGeodatabase;
+                FileGeodatabasePath = settings.FileGeodatabasePath;
                 RefreshDetectedProxyDisplay(settings);
             }
             catch (Exception ex)
@@ -619,7 +637,7 @@ namespace DuckDBGeoparquet.Views
             }
         }
 
-        private void PersistAddinSettings()
+        private void PersistAddinSettings(bool refreshNetwork = true)
         {
             if (_loadingAddinSettings)
                 return;
@@ -630,9 +648,17 @@ namespace DuckDBGeoparquet.Views
                 HttpProxyUsername = HttpProxyUsername,
                 HttpProxyPassword = HttpProxyPassword,
                 MemoryLimit = MemoryLimit,
-                MaxMemory = MaxMemory
+                MaxMemory = MaxMemory,
+                CustomDataOutputPath = _customDataOutputPath,
+                Compression = SelectedCompression,
+                GeoParquetVersion = SelectedGeoParquetVersion,
+                AddSourceProvenanceFields = AddSourceProvenanceFields,
+                SaveToFileGeodatabase = SaveToFileGeodatabase,
+                FileGeodatabasePath = FileGeodatabasePath
             };
             AddinSettingsStore.Save(settings);
+            if (!refreshNetwork)
+                return;
             ReleaseValidator.RefreshHttpClient();
             RefreshDetectedProxyDisplay(settings);
 

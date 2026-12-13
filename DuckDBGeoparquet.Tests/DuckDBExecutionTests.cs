@@ -20,13 +20,9 @@ namespace DuckDBGeoparquet.Tests
         }
         private void Sql(string sql) { using var command = _connection.CreateCommand(); command.CommandText = sql; command.ExecuteNonQuery(); }
         private object Scalar(string sql) { using var command = _connection.CreateCommand(); command.CommandText = sql; return command.ExecuteScalar(); }
-        private void Spatial()
-        {
-            try { Sql("LOAD spatial"); }
-            catch (DuckDBException) { Sql("INSTALL spatial; LOAD spatial"); }
-        }
+        private void Spatial() => TestSpatialExtension.Load(_connection);
 
-        [Fact]
+        [SkippableFact]
         public void ExportRoundTrip_PreservesRoadSourceAndQuotedPath()
         {
             Spatial();
@@ -46,7 +42,7 @@ namespace DuckDBGeoparquet.Tests
 
         }
 
-        [Fact]
+        [SkippableFact]
         public void CustomSource_RenamedGeometryColumn_ProbesAndLoads()
         {
             Spatial();
@@ -76,7 +72,7 @@ namespace DuckDBGeoparquet.Tests
             Assert.Equal(0L, Convert.ToInt64(Scalar("SELECT count(*) FROM current_table")));
         }
 
-        [Fact]
+        [SkippableFact]
         public void CustomSource_WkbGeometryColumn_ProbesAndLoads()
         {
             Spatial();
@@ -99,7 +95,7 @@ namespace DuckDBGeoparquet.Tests
             Assert.Equal("POINT (-119 36)", Scalar("SELECT ST_AsText(geometry) FROM current_table"));
         }
 
-        [Theory]
+        [SkippableTheory]
         [InlineData("12 Main St", 0.0001, 1)]
         [InlineData("12 1/2 Main St", 0, 0)]
         [InlineData("123 Main St", 0, 0)]
@@ -116,7 +112,7 @@ namespace DuckDBGeoparquet.Tests
             Assert.Equal(expected, Convert.ToInt64(Scalar("SELECT count(*) FROM gers_accepted")));
         }
 
-        [Theory]
+        [SkippableTheory]
         [InlineData("12 Main St Apt 2", 0)]
         [InlineData("12 Main St Apt 3", 1)]
         public void AddressMatching_RequiresMatchingUnit(string address, long expected)
@@ -129,7 +125,7 @@ namespace DuckDBGeoparquet.Tests
             Assert.Equal(expected, Convert.ToInt64(Scalar("SELECT count(*) FROM gers_accepted")));
         }
 
-        [Theory]
+        [SkippableTheory]
         [InlineData(179.9999, 0, -179.9999, 0)]
         [InlineData(0, 89.9999, 180, 89.9999)]
         public void AddressMatching_HandlesDatelineAndPolarDistances(double x, double y, double candidateX, double candidateY)
@@ -143,7 +139,7 @@ namespace DuckDBGeoparquet.Tests
             Assert.InRange(Convert.ToDouble(Scalar("SELECT distance_m FROM gers_accepted")), 20, 25);
         }
 
-        [Fact]
+        [SkippableFact]
         public async Task LocalSearch_FindsFullAddressWithPostalCity()
         {
             Spatial();
@@ -151,13 +147,13 @@ namespace DuckDBGeoparquet.Tests
             Sql(GeoParquetSql.BuildCopyCommand("SELECT '12' number, 'Main St' street, 'Fresno' postal_city, 'CA' region, '93721' postcode, ST_Point(-119,36) geometry", file));
             using var manager = new DuckDBManager();
             manager.Connection.Open();
-            using (var command = manager.Connection.CreateCommand()) { command.CommandText = "LOAD spatial"; command.ExecuteNonQuery(); }
+            TestSpatialExtension.Load(manager.Connection);
             var candidates = await manager.RunAsync(() => new GeocoderEngine(manager).SearchAddressCandidatesAsync(file, "12 main st fresno ca 93721"));
             Assert.Single(candidates);
             Assert.NotNull(GeocodeAcceptance.Evaluate("12 Main St, Fresno CA 93721", candidates).Match);
         }
 
-        [Fact]
+        [SkippableFact]
         public void ExplicitCatalogFiles_ReadOnlySelectedAssets()
         {
             Spatial();

@@ -54,18 +54,21 @@ namespace DuckDBGeoparquet.Services
 
         /// <summary>
         /// Human name for a snapshot folder, e.g. "OSM — 2026-11-22 04:34" or
-        /// "Overture 2026-11-18.0 — 2026-11-22 04:34" (UTC, same stamp as the
-        /// folder). Pre-provider-tag folders ({release}_{stamp}_{hash}) read as
-        /// Overture; unrecognized names return unchanged.
+        /// "Overture 2026-11-18.0 — 2026-11-22 04:34". Folder stamps are UTC so
+        /// they sort and stay portable; the label shows them in <paramref name="displayZone"/>
+        /// (the user's local time zone by default). Pre-provider-tag folders
+        /// ({release}_{stamp}_{hash}) read as Overture; unrecognized names return unchanged.
         /// </summary>
-        public static string DescribeFolder(string folderName)
+        public static string DescribeFolder(string folderName, TimeZoneInfo displayZone = null)
         {
             if (string.IsNullOrWhiteSpace(folderName)) return folderName;
             string[] parts = folderName.Split('_');
             int stampIndex = Array.FindIndex(parts, p => p.Length == 14 && p.All(char.IsDigit));
             if (stampIndex < 1 || !DateTime.TryParseExact(parts[stampIndex], "yyyyMMddHHmmss",
-                    System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var stamp))
+                    System.Globalization.CultureInfo.InvariantCulture,
+                    System.Globalization.DateTimeStyles.AssumeUniversal | System.Globalization.DateTimeStyles.AdjustToUniversal, out var stampUtc))
                 return folderName;
+            var stamp = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(stampUtc, DateTimeKind.Utc), displayZone ?? TimeZoneInfo.Local);
 
             string label;
             if (Regex.IsMatch(parts[0], ReleasePattern))

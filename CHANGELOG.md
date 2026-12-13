@@ -23,6 +23,16 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 - DuckDB `httpfs` now applies `http_proxy`, `http_proxy_username`, and `http_proxy_password` so S3 and Overture reads work behind corporate proxies. The Windows system proxy is auto-detected for the Overture S3 URL (`WebRequest.GetSystemWebProxy` / WinHTTP); an optional manual proxy can be set under Add-in Settings. Proxy passwords are never written to logs.
 - `memory_limit` and `max_memory` are configurable in Add-in Settings (defaults remain `2GB` / `4GB`).
 
+### Fixed
+- **Add to map right after a project opens.** The Data Loader no longer requires clicking the map first: when ArcGIS Pro hasn't marked a map view active yet, the download uses the active or first open map pane. Errors found before a download starts (no map, bad area, bad filter) now switch to the Status tab instead of appearing on a hidden status line.
+- **Save preferences survive Finish and restarts.** Output folder, compression, GeoParquet version, file geodatabase choice and "Show source and edit links" are stored in the add-in settings file; only the download area and theme selection reset after a run. A browsed output folder is remembered; browsing back to the default folder makes it follow the Overture release again.
+- **Group layer names use local time.** Snapshot folders keep their UTC stamp (sortable, readable by older versions); the Contents-pane group label now shows that stamp in the user's time zone.
+- **GERSify finds Places (or Addresses) in older downloads.** Instead of only the latest snapshot, it searches every download in the project, newest first, for one that contains the match target, and logs which download it used. Typing or browsing a folder limits the search to that folder.
+- **DuckDB tests on locked-down PCs.** Tests load the spatial extension like the add-in does (bundled file first, via `Extensions/` or `GEOPARQUET_EXTENSIONS_DIR`); when an Application Control policy blocks extension DLLs they report Skipped with the reason instead of Failed.
+
+### Removed
+- The `esri_framework_configurationManager` registration in `Config.daml`, which pointed at a `ConfigurationManager` class that doesn't exist.
+
 ### Changed
 - When bundled `spatial` and `httpfs` extensions are present, DuckDB never attempts a network `INSTALL`.
 - Blocked or offline S3/Overture reads show "Can't reach Overture S3. Check the proxy or network." instead of a raw DuckDB error.

@@ -67,6 +67,7 @@ namespace DuckDBGeoparquet.Views
         private string _lastOvertureRelease;
         private string _lastTargetTheme;
         private string _lastTargetType;
+        private bool _releaseFolderChosenByUser;
         private string _lastSourceLookupCsvPath;
         private bool _hasSourceTraceResults;
         private string _sourceTraceSummaryText = string.Empty;
@@ -100,6 +101,7 @@ namespace DuckDBGeoparquet.Views
 
             string addinDataBase = ProjectDataLocator.GetAddinDataBase();
             ReleaseFolderPath = ProjectDataLocator.GetNewestLoadedReleaseFolder();
+            _releaseFolderChosenByUser = false;
             OutputFolder = Path.Combine(addinDataBase, "GERSify");
 
             RefreshLayersCommand = new RelayCommand(async () => await RefreshLayersAsync(), () => !IsRunning);
@@ -370,7 +372,12 @@ namespace DuckDBGeoparquet.Views
             set
             {
                 if (SetProperty(ref _releaseFolderPath, value))
+                {
+                    // Typing or browsing a folder limits the search to it; the
+                    // constructor's default resets this so all downloads are searched.
+                    _releaseFolderChosenByUser = true;
                     RaiseCommandStatesChanged();
+                }
             }
         }
 
@@ -840,13 +847,17 @@ namespace DuckDBGeoparquet.Views
             string inputCsvPath = null;
             try
             {
-                string releaseFolder = ResolveReleaseFolder();
-                _lastOvertureRelease = DownloadSnapshot.ReadRelease(releaseFolder);
+                string releaseFolder = ResolveReleaseFolder(SelectedGersifyTarget?.TargetType ?? GersifyTargetType.Addresses);
                 if (string.IsNullOrWhiteSpace(releaseFolder) || !Directory.Exists(releaseFolder))
                 {
-                    StatusText = "Choose a loaded Overture release folder.";
+                    string target = SelectedGersifyTarget?.Name ?? "Overture";
+                    StatusText = _releaseFolderChosenByUser
+                        ? $"The chosen folder has no downloaded Overture {target}. Browse to another folder, or download {target} with the GeoParquet Data Loader."
+                        : $"No download in this project has Overture {target}. Download {target} with the GeoParquet Data Loader first, or browse to a folder that has them.";
+                    AddToLog(StatusText);
                     return;
                 }
+                _lastOvertureRelease = DownloadSnapshot.ReadRelease(releaseFolder);
 
                 Directory.CreateDirectory(OutputFolder);
                 StatusText = "Exporting input points...";
@@ -1689,6 +1700,7 @@ namespace DuckDBGeoparquet.Views
             if (dialog.ShowDialog() == DialogResult.OK)
             {
                 ReleaseFolderPath = dialog.SelectedPath;
+                _releaseFolderChosenByUser = true;
             }
         }
 
@@ -1708,13 +1720,20 @@ namespace DuckDBGeoparquet.Views
             }
         }
 
-        private string ResolveReleaseFolder()
+        /// <summary>
+        /// Newest download that actually contains the match target. Unless the user browsed
+        /// to a folder, every download in the project is searched, so a later download
+        /// without Places doesn't hide an earlier one that has them. Null when none has it.
+        /// </summary>
+        private string ResolveReleaseFolder(GersifyTargetType targetType)
         {
-            if (!string.IsNullOrWhiteSpace(ReleaseFolderPath))
-                return DownloadSnapshot.ResolveCurrent(ReleaseFolderPath) ?? ReleaseFolderPath;
-
-            ReleaseFolderPath = ProjectDataLocator.GetNewestLoadedReleaseFolder();
-            return ReleaseFolderPath;
+            string root = _releaseFolderChosenByUser && !string.IsNullOrWhiteSpace(ReleaseFolderPath)
+                ? ReleaseFolderPath
+                : ProjectDataLocator.GetDataDirectory();
+            string found = OvertureDataPaths.FindNewestFolderContaining(root, folder => GersifyService.HasTargetData(folder, targetType));
+            if (found != null)
+                AddToLog($"Using Overture data from {DownloadSnapshot.DescribeFolder(Path.GetFileName(found))} ({found}).");
+            return found;
         }
 
         private void RaiseCommandStatesChanged()
