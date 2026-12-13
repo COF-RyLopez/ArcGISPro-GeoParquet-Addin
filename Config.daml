@@ -130,9 +130,4 @@
 			</dockPanes>
 		</insertModule>
 	</modules>
-	<categories>
-		<updateCategory refID="esri_framework_configurationManager">
-			<insertComponent id="DuckDBGeoparquet_Config" className="DuckDBGeoparquet.Views.ConfigurationManager" />
-		</updateCategory>
-	</categories>
 </ArcGIS>

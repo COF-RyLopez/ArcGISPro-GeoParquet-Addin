@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 
@@ -36,6 +38,47 @@ namespace DuckDBGeoparquet.Services
                 .Select(d => d.Current ?? d.Directory.FullName)
                 .FirstOrDefault();
         }
+        /// <summary>
+        /// Newest download under <paramref name="root"/> for which <paramref name="hasData"/>
+        /// is true. Unlike <see cref="ResolveNewestReleaseFolder"/>, this looks past the
+        /// current snapshot: a later download without Places must not hide an earlier one
+        /// that has them. Considers <paramref name="root"/> itself, committed snapshots
+        /// directly under it or one release folder down, and legacy (pre-snapshot) release
+        /// folders. Staging folders (".staging") are never returned. Null when none match.
+        /// </summary>
+        public static string FindNewestFolderContaining(string root, Func<string, bool> hasData)
+        {
+            if (hasData == null) throw new ArgumentNullException(nameof(hasData));
+            if (string.IsNullOrWhiteSpace(root) || !Directory.Exists(root))
+                return null;
+
+            var candidates = new List<(string Path, DateTime Stamp)>();
+            void AddSnapshotsAndLegacy(DirectoryInfo parent)
+            {
+                foreach (var dir in parent.EnumerateDirectories().Where(d => !d.Name.StartsWith(".")))
+                {
+                    string manifest = Path.Combine(dir.FullName, DownloadSnapshot.ManifestName);
+                    if (File.Exists(manifest)) candidates.Add((dir.FullName, File.GetLastWriteTimeUtc(manifest)));
+                    else if (HasLegacyData(dir.FullName)) candidates.Add((dir.FullName, dir.LastWriteTimeUtc));
+                }
+            }
+
+            var rootInfo = new DirectoryInfo(root);
+            string rootManifest = Path.Combine(root, DownloadSnapshot.ManifestName);
+            if (File.Exists(rootManifest)) candidates.Add((rootInfo.FullName, File.GetLastWriteTimeUtc(rootManifest)));
+            AddSnapshotsAndLegacy(rootInfo);
+            foreach (var release in rootInfo.EnumerateDirectories().Where(d => !d.Name.StartsWith(".") &&
+                         !File.Exists(Path.Combine(d.FullName, DownloadSnapshot.ManifestName))))
+                AddSnapshotsAndLegacy(release);
+            if (candidates.Count == 0) candidates.Add((rootInfo.FullName, rootInfo.LastWriteTimeUtc)); // a plain folder the user picked
+
+            return candidates
+                .GroupBy(c => c.Path, StringComparer.OrdinalIgnoreCase).Select(g => g.First())
+                .OrderByDescending(c => c.Stamp)
+                .Select(c => c.Path)
+                .FirstOrDefault(hasData);
+        }
+
         private static bool HasLegacyData(string folder) => Directory.EnumerateDirectories(folder)
             .Where(d => !Path.GetFileName(d).StartsWith("."))
             .Any(d => Directory.EnumerateFiles(d, "*.parquet", SearchOption.TopDirectoryOnly).Any());

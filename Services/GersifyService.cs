@@ -281,6 +281,10 @@ namespace DuckDBGeoparquet.Services
                 ? GersSql.AddressesReadParquetOptions
                 : GersSql.PlacesReadParquetOptions;
 
+        /// <summary>True when <paramref name="folder"/> holds downloaded GeoParquet for the target.</summary>
+        public static bool HasTargetData(string folder, GersifyTargetType targetType) =>
+            ResolveTargetParquetGlob(folder, targetType) != null;
+
         private static string ResolveTargetParquetGlob(string releaseFolder, GersifyTargetType targetType) =>
             targetType == GersifyTargetType.Addresses
                 ? ResolveAddressesParquetGlob(releaseFolder)
