@@ -44,9 +44,12 @@ namespace DuckDBGeoparquet.Services
         /// current snapshot: a later download without Places must not hide an earlier one
         /// that has them. Considers <paramref name="root"/> itself, committed snapshots
         /// directly under it or one release folder down, and legacy (pre-snapshot) release
-        /// folders. Staging folders (".staging") are never returned. Null when none match.
+        /// folders. Staging folders (".staging") are never returned. When nothing else is
+        /// found and <paramref name="allowPlainRoot"/> is true (a folder the user picked),
+        /// <paramref name="root"/> itself is tried; the project data folder passes false so a
+        /// first download still in staging is never read. Null when none match.
         /// </summary>
-        public static string FindNewestFolderContaining(string root, Func<string, bool> hasData)
+        public static string FindNewestFolderContaining(string root, Func<string, bool> hasData, bool allowPlainRoot = true)
         {
             if (hasData == null) throw new ArgumentNullException(nameof(hasData));
             if (string.IsNullOrWhiteSpace(root) || !Directory.Exists(root))
@@ -70,7 +73,7 @@ namespace DuckDBGeoparquet.Services
             foreach (var release in rootInfo.EnumerateDirectories().Where(d => !d.Name.StartsWith(".") &&
                          !File.Exists(Path.Combine(d.FullName, DownloadSnapshot.ManifestName))))
                 AddSnapshotsAndLegacy(release);
-            if (candidates.Count == 0) candidates.Add((rootInfo.FullName, rootInfo.LastWriteTimeUtc)); // a plain folder the user picked
+            if (candidates.Count == 0 && allowPlainRoot) candidates.Add((rootInfo.FullName, rootInfo.LastWriteTimeUtc)); // a plain folder the user picked
 
             return candidates
                 .GroupBy(c => c.Path, StringComparer.OrdinalIgnoreCase).Select(g => g.First())

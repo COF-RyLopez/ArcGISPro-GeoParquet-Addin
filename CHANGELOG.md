@@ -23,7 +23,15 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 - DuckDB `httpfs` now applies `http_proxy`, `http_proxy_username`, and `http_proxy_password` so S3 and Overture reads work behind corporate proxies. The Windows system proxy is auto-detected for the Overture S3 URL (`WebRequest.GetSystemWebProxy` / WinHTTP); an optional manual proxy can be set under Add-in Settings. Proxy passwords are never written to logs.
 - `memory_limit` and `max_memory` are configurable in Add-in Settings (defaults remain `2GB` / `4GB`).
 
+### Added (developer tooling)
+- **Static ribbon and pane checks** (`AddinContractTests`, any OS): every DAML `className` has a class, every `refID` resolves, every button or tool is reachable, ribbon buttons have distinct captions and icons (current shared Overture icons are listed as known debt), keytips are unique, ribbon images ship in light and dark themes, and every XAML `Command` binding exists on its view model.
+- Esri developer documentation MCP server in `.mcp.json`, `.github/copilot-instructions.md`, the `daml-contract-check` and `pro-addin-ui-test` skills, and the full Windows click-through in `docs/testing/windows-ui-test.md`.
+
 ### Fixed
+- **GERSify Trace Sources failed on DuckDB 1.5** with "Globs for generic HTTP file are not supported". Bridge files are now read from Overture's public S3 copy (`s3://overturemaps-us-west-2/bridgefiles`), which DuckDB can list, and only the chosen theme and type's partitions are listed. The old Azure https:// root is mapped to S3 automatically.
+- **Create MFC → Add to Project** did nothing on ArcGIS Pro 3.8, whose Add Multifile Feature Connection button id changed. The .mfc is now added through the SDK (`ItemFactory` + `Project.AddItem`); Pro's dialog stays as a fallback, then a clear manual step.
+- **GERSify never reads a download that is still in progress.** With only a staged first download in the project, the data-folder search no longer falls back to the whole data folder, and the Places/Addresses search never enters `.staging` folders.
+- The wizard's tab index for Cache Management was off by one after the MFC tab moved to its own pane.
 - **Add to map right after a project opens.** The Data Loader no longer requires clicking the map first: when ArcGIS Pro hasn't marked a map view active yet, the download uses the active or first open map pane. Errors found before a download starts (no map, bad area, bad filter) now switch to the Status tab instead of appearing on a hidden status line.
 - **Save preferences survive Finish and restarts.** Output folder, compression, GeoParquet version, file geodatabase choice and "Show source and edit links" are stored in the add-in settings file; only the download area and theme selection reset after a run. A browsed output folder is remembered; browsing back to the default folder makes it follow the Overture release again.
 - **Group layer names use local time.** Snapshot folders keep their UTC stamp (sortable, readable by older versions); the Contents-pane group label now shows that stamp in the user's time zone.

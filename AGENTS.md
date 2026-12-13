@@ -80,3 +80,19 @@ comes up.
   the real engine on any OS; per-feature proof recipes.
 - `.claude/skills/formal-verify-attribute-filter/` — adversarial fuzz of the
   attribute-filter validator against the real DuckDB parser.
+- `.claude/skills/daml-contract-check/` — static ribbon/pane wiring checks
+  (`AddinContractTests`): DAML classNames, refIDs, reachability, distinct
+  captions and icons, keytips, shipped images, XAML command bindings. Run after
+  any `Config.daml`, ribbon or XAML change.
+- `.claude/skills/pro-addin-ui-test/` — how to write Windows test steps and the
+  full click-through in `docs/testing/windows-ui-test.md` (uses the ArcGIS Pro
+  MCP server from the Pro Assistant plus screen control).
+
+## Esri documentation MCP server
+
+`.mcp.json` registers Esri's developer documentation MCP server
+(`https://developers-mcp.arcgis.com/mcp`, free, no ArcGIS login). Use its
+`pro-sdk` focus area to check Pro SDK 3.7 APIs instead of guessing. Esri's
+`esri-developer-agent-skills` plugin itself is not installed: it has no Pro SDK
+skill (its routing file says so). GitHub Copilot reads
+`.github/copilot-instructions.md`, which points here.

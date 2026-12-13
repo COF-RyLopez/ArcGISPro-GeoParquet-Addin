@@ -1,4 +1,6 @@
+using ArcGIS.Desktop.Core;
 using ArcGIS.Desktop.Framework;
+using ArcGIS.Desktop.Framework.Threading.Tasks;
 using ArcGIS.Desktop.Framework.Contracts;
 using System;
 using System.Diagnostics;
@@ -335,16 +337,33 @@ namespace DuckDBGeoparquet.Views
                     return;
                 }
 
-                System.Windows.Clipboard.SetText(LastCreatedMfcFilePath);
-                var addMfcCommand = FrameworkApplication.ExecuteCommand(AddExistingMfcCommandId);
-                if (addMfcCommand == null)
+                string mfcPath = LastCreatedMfcFilePath;
+                System.Windows.Clipboard.SetText(mfcPath);
+
+                // Add the .mfc straight to the project through the SDK. The old route ran
+                // Pro's own "Add Multifile Feature Connection" button by id, and that id is
+                // gone in Pro 3.8, so it is only a fallback now.
+                bool added = await QueuedTask.Run(() =>
                 {
-                    StatusText = "ArcGIS Pro Add Multifile Feature Connection command is unavailable.";
+                    if (ItemFactory.Instance.Create(mfcPath) is not IProjectItem projectItem)
+                        return false;
+                    return Project.Current.AddItem(projectItem);
+                });
+                if (added)
+                {
+                    StatusText = "Added the MFC to the project. Find it in the Catalog pane under Multifile Feature Connections.";
                     return;
                 }
 
-                await addMfcCommand();
-                StatusText = "ArcGIS Pro Add MFC dialog opened. The MFC path was copied to the clipboard.";
+                var addMfcCommand = FrameworkApplication.ExecuteCommand(AddExistingMfcCommandId);
+                if (addMfcCommand != null)
+                {
+                    await addMfcCommand();
+                    StatusText = "ArcGIS Pro Add MFC dialog opened. The MFC path was copied to the clipboard.";
+                    return;
+                }
+
+                StatusText = "Could not add the MFC automatically. Its path is copied: in the Catalog pane, right-click Multifile Feature Connections, choose Add Multifile Feature Connection, and paste the path.";
             }
             catch (Exception ex)
             {

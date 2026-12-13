@@ -1,4 +1,5 @@
 using DuckDBGeoparquet.Models;
+using System;
 using DuckDBGeoparquet.Services;
 using Xunit;
 
@@ -227,14 +228,46 @@ namespace DuckDBGeoparquet.Tests
                 OutputFolder = "/tmp"
             };
 
-            string glob = GersSql.BuildBridgeGlob(options.BridgeRoot, options.Release);
+            string glob = GersSql.BuildBridgeGlob(options.BridgeRoot, options.Release, options.Theme, options.Type);
             string sql = GersSql.BuildTraceSourcesCommand(options, "/tmp/output.csv");
 
-            Assert.Equal("s3://overturemaps-us-west-2/bridgefiles/2026-10-21.0/**/*.parquet", glob);
+            Assert.Equal("s3://overturemaps-us-west-2/bridgefiles/2026-10-21.0/*/theme=places/type=place/*.parquet", glob);
+            Assert.Contains(glob, sql);
             Assert.Contains("theme = 'places'", sql);
             Assert.Contains("type = 'place'", sql);
             Assert.Contains("BuildOsmUrl", sql);
             Assert.Contains("/tmp/output.csv", sql);
+        }
+    
+        [Fact]
+        public void TraceSourcesOptions_DefaultsToGlobbableS3Root()
+        {
+            // Windows run on PR 46: DuckDB 1.5 refuses wildcards on plain https:// paths.
+            Assert.StartsWith("s3://", new TraceSourcesOptions().BridgeRoot);
+        }
+
+        [Fact]
+        public void BuildBridgeGlob_MapsLegacyAzureRootToS3()
+        {
+            string glob = GersSql.BuildBridgeGlob(TraceSourcesOptions.LegacyAzureBridgeRoot + "/", "2026-10-21.0", "places", "place");
+            Assert.Equal("s3://overturemaps-us-west-2/bridgefiles/2026-10-21.0/*/theme=places/type=place/*.parquet", glob);
+        }
+
+        [Fact]
+        public void BuildBridgeGlob_RejectsOtherHttpRoots()
+        {
+            Assert.Throws<ArgumentException>(() => GersSql.BuildBridgeGlob("https://example.com/bridgefiles", "2026-10-21.0"));
+        }
+
+        [Theory]
+        [InlineData(null, "place")]
+        [InlineData("places", "")]
+        [InlineData("places/../x", "place")]
+        [InlineData("places", "pl*ce")]
+        public void BuildBridgeGlob_FallsBackToFullReleaseForUnusualThemeOrType(string theme, string type)
+        {
+            string glob = GersSql.BuildBridgeGlob("s3://overturemaps-us-west-2/bridgefiles", "2026-10-21.0", theme, type);
+            Assert.Equal("s3://overturemaps-us-west-2/bridgefiles/2026-10-21.0/**/*.parquet", glob);
         }
     }
 }
