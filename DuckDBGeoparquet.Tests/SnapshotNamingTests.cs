@@ -80,7 +80,17 @@ namespace DuckDBGeoparquet.Tests
         [InlineData("", "")]
         public void DescribeFolder_NamesProviders(string folder, string expected)
         {
-            Assert.Equal(expected, DownloadSnapshot.DescribeFolder(folder));
+            Assert.Equal(expected, DownloadSnapshot.DescribeFolder(folder, TimeZoneInfo.Utc));
+        }
+
+        [Fact]
+        public void DescribeFolder_ShowsUtcStampInDisplayZone()
+        {
+            // Folder stamps are UTC; the layer group label must read in the user's zone.
+            var pacific = TimeZoneInfo.CreateCustomTimeZone("Test-0800", TimeSpan.FromHours(-8), "Test-0800", "Test-0800");
+            Assert.Equal("OSM — 2026-11-21 20:34", DownloadSnapshot.DescribeFolder("OSM_20261122043436_e962ad7b", pacific));
+            Assert.Equal("Overture 2026-11-18.0 — 2026-11-21 20:34",
+                DownloadSnapshot.DescribeFolder("Overture_2026-11-18.0_20261122043436_ed02171e", pacific));
         }
     }
 }

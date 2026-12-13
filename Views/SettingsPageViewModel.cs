@@ -57,14 +57,14 @@ namespace DuckDBGeoparquet.Views
         /// <summary>OK/Apply: save once, refresh the HTTP client and any live engine.</summary>
         protected override Task CommitAsync()
         {
-            var settings = new AddinSettings
-            {
-                HttpProxy = HttpProxy,
-                HttpProxyUsername = HttpProxyUsername,
-                HttpProxyPassword = HttpProxyPassword,
-                MemoryLimit = MemoryLimit,
-                MaxMemory = MaxMemory
-            };
+            // Read-modify-write: the wizard's save preferences (output folder,
+            // compression, file gdb, ...) share this store and must be kept.
+            var settings = AddinSettingsStore.Load();
+            settings.HttpProxy = HttpProxy;
+            settings.HttpProxyUsername = HttpProxyUsername;
+            settings.HttpProxyPassword = HttpProxyPassword;
+            settings.MemoryLimit = MemoryLimit;
+            settings.MaxMemory = MaxMemory;
             AddinSettingsStore.Save(settings);
             ReleaseValidator.RefreshHttpClient();
             RefreshDetectedProxyDisplay(settings);

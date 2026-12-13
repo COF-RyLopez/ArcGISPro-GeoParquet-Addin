@@ -481,7 +481,7 @@ namespace DuckDBGeoparquet.Views
         public string SelectedCompression
         {
             get => _selectedCompression;
-            set => SetProperty(ref _selectedCompression, value);
+            set { if (SetProperty(ref _selectedCompression, value)) PersistAddinSettings(); }
         }
 
         public const string GeoParquetVersion1xOption = "1.x (default)";
@@ -491,7 +491,7 @@ namespace DuckDBGeoparquet.Views
         public string SelectedGeoParquetVersion
         {
             get => _selectedGeoParquetVersion;
-            set => SetProperty(ref _selectedGeoParquetVersion, value);
+            set { if (SetProperty(ref _selectedGeoParquetVersion, value)) PersistAddinSettings(); }
         }
 
         public List<string> GeoParquetVersionOptions => new List<string>
@@ -508,7 +508,7 @@ namespace DuckDBGeoparquet.Views
         public bool AddSourceProvenanceFields
         {
             get => _addSourceProvenanceFields;
-            set => SetProperty(ref _addSourceProvenanceFields, value);
+            set { if (SetProperty(ref _addSourceProvenanceFields, value)) PersistAddinSettings(); }
         }
 
         private bool _saveToFileGeodatabase;
@@ -518,7 +518,10 @@ namespace DuckDBGeoparquet.Views
             set
             {
                 if (SetProperty(ref _saveToFileGeodatabase, value))
+                {
                     (BrowseFileGeodatabaseCommand as RelayCommand)?.RaiseCanExecuteChanged();
+                    PersistAddinSettings();
+                }
             }
         }
 
@@ -526,11 +529,69 @@ namespace DuckDBGeoparquet.Views
         public string FileGeodatabasePath
         {
             get => _fileGeodatabasePath;
-            set => SetProperty(ref _fileGeodatabasePath, value);
+            set { if (SetProperty(ref _fileGeodatabasePath, value)) PersistAddinSettings(); }
         }
 
         // Available compression options for binding
-        public List<string> CompressionOptions => new List<string> { "ZSTD", "SNAPPY", "GZIP" };
+        public List<string> CompressionOptions => new List<string>(AddinSettings.CompressionOptions);
+
+        /// <summary>Folder the user browsed to for downloads; null follows the default per-release folder.</summary>
+        private string _customDataOutputPath;
+
+        /// <summary>Download folder: the remembered custom folder, else the default for the current release.</summary>
+        private string ResolveDataOutputPath() =>
+            AddinSettings.ResolveDataOutputPath(_customDataOutputPath, DeterminedDefaultMfcBasePath, LatestRelease);
+
+        private bool _loadingAddinSettings;
+
+        /// <summary>
+        /// Restores the wizard's save preferences (output folder, compression,
+        /// GeoParquet version, provenance, file geodatabase) from the settings
+        /// store. Proxy and memory live on the GeoParquet Settings sheet.
+        /// </summary>
+        private void LoadAddinSettings()
+        {
+            _loadingAddinSettings = true;
+            try
+            {
+                var settings = AddinSettingsStore.Load();
+                // Save preferences survive Finish and restarts.
+                _customDataOutputPath = settings.CustomDataOutputPath;
+                SelectedCompression = settings.EffectiveCompression;
+                if (GeoParquetVersionOptions.Contains(settings.GeoParquetVersion ?? string.Empty))
+                    SelectedGeoParquetVersion = settings.GeoParquetVersion;
+                AddSourceProvenanceFields = settings.AddSourceProvenanceFields;
+                SaveToFileGeodatabase = settings.SaveToFileGeodatabase;
+                FileGeodatabasePath = settings.FileGeodatabasePath;
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"LoadAddinSettings failed: {ex.Message}");
+            }
+            finally
+            {
+                _loadingAddinSettings = false;
+            }
+        }
+
+        /// <summary>
+        /// Persists the wizard's save preferences. Read-modify-write so the
+        /// proxy and memory values owned by the Settings sheet are preserved.
+        /// </summary>
+        private void PersistAddinSettings()
+        {
+            if (_loadingAddinSettings)
+                return;
+
+            var settings = AddinSettingsStore.Load();
+            settings.CustomDataOutputPath = _customDataOutputPath;
+            settings.Compression = SelectedCompression;
+            settings.GeoParquetVersion = SelectedGeoParquetVersion;
+            settings.AddSourceProvenanceFields = AddSourceProvenanceFields;
+            settings.SaveToFileGeodatabase = SaveToFileGeodatabase;
+            settings.FileGeodatabasePath = FileGeodatabasePath;
+            AddinSettingsStore.Save(settings);
+        }
 
         /// <summary>
         /// Re-applies saved add-in settings to the live DuckDB session, if the

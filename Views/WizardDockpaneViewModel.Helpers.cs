@@ -513,7 +513,9 @@ namespace DuckDBGeoparquet.Views
             var result = dialog.ShowDialog();
             if (result == System.Windows.Forms.DialogResult.OK)
             {
+                _customDataOutputPath = AddinSettings.ToCustomDataOutputPath(dialog.SelectedPath, DeterminedDefaultMfcBasePath, LatestRelease);
                 DataOutputPath = dialog.SelectedPath;
+                PersistAddinSettings();
                 AddToLog($"Data files will be saved to: {DataOutputPath}");
             }
         }

@@ -200,6 +200,7 @@ namespace DuckDBGeoparquet.Views
         {
             System.Diagnostics.Debug.WriteLine("InitializeViewModelForRuntime executing...");
             _dataProcessor = new DataProcessor();
+            LoadAddinSettings();
 
             LoadDataCommand = new RelayCommand(async () => await LoadOvertureDataAsync(), () => !IsWorking && !_isPreviewSampling && !IsLoading && GetSelectedLeafItems().Count > 0);
             RefreshReleaseCommand = new RelayCommand(async () =>
@@ -266,8 +267,8 @@ namespace DuckDBGeoparquet.Views
             LogOutputText = LogOutput.ToString(); // Initialize LogOutputText
 
             // Set default paths immediately, they might be updated by InitializeAsync if LatestRelease changes
-            var defaultBasePath = DeterminedDefaultMfcBasePath;
-            DataOutputPath = Path.Combine(defaultBasePath, "Data", LatestRelease ?? "latest");            NotifyPropertyChanged(nameof(DataOutputPath)); // Notify for initial value
+            DataOutputPath = ResolveDataOutputPath();
+            NotifyPropertyChanged(nameof(DataOutputPath)); // Notify for initial value
             IsLoading = true; // Set IsLoading to true before starting async init
             StatusText = "Initializing..."; // Initial status
             NotifyPropertyChanged(nameof(IsLoading));
@@ -295,8 +296,7 @@ namespace DuckDBGeoparquet.Views
                 InitializeThemes();
                 AddToLog("Async Initialization: Themes initialized");
 
-                var defaultBasePath = DeterminedDefaultMfcBasePath;
-                DataOutputPath = Path.Combine(defaultBasePath, "Data", LatestRelease ?? "latest");
+                DataOutputPath = ResolveDataOutputPath();
                 NotifyPropertyChanged(nameof(DataOutputPath));
                 AddToLog($"Async Initialization: DataOutputPath updated to: {DataOutputPath}");
 
@@ -384,8 +384,7 @@ namespace DuckDBGeoparquet.Views
 
         private void UpdatePathsFromRelease()
         {
-            var basePath = DeterminedDefaultMfcBasePath;
-            DataOutputPath = Path.Combine(basePath, "Data", LatestRelease ?? "latest");
+            DataOutputPath = ResolveDataOutputPath();
             NotifyPropertyChanged(nameof(DataOutputPath));
             AddToLog($"DataOutputPath updated to: {DataOutputPath}");
         }
@@ -462,7 +461,7 @@ namespace DuckDBGeoparquet.Views
         {
             Envelope extent = null;
             _savedViewExtentForRestore = null;
-            var view = targetView ?? MapView.Active;
+            var view = targetView ?? ActiveMapResolver.GetMapView();
             await QueuedTask.Run(() =>
             {
                 SpatialReference wgs84 = SpatialReferenceBuilder.CreateSpatialReference(ExtentResolution.Wgs84Wkid);
@@ -607,9 +606,9 @@ namespace DuckDBGeoparquet.Views
                 string aoiPolygonWkt = UsePolygonExtent ? _aoiPolygonWkt : null;
                 bool clipToAoi = UsePolygonExtent && ClipToAoiPolygon;
                 string dataDirectory = Path.GetFullPath(DataOutputPath);
-                var targetView = MapView.Active;
+                var targetView = ActiveMapResolver.GetMapView();
                 var targetMap = targetView?.Map;
-                if (targetMap == null) throw new InvalidOperationException("Open a map before adding data.");
+                if (targetMap == null) throw new InvalidOperationException("Open a map view in this project before adding data.");
                 var extent = await GetLoadExtentAsync(targetView);
                 if (extent == null) throw new InvalidOperationException("Choose a download area (map extent, custom extent, coordinates, layer, or polygon) before downloading.");
                 var bounds = new ExtentBounds(extent.XMin, extent.YMin, extent.XMax, extent.YMax);
@@ -727,6 +726,9 @@ namespace DuckDBGeoparquet.Views
             {
                 StatusText = $"Download incomplete: {ex.Message}";
                 AddToLog(StatusText);
+                // Checks before the download (no map, bad area, bad filter) fail while the
+                // Select Data tab is showing; StatusText is only visible on the Status tab.
+                SelectedTabIndex = (int)WizardTab.Status;
             }
             finally
             {
@@ -826,15 +828,10 @@ namespace DuckDBGeoparquet.Views
             // Reset data and MFC options
             var defaultBasePath = DeterminedDefaultMfcBasePath;
 
-            // Reset data options
-            DataOutputPath = Path.Combine(
-                defaultBasePath,
-                "Data",
-                LatestRelease ?? "latest"
-            );
-            AddSourceProvenanceFields = false;
-            SaveToFileGeodatabase = false;
-            FileGeodatabasePath = null;
+            // Save preferences (folder, compression, GeoParquet version, file
+            // geodatabase, source links) are remembered across runs; only
+            // per-run choices above are reset.
+            DataOutputPath = ResolveDataOutputPath();
 
             // Reset MFC options
             IsSharedMfc = true;
