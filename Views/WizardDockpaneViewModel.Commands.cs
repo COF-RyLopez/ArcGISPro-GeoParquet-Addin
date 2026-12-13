@@ -40,8 +40,7 @@ namespace DuckDBGeoparquet.Views
         SelectData = 0,
         Preview = 1,
         Status = 2,
-        CreateMfc = 3,
-        CacheManagement = 4
+        CacheManagement = 3 // the MFC tab moved to its own dockpane
     }
 
     internal partial class WizardDockpaneViewModel : DockPane

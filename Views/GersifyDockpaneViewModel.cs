@@ -71,7 +71,7 @@ namespace DuckDBGeoparquet.Views
         private string _lastSourceLookupCsvPath;
         private bool _hasSourceTraceResults;
         private string _sourceTraceSummaryText = string.Empty;
-        private string _bridgeRoot = "https://overturemapswestus2.blob.core.windows.net/bridgefiles";
+        private string _bridgeRoot = TraceSourcesOptions.DefaultBridgeRoot;
         private string _bridgeRelease = GersifyOptions.DefaultReleaseVersion;
         private string _bridgeTheme = "places";
         private string _bridgeType = "place";
@@ -1727,10 +1727,10 @@ namespace DuckDBGeoparquet.Views
         /// </summary>
         private string ResolveReleaseFolder(GersifyTargetType targetType)
         {
-            string root = _releaseFolderChosenByUser && !string.IsNullOrWhiteSpace(ReleaseFolderPath)
-                ? ReleaseFolderPath
-                : ProjectDataLocator.GetDataDirectory();
-            string found = OvertureDataPaths.FindNewestFolderContaining(root, folder => GersifyService.HasTargetData(folder, targetType));
+            bool userFolder = _releaseFolderChosenByUser && !string.IsNullOrWhiteSpace(ReleaseFolderPath);
+            string root = userFolder ? ReleaseFolderPath : ProjectDataLocator.GetDataDirectory();
+            string found = OvertureDataPaths.FindNewestFolderContaining(
+                root, folder => GersifyService.HasTargetData(folder, targetType), allowPlainRoot: userFolder);
             if (found != null)
                 AddToLog($"Using Overture data from {DownloadSnapshot.DescribeFolder(Path.GetFileName(found))} ({found}).");
             return found;

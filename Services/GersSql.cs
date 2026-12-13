@@ -598,7 +598,7 @@ namespace DuckDBGeoparquet.Services
             if (options == null)
                 throw new ArgumentNullException(nameof(options));
 
-            string bridgeGlob = Escape(BuildBridgeGlob(options.BridgeRoot, options.Release));
+            string bridgeGlob = Escape(BuildBridgeGlob(options.BridgeRoot, options.Release, options.Theme, options.Type));
             string outputPath = Escape(outputCsvPath);
             string theme = Escape(options.Theme);
             string type = Escape(options.Type);
@@ -635,17 +635,37 @@ namespace DuckDBGeoparquet.Services
                 COPY {TraceOutputTable} TO '{outputPath}' (FORMAT CSV, HEADER TRUE);";
         }
 
-        public static string BuildBridgeGlob(string bridgeRoot, string release)
+        /// <summary>
+        /// Wildcard path to one release's bridge files. Bridge files are laid out as
+        /// release/dataset=*/theme=*/type=*/*.parquet, so a known theme and type narrow
+        /// the listing to a few hundred files instead of every theme's. The Azure https://
+        /// root that earlier versions used is mapped to Overture's S3 copy, because DuckDB
+        /// cannot glob plain HTTP paths ("Globs for generic HTTP file are not supported").
+        /// </summary>
+        public static string BuildBridgeGlob(string bridgeRoot, string release, string theme = null, string type = null)
         {
             string root = string.IsNullOrWhiteSpace(bridgeRoot)
-                ? "https://overturemapswestus2.blob.core.windows.net/bridgefiles"
+                ? TraceSourcesOptions.DefaultBridgeRoot
                 : bridgeRoot.Trim().TrimEnd('/', '\\');
+            if (string.Equals(root, TraceSourcesOptions.LegacyAzureBridgeRoot, StringComparison.OrdinalIgnoreCase))
+                root = TraceSourcesOptions.DefaultBridgeRoot;
+            if (root.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
+                root.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+                throw new ArgumentException(
+                    $"Bridge files must be read from s3:// (for example {TraceSourcesOptions.DefaultBridgeRoot}) or a local folder; DuckDB cannot list files over plain HTTP.",
+                    nameof(bridgeRoot));
             string safeRelease = string.IsNullOrWhiteSpace(release)
                 ? GersifyOptions.DefaultReleaseVersion
                 : release.Trim();
 
-            return $"{root}/{safeRelease}/**/*.parquet";
+            return IsPartitionValue(theme) && IsPartitionValue(type)
+                ? $"{root}/{safeRelease}/*/theme={theme.Trim()}/type={type.Trim()}/*.parquet"
+                : $"{root}/{safeRelease}/**/*.parquet";
         }
+
+        private static bool IsPartitionValue(string value) =>
+            !string.IsNullOrWhiteSpace(value) &&
+            value.Trim().All(c => char.IsAsciiLetterOrDigit(c) || c == '_');
 
         private static string BuildOvertureBboxFilter(ExtentBounds extent, IReadOnlyCollection<string> availableColumns)
         {
