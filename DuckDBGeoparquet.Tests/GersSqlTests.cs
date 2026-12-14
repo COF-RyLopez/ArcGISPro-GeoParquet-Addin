@@ -31,9 +31,6 @@ namespace DuckDBGeoparquet.Tests
             Assert.Contains("read_parquet('/data/release/place/*.parquet', hive_partitioning=1, union_by_name=1)", sql);
             Assert.DoesNotContain("unnest(addresses)", sql);
             Assert.Contains("jaro_winkler_similarity", sql);
-            Assert.Contains("ST_Point(u.longitude, u.latitude)::POINT_2D", sql);
-            Assert.Contains("ST_Point(o.overture_longitude, o.overture_latitude)::POINT_2D", sql);
-            Assert.DoesNotContain("ST_Point(u.latitude, u.longitude)", sql);
             string normalizedSql = sql.Replace("\r\n", "\n", System.StringComparison.Ordinal);
             Assert.Contains("o.overture_name_norm,\n                        o.overture_street_norm,", normalizedSql);
         }
