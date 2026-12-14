@@ -28,6 +28,8 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 - Esri developer documentation MCP server in `.mcp.json`, `.github/copilot-instructions.md`, the `daml-contract-check` and `pro-addin-ui-test` skills, and the full Windows click-through in `docs/testing/windows-ui-test.md`.
 
 ### Fixed
+- **ArcGIS Pro froze during GERSify and Trace Sources** (about 80–90 seconds per bridge-file query on the Windows run). DuckDB.NET runs queries synchronously even through its async methods, so these services now run off the UI thread.
+- **Re-running GERSify on the same layer** warned "Map relate could not be created automatically (ERROR 000012 … already exists)". The old relate is now replaced so it points at the new output.
 - **GERSify Trace Sources failed on DuckDB 1.5** with "Globs for generic HTTP file are not supported". Bridge files are now read from Overture's public S3 copy (`s3://overturemaps-us-west-2/bridgefiles`), which DuckDB can list, and only the chosen theme and type's partitions are listed. The old Azure https:// root is mapped to S3 automatically.
 - **Create MFC → Add to Project** did nothing on ArcGIS Pro 3.8, whose Add Multifile Feature Connection button id changed. The .mfc is now added through the SDK (`ItemFactory` + `Project.AddItem`); Pro's dialog stays as a fallback, then a clear manual step.
 - **GERSify never reads a download that is still in progress.** With only a staged first download in the project, the data-folder search no longer falls back to the whole data folder, and the Places/Addresses search never enters `.staging` folders.

@@ -893,7 +893,9 @@ namespace DuckDBGeoparquet.Views
 
                 using var service = new GersifyService();
                 var targetType = SelectedGersifyTarget?.TargetType ?? GersifyTargetType.Addresses;
-                var result = await service.GersifyAsync(new GersifyOptions
+                // DuckDB.NET runs queries synchronously even through its async methods, so run
+                // the service off the UI thread or Pro freezes until the query ends.
+                var options = new GersifyOptions
                 {
                     TargetType = targetType,
                     InputCsvPath = export.CsvPath,
@@ -921,7 +923,8 @@ namespace DuckDBGeoparquet.Views
                     AcceptScoreThreshold = ParseDouble(AcceptScoreThreshold, 72),
                     AllowNearbyOnlyMatches = AllowNearbyOnlyMatches,
                     GenerateStableLinkIds = GenerateStableLinkIds
-                }, progress);
+                };
+                var result = await Task.Run(() => service.GersifyAsync(options, progress));
 
                 StatusText = "Adding GERSify outputs to the map...";
                 string targetSuffix = string.IsNullOrWhiteSpace(result.TargetDatasetType) ? "data" : result.TargetDatasetType;
@@ -998,7 +1001,7 @@ namespace DuckDBGeoparquet.Views
                 });
 
                 using var service = new BridgeFileService();
-                var result = await service.TraceSourcesAsync(new TraceSourcesOptions
+                var options = new TraceSourcesOptions
                 {
                     InputCsvPath = inputCsvPath,
                     OutputFolder = OutputFolder,
@@ -1006,7 +1009,8 @@ namespace DuckDBGeoparquet.Views
                     Release = string.IsNullOrWhiteSpace(_lastOvertureRelease) ? BridgeRelease : _lastOvertureRelease,
                     Theme = string.IsNullOrWhiteSpace(_lastTargetTheme) ? BridgeTheme : _lastTargetTheme,
                     Type = string.IsNullOrWhiteSpace(_lastTargetType) ? BridgeType : _lastTargetType
-                }, progress);
+                };
+                var result = await Task.Run(() => service.TraceSourcesAsync(options, progress));
 
                 await TryAddStandaloneTableAsync(result.OutputCsvPath);
                 ApplySourceTraceResults(result);
@@ -1041,7 +1045,7 @@ namespace DuckDBGeoparquet.Views
 
                 Directory.CreateDirectory(OutputFolder);
                 using var service = new BridgeFileService();
-                var result = await service.TraceSourcesAsync(new TraceSourcesOptions
+                var options = new TraceSourcesOptions
                 {
                     InputCsvPath = inputCsvPath,
                     OutputFolder = OutputFolder,
@@ -1050,7 +1054,8 @@ namespace DuckDBGeoparquet.Views
                     Theme = string.IsNullOrWhiteSpace(_lastTargetTheme) ? BridgeTheme : _lastTargetTheme,
                     Type = string.IsNullOrWhiteSpace(_lastTargetType) ? BridgeType : _lastTargetType,
                     MaxRows = 500
-                });
+                };
+                var result = await Task.Run(() => service.TraceSourcesAsync(options));
 
                 ApplySourceTraceResults(result);
                 StatusText = $"Traced {result.OutputCount:N0} upstream source record(s) for the current map selection.";
@@ -1197,7 +1202,7 @@ namespace DuckDBGeoparquet.Views
                 });
 
                 using var service = new BridgeFileService();
-                var result = await service.TraceSourcesAsync(new TraceSourcesOptions
+                var options = new TraceSourcesOptions
                 {
                     InputCsvPath = inputCsvPath,
                     OutputFolder = OutputFolder,
@@ -1205,7 +1210,8 @@ namespace DuckDBGeoparquet.Views
                     Release = BridgeRelease,
                     Theme = BridgeTheme,
                     Type = BridgeType
-                }, progress);
+                };
+                var result = await Task.Run(() => service.TraceSourcesAsync(options, progress));
 
                 await TryAddStandaloneTableAsync(result.OutputCsvPath);
                 ApplySourceTraceResults(result);
@@ -1604,6 +1610,28 @@ namespace DuckDBGeoparquet.Views
                 null,
                 flags: GPExecuteToolFlags.Default);
 
+            if (result.IsFailed && IsAlreadyExistsError(result))
+            {
+                // A repeat run on the same layer: replace the old relate so it points at
+                // the new output instead of failing with ERROR 000012.
+                await Geoprocessing.ExecuteToolAsync(
+                    "management.RemoveRelate",
+                    Geoprocessing.MakeValueArray(sourceLayer, relateName),
+                    null,
+                    flags: GPExecuteToolFlags.None);
+                result = await Geoprocessing.ExecuteToolAsync(
+                    "management.AddRelate",
+                    Geoprocessing.MakeValueArray(
+                        sourceLayer,
+                        idField,
+                        outputFeatureClassPath,
+                        outputRelateField,
+                        relateName,
+                        "ONE_TO_ONE"),
+                    null,
+                    flags: GPExecuteToolFlags.Default);
+            }
+
             if (result.IsFailed)
             {
                 string message = string.Join(" | ", result.Messages.Select(message => message.Text));
@@ -1613,6 +1641,9 @@ namespace DuckDBGeoparquet.Views
 
             return (true, relateName);
         }
+
+        private static bool IsAlreadyExistsError(IGPResult result) =>
+            result.Messages.Any(message => message.Text?.Contains("000012", StringComparison.Ordinal) == true);
 
         private static string SanitizeRelateName(string layerName)
         {
