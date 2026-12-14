@@ -58,6 +58,25 @@ namespace DuckDBGeoparquet.Tests
             Assert.True(GeoParquetSql.SupportsGeoParquetV2(version));
         }
 
+        [Fact]
+        public void GersifySpheroidPoints_UseLongitudeLatitudeAxisOrder()
+        {
+            string places = GersSql.BuildPlacesCandidateTablesCommand(
+                "/data/release/place/*.parquet",
+                new GersifyOptions(),
+                ["id", "names", "geometry"]);
+            string addresses = GersSql.BuildAddressesCandidateTablesCommand(
+                "/data/release/address/*.parquet",
+                new GersifyOptions { TargetType = GersifyTargetType.Addresses },
+                ["id", "number", "street", "geometry"]);
+            foreach (string sql in new[] { places, addresses })
+            {
+                Assert.Contains("ST_Point(u.longitude, u.latitude)::POINT_2D", sql);
+                Assert.Contains("ST_Point(o.overture_longitude, o.overture_latitude)::POINT_2D", sql);
+                Assert.DoesNotContain("ST_Point(u.latitude, u.longitude)", sql);
+            }
+        }
+
         [SkippableFact]
         public void LocalGeoParquet_V1AndV2_RoundTripGeometryCrsBboxAndRowCount()
         {
