@@ -685,7 +685,7 @@ namespace DuckDBGeoparquet.Services
                 {
                     using (var geomCmd = connection.CreateCommand())
                     {
-                        string query = $"SELECT ST_GeometryType({GEOMETRY_COLUMN}) FROM read_parquet('{currentFileForGeomCheck.Replace("'", "''")}') WHERE {GEOMETRY_COLUMN} IS NOT NULL LIMIT 1;";
+                        string query = $"SELECT {GeoParquetSql.GeometryTypeVarchar(GEOMETRY_COLUMN)} FROM read_parquet('{currentFileForGeomCheck.Replace("'", "''")}') WHERE {GEOMETRY_COLUMN} IS NOT NULL LIMIT 1;";
                         geomCmd.CommandText = query;
                         logAction($"    Executing query: {query}");
 

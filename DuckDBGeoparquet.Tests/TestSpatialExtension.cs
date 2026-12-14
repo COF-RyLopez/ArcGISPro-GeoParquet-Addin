@@ -22,16 +22,36 @@ namespace DuckDBGeoparquet.Tests
             string bundled = FindBundledSpatial();
             if (bundled != null)
             {
-                try { Run(connection, $"LOAD '{GeoParquetSql.EscapeSqlLiteral(bundled.Replace('\\', '/'))}'"); return; }
+                try { Run(connection, $"LOAD '{GeoParquetSql.EscapeSqlLiteral(bundled.Replace('\\', '/'))}'"); ApplySpatialSessionSettings(connection); return; }
                 catch (DuckDBException ex) { lastError = ex; } // e.g. bundled file built for another engine version
             }
-            try { Run(connection, "LOAD spatial"); return; }
+            try { Run(connection, "LOAD spatial"); ApplySpatialSessionSettings(connection); return; }
             catch (DuckDBException ex) { lastError = ex; }
-            try { Run(connection, "INSTALL spatial; LOAD spatial"); return; }
+            try { Run(connection, "INSTALL spatial; LOAD spatial"); ApplySpatialSessionSettings(connection); return; }
             catch (DuckDBException ex) { lastError = ex; }
 
             if (IsBlockedByPolicy(lastError?.Message))
                 throw new SkipException($"DuckDB spatial extension is blocked on this machine by an Application Control policy: {lastError.Message}");
+            throw lastError;
+        }
+
+        /// <summary>
+        /// DuckDB 2.0 errors on spheroid functions unless this is set. True is
+        /// the GIS convention (x = longitude, y = latitude) and matches the
+        /// add-in session settings.
+        /// </summary>
+        internal static void ApplySpatialSessionSettings(DuckDBConnection connection) =>
+            Run(connection, "SET geometry_always_xy = true");
+
+        internal static void LoadHttpfs(DuckDBConnection connection)
+        {
+            DuckDBException lastError = null;
+            try { Run(connection, "LOAD httpfs"); return; }
+            catch (DuckDBException ex) { lastError = ex; }
+            try { Run(connection, "INSTALL httpfs; LOAD httpfs"); return; }
+            catch (DuckDBException ex) { lastError = ex; }
+            if (IsBlockedByPolicy(lastError?.Message))
+                throw new SkipException($"DuckDB httpfs extension is blocked on this machine by an Application Control policy: {lastError.Message}");
             throw lastError;
         }
 

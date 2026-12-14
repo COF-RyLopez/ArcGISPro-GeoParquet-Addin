@@ -37,7 +37,7 @@ namespace DuckDBGeoparquet.Tests
             Sql(GeoParquetSql.BuildCopyCommand($"SELECT * EXCLUDE({GeoParquetSql.InternalGeometryTypeColumn}) FROM current_table", archive));
             Sql(S3Ingester.BuildDisplayTableCommand("segment", new[] { "id", "geometry", "connectors", "sources", GeoParquetSql.InternalGeometryTypeColumn }, false));
             Assert.Equal("LINESTRING (-2 0, 2 0)", Scalar("SELECT ST_AsText(geometry) FROM current_table"));
-            Assert.Equal(0, Convert.ToInt32(Scalar("SELECT count(*) FROM pragma_table_info('current_table') WHERE name='connectors'")));
+            Assert.Equal(0, GeoParquetSql.ToInt32(Scalar("SELECT count(*) FROM pragma_table_info('current_table') WHERE name='connectors'")));
             Assert.Equal("connector2", Scalar($"SELECT connectors[2] FROM read_parquet('{GeoParquetSql.EscapeSqlLiteral(archive)}')"));
 
         }
@@ -69,7 +69,7 @@ namespace DuckDBGeoparquet.Tests
             // Outside the extent nothing loads.
             Sql(S3Ingester.BuildLoadQuery(file, "my_source", new[] { "id", "geometry" },
                 new ExtentBounds(0, 0, 1, 1), preserveSource: true, geometryColumn: geometryColumn, geometryIsWkb: isWkb));
-            Assert.Equal(0L, Convert.ToInt64(Scalar("SELECT count(*) FROM current_table")));
+            Assert.Equal(0L, GeoParquetSql.ToInt64(Scalar("SELECT count(*) FROM current_table")));
         }
 
         [SkippableFact]
@@ -109,7 +109,7 @@ namespace DuckDBGeoparquet.Tests
             Sql($"CREATE TABLE gers_user_input AS SELECT '1' record_id, 'local1' source_record_key, '' AS name, '{address}' address, '' city, '' state, '' postcode, {-119 + offset:R}::DOUBLE longitude, 36::DOUBLE latitude");
             var options = new GersifyOptions { InputExtent = new ExtentBounds(-119 + offset, 36, -119 + offset, 36) };
             Sql(GersSql.BuildAddressesCandidateTablesCommand(file, options, new[] { "id", "number", "street", "geometry", "bbox" }));
-            Assert.Equal(expected, Convert.ToInt64(Scalar("SELECT count(*) FROM gers_accepted")));
+            Assert.Equal(expected, GeoParquetSql.ToInt64(Scalar("SELECT count(*) FROM gers_accepted")));
         }
 
         [SkippableTheory]
@@ -122,7 +122,7 @@ namespace DuckDBGeoparquet.Tests
             Sql(GeoParquetSql.BuildCopyCommand("SELECT 'gers1' id, '12' number, 'Main St' street, 'Apt 3' unit, ST_Point(-119,36) geometry", file));
             Sql($"CREATE TABLE gers_user_input AS SELECT '1' record_id, 'local1' source_record_key, '' AS name, '{address}' address, '' city, '' state, '' postcode, -119::DOUBLE longitude, 36::DOUBLE latitude");
             Sql(GersSql.BuildAddressesCandidateTablesCommand(file, new GersifyOptions(), new[] { "id", "number", "street", "unit", "geometry" }));
-            Assert.Equal(expected, Convert.ToInt64(Scalar("SELECT count(*) FROM gers_accepted")));
+            Assert.Equal(expected, GeoParquetSql.ToInt64(Scalar("SELECT count(*) FROM gers_accepted")));
         }
 
         [SkippableTheory]
@@ -135,7 +135,7 @@ namespace DuckDBGeoparquet.Tests
             Sql(GeoParquetSql.BuildCopyCommand(FormattableString.Invariant($"SELECT 'gers1' id, '12' number, 'Main St' street, ST_Point({candidateX:R},{candidateY:R}) geometry, struct_pack(xmin := {candidateX:R}, xmax := {candidateX:R}, ymin := {candidateY:R}, ymax := {candidateY:R}) bbox"), file));
             Sql(FormattableString.Invariant($"CREATE TABLE gers_user_input AS SELECT '1' record_id, 'local1' source_record_key, '' AS name, '12 Main St' address, '' city, '' state, '' postcode, {x:R}::DOUBLE longitude, {y:R}::DOUBLE latitude"));
             Sql(GersSql.BuildAddressesCandidateTablesCommand(file, new GersifyOptions { InputExtent = new ExtentBounds(x,y,x,y) }, new[] { "id", "number", "street", "geometry", "bbox" }));
-            Assert.Equal(1, Convert.ToInt64(Scalar("SELECT count(*) FROM gers_accepted")));
+            Assert.Equal(1, GeoParquetSql.ToInt64(Scalar("SELECT count(*) FROM gers_accepted")));
             Assert.InRange(Convert.ToDouble(Scalar("SELECT distance_m FROM gers_accepted")), 20, 25);
         }
 
@@ -163,7 +163,7 @@ namespace DuckDBGeoparquet.Tests
             Sql(GeoParquetSql.BuildCopyCommand("SELECT 'excluded' id, ST_Point(0,0) geometry", excluded));
             Sql(S3Ingester.BuildLoadQuery(Path.Combine(_folder, "*.parquet"), "address", new[] { "id", "geometry" },
                 new ExtentBounds(-1, -1, 1, 1), preserveSource: true, files: new[] { selected }));
-            Assert.Equal(1, Convert.ToInt32(Scalar("SELECT count(*) FROM current_table")));
+            Assert.Equal(1, GeoParquetSql.ToInt32(Scalar("SELECT count(*) FROM current_table")));
             Assert.Equal("selected", Scalar("SELECT id FROM current_table"));
         }
 

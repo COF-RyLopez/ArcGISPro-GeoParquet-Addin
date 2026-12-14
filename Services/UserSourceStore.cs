@@ -78,7 +78,7 @@ namespace DuckDBGeoparquet.Services
             if (columns == null) return (null, false);
 
             foreach (var (name, type) in columns)
-                if (string.Equals(type, "GEOMETRY", StringComparison.OrdinalIgnoreCase))
+                if (IsGeometryColumnType(type))
                     return (name, false);
 
             foreach (string candidate in new[] { "geometry", "geom", "wkb_geometry", "shape" })
@@ -92,6 +92,14 @@ namespace DuckDBGeoparquet.Services
             }
             return (null, false);
         }
+
+        /// <summary>
+        /// True for DuckDB GEOMETRY, including CRS-parameterized types such as
+        /// <c>GEOMETRY('OGC:CRS84')</c> that DESCRIBE reports in DuckDB 2.0.
+        /// </summary>
+        internal static bool IsGeometryColumnType(string type) =>
+            !string.IsNullOrEmpty(type) &&
+            type.StartsWith("GEOMETRY", StringComparison.OrdinalIgnoreCase);
 
         /// <summary>
         /// Derives a filesystem/SQL-safe type key from a source's display name
