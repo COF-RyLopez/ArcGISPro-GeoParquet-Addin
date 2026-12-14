@@ -54,7 +54,7 @@ namespace DuckDBGeoparquet.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"GetSystemWebProxy failed: {ex.Message}");
+                AddinLog.Write($"GetSystemWebProxy failed: {ex.Message}");
                 return null;
             }
         }
@@ -98,7 +98,7 @@ namespace DuckDBGeoparquet.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"WinHTTP proxy detection failed: {ex.Message}");
+                AddinLog.Write($"WinHTTP proxy detection failed: {ex.Message}");
                 return null;
             }
         }

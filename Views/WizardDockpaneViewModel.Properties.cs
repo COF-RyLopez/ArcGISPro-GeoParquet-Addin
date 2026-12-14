@@ -449,27 +449,6 @@ namespace DuckDBGeoparquet.Views
             set => SetProperty(ref _themeIconText, value);
         }
 
-        private bool _createMfc = true;
-        public bool CreateMfc
-        {
-            get => _createMfc;
-            set => SetProperty(ref _createMfc, value);
-        }
-
-        private string _mfcOutputPath;
-        public string MfcOutputPath
-        {
-            get => _mfcOutputPath;
-            set => SetProperty(ref _mfcOutputPath, value);
-        }
-
-        private bool _isSharedMfc = true;
-        public bool IsSharedMfc
-        {
-            get => _isSharedMfc;
-            set => SetProperty(ref _isSharedMfc, value);
-        }
-
         private string _dataOutputPath;
         public string DataOutputPath
         {
@@ -629,7 +608,7 @@ namespace DuckDBGeoparquet.Views
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"LoadAddinSettings failed: {ex.Message}");
+                AddinLog.Write($"LoadAddinSettings failed: {ex.Message}");
             }
             finally
             {
@@ -676,7 +655,7 @@ namespace DuckDBGeoparquet.Views
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"ApplyDuckDbSettingsAsync failed: {ex.Message}");
+                AddinLog.Write($"ApplyDuckDbSettingsAsync failed: {ex.Message}");
             }
         }
 
@@ -692,7 +671,7 @@ namespace DuckDBGeoparquet.Views
             catch (Exception ex)
             {
                 DetectedProxyDisplay = "Windows system proxy (auto-detect)";
-                System.Diagnostics.Debug.WriteLine($"Proxy display refresh failed: {ex.Message}");
+                AddinLog.Write($"Proxy display refresh failed: {ex.Message}");
             }
         }
 
@@ -761,7 +740,7 @@ namespace DuckDBGeoparquet.Views
             var profile = SelectedCartographicProfile;
             if (profile == null) return;
 
-            var mapView = MapView.Active;
+            var mapView = ActiveMapResolver.GetMapView();
             if (mapView == null)
             {
                 AddToLog("No active map view. Open a map first.");
@@ -790,7 +769,7 @@ namespace DuckDBGeoparquet.Views
 
         private async Task RepairMapSymbologyAsync()
         {
-            var mapView = MapView.Active;
+            var mapView = ActiveMapResolver.GetMapView();
             if (mapView == null)
             {
                 AddToLog("No active map view. Open a map first.");
@@ -851,44 +830,6 @@ namespace DuckDBGeoparquet.Views
 
         public ICommand RefreshCacheInfoCommand { get; private set; }
         public ICommand ClearCacheCommand { get; private set; }
-
-        private bool _usePreviouslyLoadedData = true;
-        public bool UsePreviouslyLoadedData
-        {
-            get => _usePreviouslyLoadedData;
-            set
-            {
-                SetProperty(ref _usePreviouslyLoadedData, value);
-                if (value)
-                {
-                    UseCustomDataFolder = false;
-                }
-            }
-        }
-
-        private bool _useCustomDataFolder = false;
-        public bool UseCustomDataFolder
-        {
-            get => _useCustomDataFolder;
-            set
-            {
-                SetProperty(ref _useCustomDataFolder, value);
-                if (value)
-                {
-                    UsePreviouslyLoadedData = false;
-                }
-            }
-        }
-
-        private string _customDataFolderPath;
-        public string CustomDataFolderPath
-        {
-            get => _customDataFolderPath;
-            set => SetProperty(ref _customDataFolderPath, value);
-        }
-
-        // Track the last loaded data path for MFC creation
-        private string _lastLoadedDataPath;
 
         /// <summary>Saved map view extent (map's SR) before adding layers; restored after add to prevent zoom-out.</summary>
         private Envelope _savedViewExtentForRestore;

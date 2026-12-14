@@ -5,7 +5,6 @@ using ArcGIS.Desktop.Framework.Contracts;
 using System;
 using System.Diagnostics;
 using System.IO;
-using System.Reflection;
 using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Input;
@@ -38,14 +37,7 @@ namespace DuckDBGeoparquet.Views
             return base.InitializeAsync();
         }
 
-        internal static void Show()
-        {
-            DockPane pane = FrameworkApplication.DockPaneManager.Find(_dockPaneID);
-            if (pane == null)
-                return;
-
-            pane.Activate();
-        }
+        internal static void Show() => DockPaneHelper.Activate<MfcDockpaneViewModel>(_dockPaneID);
 
         private bool _usePreviouslyLoadedData = true;
         public bool UsePreviouslyLoadedData
@@ -159,38 +151,16 @@ namespace DuckDBGeoparquet.Views
 
         private void BrowseCustomDataFolder()
         {
-            using (var dialog = new FolderBrowserDialog())
-            {
-                dialog.Description = "Select Folder Containing GeoParquet Files";
-                dialog.UseDescriptionForTitle = true;
-                if (!string.IsNullOrEmpty(CustomDataFolderPath) && Directory.Exists(CustomDataFolderPath))
-                {
-                    dialog.SelectedPath = CustomDataFolderPath;
-                }
-                
-                if (dialog.ShowDialog() == DialogResult.OK)
-                {
-                    CustomDataFolderPath = dialog.SelectedPath;
-                }
-            }
+            string folder = UiActions.BrowseForFolder("Select Folder Containing GeoParquet Files", CustomDataFolderPath);
+            if (folder != null)
+                CustomDataFolderPath = folder;
         }
 
         private void BrowseMfcLocation()
         {
-            using (var dialog = new FolderBrowserDialog())
-            {
-                dialog.Description = "Select Output Folder for MFC";
-                dialog.UseDescriptionForTitle = true;
-                if (!string.IsNullOrEmpty(MfcOutputPath) && Directory.Exists(MfcOutputPath))
-                {
-                    dialog.SelectedPath = MfcOutputPath;
-                }
-                
-                if (dialog.ShowDialog() == DialogResult.OK)
-                {
-                    MfcOutputPath = dialog.SelectedPath;
-                }
-            }
+            string folder = UiActions.BrowseForFolder("Select Output Folder for MFC", MfcOutputPath);
+            if (folder != null)
+                MfcOutputPath = folder;
         }
 
         private async Task CreateMfcAsync()
@@ -202,7 +172,7 @@ namespace DuckDBGeoparquet.Views
                 if (string.IsNullOrWhiteSpace(message))
                     return;
 
-                System.Diagnostics.Debug.WriteLine(message);
+                AddinLog.Write(message);
                 if (logBuilder.Length > 0)
                     logBuilder.AppendLine();
 
@@ -247,15 +217,16 @@ namespace DuckDBGeoparquet.Views
                     Directory.CreateDirectory(outputDirectory);
                 }
 
-                string addinExecutingPath = GetAddinExecutingPath();
                 LogMessage($"Source data folder: {sourceDataPath}");
                 LogMessage($"Output MFC file: {outputMfcFilePath}");
 
-                bool created = await MfcUtility.GenerateMfcFileAsync(
+                // Off the UI thread: DuckDB runs synchronously. Log lines come back through
+                // Progress, which posts them to the UI thread in order.
+                var progress = new Progress<string>(LogMessage);
+                bool created = await Task.Run(() => MfcUtility.GenerateMfcFileAsync(
                     sourceDataPath,
                     outputMfcFilePath,
-                    addinExecutingPath,
-                    LogMessage);
+                    message => ((IProgress<string>)progress).Report(message)));
 
                 if (!created)
                 {
@@ -274,7 +245,7 @@ namespace DuckDBGeoparquet.Views
             {
                 StatusText = $"Error creating MFC: {ex.Message}";
                 LogMessage(ex.ToString());
-                System.Diagnostics.Debug.WriteLine(ex);
+                AddinLog.Write(ex);
             }
             finally
             {
@@ -294,16 +265,12 @@ namespace DuckDBGeoparquet.Views
                     return;
                 }
 
-                Process.Start(new ProcessStartInfo
-                {
-                    FileName = folderPath,
-                    UseShellExecute = true
-                });
+                UiActions.OpenInShell(folderPath);
             }
             catch (Exception ex)
             {
                 StatusText = $"Could not open MFC folder: {ex.Message}";
-                System.Diagnostics.Debug.WriteLine(ex);
+                AddinLog.Write(ex);
             }
         }
 
@@ -317,13 +284,13 @@ namespace DuckDBGeoparquet.Views
                     return;
                 }
 
-                System.Windows.Clipboard.SetText(LastCreatedMfcFilePath);
+                UiActions.CopyToClipboard(LastCreatedMfcFilePath);
                 StatusText = "MFC path copied to clipboard.";
             }
             catch (Exception ex)
             {
                 StatusText = $"Could not copy MFC path: {ex.Message}";
-                System.Diagnostics.Debug.WriteLine(ex);
+                AddinLog.Write(ex);
             }
         }
 
@@ -338,7 +305,7 @@ namespace DuckDBGeoparquet.Views
                 }
 
                 string mfcPath = LastCreatedMfcFilePath;
-                System.Windows.Clipboard.SetText(mfcPath);
+                UiActions.CopyToClipboard(mfcPath);
 
                 // Add the .mfc straight to the project through the SDK. The old route ran
                 // Pro's own "Add Multifile Feature Connection" button by id, and that id is
@@ -368,7 +335,7 @@ namespace DuckDBGeoparquet.Views
             catch (Exception ex)
             {
                 StatusText = $"Could not open ArcGIS Pro Add MFC command: {ex.Message}";
-                System.Diagnostics.Debug.WriteLine(ex);
+                AddinLog.Write(ex);
             }
         }
 
@@ -390,27 +357,5 @@ namespace DuckDBGeoparquet.Views
                 : Path.Combine(trimmedPath, DefaultMfcFileName);
         }
 
-        private static string GetAddinExecutingPath()
-        {
-            string assemblyLocation = Assembly.GetExecutingAssembly().Location;
-            string assemblyDirectory = string.IsNullOrWhiteSpace(assemblyLocation)
-                ? null
-                : Path.GetDirectoryName(assemblyLocation);
-
-            return string.IsNullOrWhiteSpace(assemblyDirectory)
-                ? AppDomain.CurrentDomain.BaseDirectory
-                : assemblyDirectory;
-        }
-    }
-
-    /// <summary>
-    /// Button implementation to show the DockPane.
-    /// </summary>
-    internal class MfcDockpane_ShowButton : ArcGIS.Desktop.Framework.Contracts.Button
-    {
-        protected override void OnClick()
-        {
-            MfcDockpaneViewModel.Show();
-        }
     }
 }

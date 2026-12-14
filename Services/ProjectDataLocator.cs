@@ -38,7 +38,7 @@ namespace DuckDBGeoparquet.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"ProjectDataLocator.GetProjectRoot failed: {ex.Message}");
+                AddinLog.Write($"ProjectDataLocator.GetProjectRoot failed: {ex.Message}");
             }
             return null;
         }

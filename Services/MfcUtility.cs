@@ -251,7 +251,7 @@ namespace DuckDBGeoparquet.Services
             }
         };
 
-        public static async Task<bool> GenerateMfcFileAsync(string sourceDataFolder, string outputMfcFilePath, string addinExecutingPath, Action<string> logAction = null)
+        public static async Task<bool> GenerateMfcFileAsync(string sourceDataFolder, string outputMfcFilePath, Action<string> logAction = null)
         {
             logAction ??= Console.WriteLine; // Default logger
 
@@ -277,76 +277,13 @@ namespace DuckDBGeoparquet.Services
                     return false;
                 }
 
-                string extensionsPath = Path.Combine(addinExecutingPath, "Extensions");
-
-                using (var duckDBConnection = new DuckDBConnection("DataSource=:memory:"))
+                // One extension-loading path for the whole add-in: DuckDBManager loads the
+                // bundled spatial extension first (works under Application Control), then
+                // falls back to LOAD/INSTALL, and applies the proxy and session settings.
+                using (var duckDb = new DuckDBManager())
                 {
-                    await duckDBConnection.OpenAsync();
-                    using (var setupCmd = duckDBConnection.CreateCommand())
-                    {
-                        bool spatialLoaded = false;
-                        // 1. Prioritize bundled extension. Load the explicit
-                        // file path because extension_directory expects DuckDB's
-                        // v<version>/<platform> cache layout, while our add-in
-                        // intentionally packages flat files in Extensions/.
-                        string spatialBundled = Path.Combine(extensionsPath, "spatial.duckdb_extension");
-                        string normalizedSpatialBundled = spatialBundled.Replace('\\', '/');
-                        try
-                        {
-                            if (!File.Exists(spatialBundled))
-                            {
-                                throw new FileNotFoundException("Bundled DuckDB spatial extension was not found.", spatialBundled);
-                            }
-
-                            setupCmd.CommandText = $"LOAD '{EscapeSqlString(normalizedSpatialBundled)}';";
-                            await setupCmd.ExecuteNonQueryAsync();
-                            logAction($"DuckDB spatial extension loaded successfully from bundled file: {spatialBundled}");
-                            spatialLoaded = true;
-                        }
-                        catch (Exception extEx)
-                        {
-                            logAction($"Info: Could not load bundled DuckDB spatial extension from '{spatialBundled}'. Error: {extEx.Message}. Will try other methods.");
-                        }
-
-                        // 2. Attempt simple LOAD spatial (if Pro 3.5 makes it available globally to .NET DuckDB)
-                        if (!spatialLoaded)
-                        {
-                            try
-                            {
-                                setupCmd.CommandText = "LOAD spatial;";
-                                await setupCmd.ExecuteNonQueryAsync();
-                                logAction("DuckDB spatial extension loaded successfully using simple 'LOAD spatial'. (Potentially from ArcGIS Pro default environment)");
-                                spatialLoaded = true;
-                            }
-                            catch (Exception loadEx)
-                            {
-                                logAction($"Info: Simple 'LOAD spatial' failed. Error: {loadEx.Message}. Will try FORCE INSTALL as last resort.");
-                            }
-                        }
-
-                        // 3. Try Force Install and Load (if others fail)
-                        if (!spatialLoaded)
-                        {
-                            try
-                            {
-                                setupCmd.CommandText = "FORCE INSTALL spatial; LOAD spatial;";
-                                await setupCmd.ExecuteNonQueryAsync();
-                                logAction("DuckDB spatial extension FORCE INSTALLED and LOADED successfully.");
-                                spatialLoaded = true;
-                            }
-                            catch (Exception forceEx)
-                            {
-                                logAction($"CRITICAL ERROR: All attempts to load DuckDB spatial extension failed (bundled, simple load, force install/load). Error during FORCE INSTALL/LOAD: {forceEx.Message}. MFC generation will likely fail or produce incorrect geometry types. Please ensure 'spatial.duckdb_extension' is in '{extensionsPath}' or that network access allows DuckDB to download it.");
-                                spatialLoaded = false; // Explicitly false
-                            }
-                        }
-
-                        if (!spatialLoaded)
-                        {
-                            logAction("CRITICAL ERROR: Spatial extension could not be loaded after all attempts. Cannot proceed with MFC generation.");
-                            return false;
-                        }
-                    }
+                    await duckDb.InitializeAsync();
+                    var duckDBConnection = duckDb.Connection;
 
                     foreach (var dirPath in datasetDirectories)
                     {

@@ -77,15 +77,7 @@ namespace DuckDBGeoparquet.Views
             }
         }
 
-        public static void Show()
-        {
-            if (FrameworkApplication.DockPaneManager.Find(DockPaneId) is not OvertureGeocoderDockpaneViewModel pane)
-            {
-                return;
-            }
-
-            pane.Activate();
-        }
+        public static void Show() => DockPaneHelper.Activate<OvertureGeocoderDockpaneViewModel>(DockPaneId);
 
         public ObservableCollection<GeocodeCandidate> Results { get; }
         public ObservableCollection<GeocodeCandidate> SelectedCandidates { get; }
@@ -237,7 +229,7 @@ namespace DuckDBGeoparquet.Views
                 }
 
                 StatusText = "Adding results to the map...";
-                string name = $"OvertureGeocode_{DateTime.Now:yyyyMMdd_HHmmss}";
+                string name = $"OvertureGeocode_{Timestamps.LocalSuffix()}";
                 await GeocodeResultWriter.WriteToFeatureClassAsync(candidatesToWrite, name);
                 StatusText = usingSelectedCandidates
                     ? $"Added {candidatesToWrite.Count} selected result(s) to the map as '{name}'."
@@ -262,12 +254,10 @@ namespace DuckDBGeoparquet.Views
         /// </summary>
         private async Task GeocodeFileAsync()
         {
-            var dialog = new Microsoft.Win32.OpenFileDialog
-            {
-                Title = "Select a file of addresses to geocode",
-                Filter = "Delimited text (*.csv;*.txt;*.tsv)|*.csv;*.txt;*.tsv|All files (*.*)|*.*"
-            };
-            if (dialog.ShowDialog() != true)
+            string addressFile = UiActions.BrowseForFile(
+                "Select a file of addresses to geocode",
+                "Delimited text (*.csv;*.txt;*.tsv)|*.csv;*.txt;*.tsv|All files (*.*)|*.*");
+            if (addressFile == null)
             {
                 return;
             }
@@ -276,7 +266,7 @@ namespace DuckDBGeoparquet.Views
             RaiseFileWorkflowCommandStatesChanged();
             try
             {
-                string[] lines = await Task.Run(() => File.ReadAllLines(dialog.FileName));
+                string[] lines = await Task.Run(() => File.ReadAllLines(addressFile));
                 if (lines.Length == 0)
                 {
                     StatusText = "The selected file is empty.";
@@ -286,7 +276,7 @@ namespace DuckDBGeoparquet.Views
                 const int MaxRows = 500;
                 var parseResult = GeocodeFileParser.Parse(lines, MaxRows);
                 var queries = parseResult.Queries;
-                System.Diagnostics.Debug.WriteLine($"Geocode file: parsed {queries.Count} query row(s) from '{dialog.FileName}'.");
+                AddinLog.Write($"Geocode file: parsed {queries.Count} query row(s) from '{addressFile}'.");
 
                 if (queries.Count == 0)
                 {
@@ -317,7 +307,7 @@ namespace DuckDBGeoparquet.Views
 
                 string reviewDirectory = Path.Combine(ProjectDataLocator.GetAddinDataBase(), "Geocoding");
                 Directory.CreateDirectory(reviewDirectory);
-                string reviewFile = Path.Combine(reviewDirectory, $"geocode_review_{DateTime.UtcNow:yyyyMMddHHmmss}_{Guid.NewGuid():N}.json");
+                string reviewFile = Path.Combine(reviewDirectory, $"geocode_review_{Timestamps.UtcStamp()}_{Guid.NewGuid():N}.json");
                 await File.WriteAllTextAsync(reviewFile, System.Text.Json.JsonSerializer.Serialize(
                     decisions.Select((decision, index) => new { SourceLine = queries[index].SourceLine, SourceId = queries[index].SourceId, RawInput = queries[index].RawInput, Decision = decision }),
                     new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
@@ -328,7 +318,7 @@ namespace DuckDBGeoparquet.Views
                     return;
                 }
 
-                string name = $"OvertureGeocodeFile_{DateTime.Now:yyyyMMdd_HHmmss}";
+                string name = $"OvertureGeocodeFile_{Timestamps.LocalSuffix()}";
                 await GeocodeResultWriter.WriteToFeatureClassAsync(matched, name, matchedQueries);
                 StatusText = $"Geocoded {matched.Count} of {queries.Count} address(es)" +
                              (parseResult.WasTruncated ? $" (first {MaxRows} rows)" : string.Empty) +
@@ -468,7 +458,7 @@ namespace DuckDBGeoparquet.Views
                 return;
             }
 
-            var mapView = MapView.Active;
+            var mapView = ActiveMapResolver.GetMapView();
             if (mapView == null)
             {
                 StatusText = "Open a map view to zoom to a result.";
@@ -532,7 +522,7 @@ namespace DuckDBGeoparquet.Views
         {
             ClearCandidateOverlays();
 
-            var mapView = MapView.Active;
+            var mapView = ActiveMapResolver.GetMapView();
             if (mapView == null)
             {
                 return;
@@ -586,7 +576,7 @@ namespace DuckDBGeoparquet.Views
             foreach (var overlay in _candidateOverlays)
             {
                 try { overlay.Dispose(); }
-                catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"Candidate overlay cleanup skipped: {ex.Message}"); }
+                catch (Exception ex) { AddinLog.Write($"Candidate overlay cleanup skipped: {ex.Message}"); }
             }
             _candidateOverlays.Clear();
         }
@@ -596,7 +586,7 @@ namespace DuckDBGeoparquet.Views
             foreach (var overlay in _selectionOverlays)
             {
                 try { overlay.Dispose(); }
-                catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"Selection overlay cleanup skipped: {ex.Message}"); }
+                catch (Exception ex) { AddinLog.Write($"Selection overlay cleanup skipped: {ex.Message}"); }
             }
             _selectionOverlays.Clear();
         }

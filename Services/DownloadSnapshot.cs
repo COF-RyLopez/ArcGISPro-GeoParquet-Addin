@@ -41,7 +41,7 @@ namespace DuckDBGeoparquet.Services
             if (usesOverture && !Regex.IsMatch(release ?? "", ReleasePattern))
                 throw new ArgumentException("Choose a dated Overture release before downloading.", nameof(release));
             _dataDirectory = Path.GetFullPath(dataDirectory);
-            string stamp = DateTime.UtcNow.ToString("yyyyMMddHHmmss");
+            string stamp = Timestamps.UtcStamp();
             string hash = Guid.NewGuid().ToString("N")[..8];
             _id = usesOverture ? $"{providerTag}_{release}_{stamp}_{hash}" : $"{providerTag}_{stamp}_{hash}";
             StagingPath = Path.Combine(_dataDirectory, ".staging", _id);
@@ -64,11 +64,9 @@ namespace DuckDBGeoparquet.Services
             if (string.IsNullOrWhiteSpace(folderName)) return folderName;
             string[] parts = folderName.Split('_');
             int stampIndex = Array.FindIndex(parts, p => p.Length == 14 && p.All(char.IsDigit));
-            if (stampIndex < 1 || !DateTime.TryParseExact(parts[stampIndex], "yyyyMMddHHmmss",
-                    System.Globalization.CultureInfo.InvariantCulture,
-                    System.Globalization.DateTimeStyles.AssumeUniversal | System.Globalization.DateTimeStyles.AdjustToUniversal, out var stampUtc))
+            if (stampIndex < 1 || !Timestamps.TryParseUtcStamp(parts[stampIndex], out var stampUtc))
                 return folderName;
-            var stamp = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(stampUtc, DateTimeKind.Utc), displayZone ?? TimeZoneInfo.Local);
+            var stamp = TimeZoneInfo.ConvertTimeFromUtc(stampUtc, displayZone ?? TimeZoneInfo.Local);
 
             string label;
             if (Regex.IsMatch(parts[0], ReleasePattern))
