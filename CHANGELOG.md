@@ -36,6 +36,7 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 - Removed dead code: the unloaded `OvertureGeocoderModule`, MFC settings left in the Data Loader after MFC moved to its own pane, and commented-out code.
 
 ### Fixed
+- **GERSify never showed the traced upstream sources or "Open upstream editor" links.** The list sat inside the run-summary panel, so its bindings looked at the wrong object. A contract test now flags view-model bindings inside that panel.
 - **ArcGIS Pro froze during GERSify and Trace Sources** (about 80–90 seconds per bridge-file query on the Windows run). DuckDB.NET runs queries synchronously even through its async methods, so these services now run off the UI thread.
 - **Re-running GERSify on the same layer** warned "Map relate could not be created automatically (ERROR 000012 … already exists)". The old relate is now replaced so it points at the new output.
 - **GERSify Trace Sources failed on DuckDB 1.5** with "Globs for generic HTTP file are not supported". Bridge files are now read from Overture's public S3 copy (`s3://overturemaps-us-west-2/bridgefiles`), which DuckDB can list, and only the chosen theme and type's partitions are listed. The old Azure https:// root is mapped to S3 automatically.

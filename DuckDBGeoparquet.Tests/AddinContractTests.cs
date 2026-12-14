@@ -214,6 +214,33 @@ namespace DuckDBGeoparquet.Tests
         }
 
         [Fact]
+        public void GersifySummaryPanel_BindsOnlyToSummaryProperties()
+        {
+            // Windows run on PR 50: the source-trace summary and "Open upstream editor" list sat
+            // inside the panel whose DataContext is LastRunLinkageSummary, so their view-model
+            // bindings found nothing and never showed. Inside that panel, any plain binding must
+            // name a GersifyLinkageSummary property; view-model content needs its own DataContext.
+            XNamespace wpf = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
+            var doc = XDocument.Load(Path.Combine(Root, "Views/GersifyDockpane.xaml"));
+            string modelSource = File.ReadAllText(Path.Combine(Root, "Models/GersifyLinkageSummary.cs"));
+            var bad = new List<string>();
+            foreach (var element in doc.Descendants())
+            {
+                var context = element.AncestorsAndSelf().Select(e => (string)e.Attribute("DataContext")).FirstOrDefault(v => v != null);
+                if (context != "{Binding LastRunLinkageSummary}" || element.Ancestors(wpf + "DataTemplate").Any())
+                    continue;
+                foreach (var attribute in element.Attributes().Where(a => a.Name.LocalName != "DataContext"))
+                {
+                    var match = Regex.Match(attribute.Value, @"^\{Binding\s+(?:Path=)?(\w+)\s*(,|\})");
+                    if (match.Success && !attribute.Value.Contains("RelativeSource", StringComparison.Ordinal) &&
+                        !Regex.IsMatch(modelSource, $@"\bpublic\s+[\w<>?]+\s+{match.Groups[1].Value}\b"))
+                        bad.Add($"{element.Name.LocalName}.{attribute.Name.LocalName} -> {match.Groups[1].Value}");
+                }
+            }
+            Assert.True(bad.Count == 0, "Bindings inside the linkage-summary panel that the summary doesn't have: " + string.Join("; ", bad));
+        }
+
+        [Fact]
         public void EveryPaneXaml_IsCoveredByTheBindingCheck()
         {
             var covered = new[] { "WizardDockpane.xaml", "GersifyDockpane.xaml", "OvertureGeocoderDockpane.xaml", "MfcDockpane.xaml" };
