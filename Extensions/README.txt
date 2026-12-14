@@ -14,8 +14,8 @@ needed.
 
 The extension version MUST match the DuckDB engine version shipped by
 DuckDB.NET.Data.Full in DuckDBGeoparquet.csproj. That package is currently
-1.5.6.1, which is built on DuckDB v1.5.6 — so these files come from the
-v1.5.6 extension repository, not v1.5.6.1.
+2.0.1, which is built on DuckDB v2.0.1 — so these files come from the
+v2.0.1 extension repository.
 
 CI does this automatically
 ---------------------------
@@ -26,22 +26,22 @@ below for local builds.
 OPTION 1: Copy from your local DuckDB cache (fastest)
 -----------------------------------------------------
 If the add-in ever ran on your machine, DuckDB already downloaded the files:
-  %USERPROFILE%\.duckdb\extensions\v1.5.6\windows_amd64\spatial.duckdb_extension
-  %USERPROFILE%\.duckdb\extensions\v1.5.6\windows_amd64\httpfs.duckdb_extension
+  %USERPROFILE%\.duckdb\extensions\v2.0.1\windows_amd64\spatial.duckdb_extension
+  %USERPROFILE%\.duckdb\extensions\v2.0.1\windows_amd64\httpfs.duckdb_extension
 Copy both files directly into this Extensions folder (no subfolders).
 
 OPTION 2: Direct download
 -------------------------
-  https://extensions.duckdb.org/v1.5.6/windows_amd64/spatial.duckdb_extension.gz
-  https://extensions.duckdb.org/v1.5.6/windows_amd64/httpfs.duckdb_extension.gz
+  https://extensions.duckdb.org/v2.0.1/windows_amd64/spatial.duckdb_extension.gz
+  https://extensions.duckdb.org/v2.0.1/windows_amd64/httpfs.duckdb_extension.gz
 Un-gzip each file and place the resulting .duckdb_extension files directly in
 this folder.
 
 CRITICAL
 --------
-1. Version must match the DuckDB engine (v1.5.6 today; DuckDB.NET.Data.Full
-   1.5.6.1). Update both on upgrade. Do not use the NuGet patch suffix in
-   the extensions.duckdb.org URL.
+1. Version must match the DuckDB engine (v2.0.1 today; DuckDB.NET.Data.Full
+   2.0.1). Update both on upgrade. Do not use a NuGet patch suffix in the
+   extensions.duckdb.org URL if one appears later.
 2. Names must be exactly spatial.duckdb_extension and httpfs.duckdb_extension
 3. Files go DIRECTLY in this Extensions folder (no version/platform subfolders)
 4. The csproj packages Extensions\*.duckdb_extension into the .esriAddInX
