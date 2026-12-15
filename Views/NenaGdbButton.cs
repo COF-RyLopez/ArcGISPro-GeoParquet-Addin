@@ -20,15 +20,10 @@ namespace DuckDBGeoparquet.Views
 
         protected override async void OnClick()
         {
-            var dialog = new Microsoft.Win32.OpenFileDialog
-            {
-                Title = "Select a statewide NENA GeoPackage",
-                Filter = "NENA GeoPackage (*.gpkg)|*.gpkg"
-            };
-            if (dialog.ShowDialog() != true)
+            string gpkg = UiActions.BrowseForFile("Select a statewide NENA GeoPackage", "NENA GeoPackage (*.gpkg)|*.gpkg");
+            if (gpkg == null)
                 return;
 
-            string gpkg = dialog.FileName;
             string gdb = NenaGdbBuilder.DefaultGeodatabasePath(gpkg);
             bool overwrite = false;
             if (Directory.Exists(gdb))
@@ -54,7 +49,7 @@ namespace DuckDBGeoparquet.Views
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"NENA GDB build failed: {ex}");
+                AddinLog.Write($"NENA GDB build failed: {ex}");
                 MessageBox.Show($"Building the NENA file geodatabase failed: {ex.Message}", Title,
                     MessageBoxButton.OK, MessageBoxImage.Error);
             }

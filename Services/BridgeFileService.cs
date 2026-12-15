@@ -30,6 +30,18 @@ namespace DuckDBGeoparquet.Services
             string outputCsvPath = Path.Combine(options.OutputFolder, $"gers_source_lookup_{suffix}.csv");
 
             await _duckDb.InitializeAsync(cancellationToken);
+            // RunAsync moves the queries off the caller's thread (DuckDB.NET runs them
+            // synchronously) and lets cancellation interrupt a long bridge-file scan.
+            return await _duckDb.RunAsync(
+                () => TraceSourcesCoreAsync(options, outputCsvPath, progress, cancellationToken), cancellationToken);
+        }
+
+        private async Task<TraceSourcesResult> TraceSourcesCoreAsync(
+            TraceSourcesOptions options,
+            string outputCsvPath,
+            IProgress<string> progress,
+            CancellationToken cancellationToken)
+        {
             await ExecuteNonQueryAsync(GersSql.BuildUtilityFunctionsCommand(), cancellationToken);
 
             progress?.Report("Reading GERS IDs...");

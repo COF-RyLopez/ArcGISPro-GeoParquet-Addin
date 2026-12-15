@@ -158,7 +158,7 @@ namespace DuckDBGeoparquet.Views
                 // Samples are throwaway; keep them out of the real data folders.
                 string sampleDir = Path.Combine(Path.GetTempPath(), "OvertureAddinPreviewSamples");
                 try { if (Directory.Exists(sampleDir)) Directory.Delete(sampleDir, true); }
-                catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"Preview sample cleanup: {ex.Message}"); }
+                catch (Exception ex) { AddinLog.Write($"Preview sample cleanup: {ex.Message}"); }
                 Directory.CreateDirectory(sampleDir);
 
                 PreviewBridge?.ClearLayers();

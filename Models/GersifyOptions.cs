@@ -44,15 +44,23 @@ namespace DuckDBGeoparquet.Models
 
         public static string DefaultReleaseVersion => "2026-10-21.0";
 
-        public static string BuildTimestampSuffix() =>
-            DateTime.UtcNow.ToString("yyyyMMdd_HHmmss", System.Globalization.CultureInfo.InvariantCulture);
+        public static string BuildTimestampSuffix() => DuckDBGeoparquet.Services.Timestamps.UtcSuffix();
     }
 
     public class TraceSourcesOptions
     {
+        /// <summary>
+        /// Overture's public S3 copy of the bridge files. DuckDB can list (glob) S3 but not
+        /// plain HTTPS, so the Azure https:// root cannot be read with a wildcard path.
+        /// </summary>
+        public const string DefaultBridgeRoot = "s3://overturemaps-us-west-2/bridgefiles";
+
+        /// <summary>The Azure root earlier versions used; mapped to <see cref="DefaultBridgeRoot"/>.</summary>
+        public const string LegacyAzureBridgeRoot = "https://overturemapswestus2.blob.core.windows.net/bridgefiles";
+
         public string InputCsvPath { get; set; }
         public string OutputFolder { get; set; }
-        public string BridgeRoot { get; set; } = "https://overturemapswestus2.blob.core.windows.net/bridgefiles";
+        public string BridgeRoot { get; set; } = DefaultBridgeRoot;
         public string Release { get; set; } = GersifyOptions.DefaultReleaseVersion;
         public string Theme { get; set; } = "places";
         public string Type { get; set; } = "place";

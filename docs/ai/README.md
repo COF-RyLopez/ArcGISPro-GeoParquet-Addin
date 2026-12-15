@@ -16,6 +16,7 @@ Each vendored file keeps its original license header.
 | Referral skill (authoritative doc links) | `.claude/skills/arcgis-pro-sdk-referral/` | Same |
 | Item-generator skill (ribbon items, dockpanes, tools) | `.claude/skills/arcgis-pro-sdk-item-generator/` | Same (VS Code delegation step does not apply) |
 | Fix-Pro-references skill + PowerShell scripts | `.claude/skills/arcgis-pro-sdk-fix-pro-references/` | Windows machines after an ArcGIS Pro upgrade |
+| Esri developer docs MCP server (from [esri-developer-agent-skills](https://github.com/Esri/esri-developer-agent-skills); server only, no skills) | `.mcp.json` | Claude Code, Cursor and other MCP clients |
 
 Skipped from upstream: the Copilot plugin packaging (`.github/plugin/`), the
 Copilot `.agent.md` agents (their routing is distilled into `AGENTS.md`), and
@@ -26,8 +27,7 @@ project).
 
 - **Claude Code**: `CLAUDE.md` + auto-loaded `.claude/skills/`.
 - **Cursor / Codex (ChatGPT in repos)**: `AGENTS.md` (read natively).
-- **GitHub Copilot**: use Esri's upstream repository directly, or point
-  `.github/copilot-instructions.md` at `AGENTS.md`.
+- **GitHub Copilot**: `.github/copilot-instructions.md` points at `AGENTS.md`.
 - **ChatGPT (web, no repo access)**: paste `AGENTS.md` and
   `docs/ai/arcgis-pro-sdk-best-practices.md` into the project's custom
   instructions/files.

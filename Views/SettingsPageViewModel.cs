@@ -84,7 +84,7 @@ namespace DuckDBGeoparquet.Views
             catch (Exception ex)
             {
                 DetectedProxyDisplay = "Windows system proxy (auto-detect)";
-                System.Diagnostics.Debug.WriteLine($"Proxy display refresh failed: {ex.Message}");
+                AddinLog.Write($"Proxy display refresh failed: {ex.Message}");
             }
         }
     }

@@ -50,7 +50,7 @@ namespace DuckDBGeoparquet.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Failed to read locator metadata: {ex.Message}");
+                AddinLog.Write($"Failed to read locator metadata: {ex.Message}");
                 return null;
             }
         }
@@ -121,7 +121,7 @@ namespace DuckDBGeoparquet.Services
             await UnregisterProjectLocatorsAsync(locatorRoot);
             CleanupOldLocatorArtifacts(locatorRoot, scratchGdbFolder);
 
-            string buildStamp = DateTime.UtcNow.ToString("yyyyMMddHHmmss", CultureInfo.InvariantCulture);
+            string buildStamp = Timestamps.UtcStamp();
             string scratchGdbName = $"locator_input_{buildStamp}.gdb";
             string scratchGdbPath = Path.Combine(scratchGdbFolder, scratchGdbName);
 
@@ -298,7 +298,7 @@ namespace DuckDBGeoparquet.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Could not register locator with project: {ex.Message}");
+                AddinLog.Write($"Could not register locator with project: {ex.Message}");
             }
 
             return new LocatorBuildResult
@@ -351,7 +351,7 @@ namespace DuckDBGeoparquet.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Unregister project locators skipped: {ex.Message}");
+                AddinLog.Write($"Unregister project locators skipped: {ex.Message}");
             }
         }
 
@@ -374,19 +374,19 @@ namespace DuckDBGeoparquet.Services
                 foreach (var gdb in Directory.EnumerateDirectories(scratchGdbFolder, "*.gdb"))
                 {
                     try { Directory.Delete(gdb, true); }
-                    catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"Leaving locked scratch gdb {gdb}: {ex.Message}"); }
+                    catch (Exception ex) { AddinLog.Write($"Leaving locked scratch gdb {gdb}: {ex.Message}"); }
                 }
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Old locator artifact cleanup skipped: {ex.Message}");
+                AddinLog.Write($"Old locator artifact cleanup skipped: {ex.Message}");
             }
         }
 
         private static void TryDeleteFile(string path)
         {
             try { if (File.Exists(path)) File.Delete(path); }
-            catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"Leaving locked file {path}: {ex.Message}"); }
+            catch (Exception ex) { AddinLog.Write($"Leaving locked file {path}: {ex.Message}"); }
         }
 
         private static async Task<IGPResult> RunGpToolAsync(string toolName, IEnumerable<object> values)
@@ -493,42 +493,15 @@ namespace DuckDBGeoparquet.Services
 
         private static string ResolveDataRootPath()
         {
-            var project = Project.Current;
-            if (project != null && !string.IsNullOrWhiteSpace(project.HomeFolderPath))
-            {
-                return Path.Combine(project.HomeFolderPath, DataSubfolder, "Data");
-            }
-
-            if (project != null && !string.IsNullOrWhiteSpace(project.Path))
-            {
-                string projectDir = Path.GetDirectoryName(project.Path);
-                if (!string.IsNullOrWhiteSpace(projectDir))
-                {
-                    return Path.Combine(projectDir, DataSubfolder, "Data");
-                }
-            }
-
-            return null;
+            string root = ProjectDataLocator.GetProjectRoot();
+            return root == null ? null : Path.Combine(root, DataSubfolder, "Data");
         }
 
         private static string ResolveLocatorRootPath()
         {
-            var project = Project.Current;
-            if (project != null && !string.IsNullOrWhiteSpace(project.HomeFolderPath))
-            {
-                return Path.Combine(project.HomeFolderPath, DataSubfolder, "Locators");
-            }
-
-            if (project != null && !string.IsNullOrWhiteSpace(project.Path))
-            {
-                string projectDir = Path.GetDirectoryName(project.Path);
-                if (!string.IsNullOrWhiteSpace(projectDir))
-                {
-                    return Path.Combine(projectDir, DataSubfolder, "Locators");
-                }
-            }
-
-            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), DataSubfolder, "Locators");
+            string root = ProjectDataLocator.GetProjectRoot()
+                ?? Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            return Path.Combine(root, DataSubfolder, "Locators");
         }
 
         private static string GetMetadataPath()

@@ -86,7 +86,7 @@ namespace DuckDBGeoparquet.Services
         public async Task AddAllLayersToMapAsync(MapStyleDefinition selectedMapStyle, CartographicProfile selectedProfile,
             IProgress<string> progress = null, Map targetMap = null, string snapshotPath = null)
         {
-            var map = targetMap ?? MapView.Active?.Map;
+            var map = targetMap ?? Views.ActiveMapResolver.GetMap();
             if (map == null) throw new InvalidOperationException("The target map is unavailable.");
             LastAddedLayerCount = 0;
             var style = GetEffectiveSelectedStyle(selectedProfile, selectedMapStyle);
@@ -147,7 +147,7 @@ namespace DuckDBGeoparquet.Services
             finally
             {
                 _pendingLayers.Clear();
-                Debug.WriteLine($"[perf][layer-add] requested={sorted.Count} added={LastAddedLayerCount} elapsed={FormatElapsed(stopwatch.Elapsed)}");
+                AddinLog.Write($"[perf][layer-add] requested={sorted.Count} added={LastAddedLayerCount} elapsed={FormatElapsed(stopwatch.Elapsed)}");
             }
         }
 
@@ -315,7 +315,7 @@ namespace DuckDBGeoparquet.Services
                         }
                         catch (Exception rendererEx)
                         {
-                            System.Diagnostics.Debug.WriteLine($"Warning: SetRenderer failed for {featureLayer.Name}: {rendererEx.Message}");
+                            AddinLog.Write($"Warning: SetRenderer failed for {featureLayer.Name}: {rendererEx.Message}");
                         }
                     }
                     if (labelsAdded)
@@ -338,11 +338,11 @@ namespace DuckDBGeoparquet.Services
             catch (ArgumentException ex) when (FileGeodatabaseOutput.ShouldSkipParquetDomainLimitation(
                 layerInfo?.IsFileGeodatabase == true, layerInfo?.FilePath, ex?.Message))
             {
-                System.Diagnostics.Debug.WriteLine($"Info: Skipping layer settings for {featureLayer.Name} (domain access not supported for Parquet): {ex.Message}");
+                AddinLog.Write($"Info: Skipping layer settings for {featureLayer.Name} (domain access not supported for Parquet): {ex.Message}");
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Warning: Failed to apply settings to layer {featureLayer.Name}: {ex.Message}");
+                AddinLog.Write($"Warning: Failed to apply settings to layer {featureLayer.Name}: {ex.Message}");
             }
         }
 

@@ -23,7 +23,26 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 - DuckDB `httpfs` now applies `http_proxy`, `http_proxy_username`, and `http_proxy_password` so S3 and Overture reads work behind corporate proxies. The Windows system proxy is auto-detected for the Overture S3 URL (`WebRequest.GetSystemWebProxy` / WinHTTP); an optional manual proxy can be set under Add-in Settings. Proxy passwords are never written to logs.
 - `memory_limit` and `max_memory` are configurable in Add-in Settings (defaults remain `2GB` / `4GB`).
 
+### Added (developer tooling)
+- **Static ribbon and pane checks** (`AddinContractTests`, any OS): every DAML `className` has a class, every `refID` resolves, every button or tool is reachable, ribbon buttons have distinct captions and icons (current shared Overture icons are listed as known debt), keytips are unique, ribbon images ship in light and dark themes, and every XAML `Command` binding exists on its view model.
+- Esri developer documentation MCP server in `.mcp.json`, `.github/copilot-instructions.md`, the `daml-contract-check` and `pro-addin-ui-test` skills, and the full Windows click-through in `docs/testing/windows-ui-test.md`.
+
+### Changed (internal cleanup, no new features)
+- **Shared helpers instead of per-pane copies.** One `PaneButton` base for every ribbon button that opens a pane or dialog (a failure to open is logged and shown the same way), `DockPaneHelper` for finding panes, `UiActions` for folder and file pickers, opening folders and links, and copying paths, `Timestamps` for every date stamp (UTC in folder and file names, local time in layer names and log lines), and `AddinLog` for all diagnostic output.
+- **Create MFC uses the add-in's shared DuckDB setup** (`DuckDBManager`) instead of its own extension loading, and runs in the background so Pro stays responsive.
+- **Trace Sources runs through the DuckDB job queue** like downloads, GERSify and the geocoder, so it stays off the UI thread and can be interrupted.
+- **Every "which map?" lookup uses `ActiveMapResolver`** (active view, else the active map pane, else the first open map), so GERSify, the geocoder and Add to map behave the same right after a project opens. Drawing tools still need the map you click in.
+- **The Overture Geocoder searches the newest download that has each type**, so Addresses and Places can come from different downloads.
+- Removed dead code: the unloaded `OvertureGeocoderModule`, MFC settings left in the Data Loader after MFC moved to its own pane, and commented-out code.
+
 ### Fixed
+- **GERSify never showed the traced upstream sources or "Open upstream editor" links.** The list sat inside the run-summary panel, so its bindings looked at the wrong object. A contract test now flags view-model bindings inside that panel.
+- **ArcGIS Pro froze during GERSify and Trace Sources** (about 80–90 seconds per bridge-file query on the Windows run). DuckDB.NET runs queries synchronously even through its async methods, so these services now run off the UI thread.
+- **Re-running GERSify on the same layer** warned "Map relate could not be created automatically (ERROR 000012 … already exists)". The old relate is now replaced so it points at the new output.
+- **GERSify Trace Sources failed on DuckDB 1.5** with "Globs for generic HTTP file are not supported". Bridge files are now read from Overture's public S3 copy (`s3://overturemaps-us-west-2/bridgefiles`), which DuckDB can list, and only the chosen theme and type's partitions are listed. The old Azure https:// root is mapped to S3 automatically.
+- **Create MFC → Add to Project** did nothing on ArcGIS Pro 3.8, whose Add Multifile Feature Connection button id changed. The .mfc is now added through the SDK (`ItemFactory` + `Project.AddItem`); Pro's dialog stays as a fallback, then a clear manual step.
+- **GERSify never reads a download that is still in progress.** With only a staged first download in the project, the data-folder search no longer falls back to the whole data folder, and the Places/Addresses search never enters `.staging` folders.
+- The wizard's tab index for Cache Management was off by one after the MFC tab moved to its own pane.
 - **Add to map right after a project opens.** The Data Loader no longer requires clicking the map first: when ArcGIS Pro hasn't marked a map view active yet, the download uses the active or first open map pane. Errors found before a download starts (no map, bad area, bad filter) now switch to the Status tab instead of appearing on a hidden status line.
 - **Save preferences survive Finish and restarts.** Output folder, compression, GeoParquet version, file geodatabase choice and "Show source and edit links" are stored in the add-in settings file; only the download area and theme selection reset after a run. A browsed output folder is remembered; browsing back to the default folder makes it follow the Overture release again.
 - **Group layer names use local time.** Snapshot folders keep their UTC stamp (sortable, readable by older versions); the Contents-pane group label now shows that stamp in the user's time zone.
@@ -34,6 +53,7 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 - The `esri_framework_configurationManager` registration in `Config.daml`, which pointed at a `ConfigurationManager` class that doesn't exist.
 
 ### Changed
+- Bumped `Esri.ArcGISPro.Extensions30` from 3.7.0.1901 to 3.8.0.4371 (published 2026-11-19; still `net10.0-windows7.0`). Compiling against the 3.8 ref assemblies stamps `ArcGIS.*` assembly version **13.8.0.0** into the add-in, which Pro 3.7 (13.7.0.0) cannot bind, so `Config.daml` `desktopVersion` is raised from 3.7 to 3.8. Esri's 3.8 API changelog is additive (OCR, VCS, layer-document bulk add, MapControl events); this add-in does not use the new APIs. Pro 3.7 users lose support.
 - When bundled `spatial` and `httpfs` extensions are present, DuckDB never attempts a network `INSTALL`.
 - Blocked or offline S3/Overture reads show "Can't reach Overture S3. Check the proxy or network." instead of a raw DuckDB error.
 - Bumped DuckDB.NET.Data.Full from 1.5.3 to 1.5.6.1 (DuckDB engine v1.5.6; stays on the 1.5 line, not 2.0). CI and `Extensions/README.txt` now fetch bundled `spatial` and `httpfs` from `https://extensions.duckdb.org/v1.5.6/...`. Patch-line notes between 1.5.3 and 1.5.6 report no breaking changes to the add-in's SQL (`ST_*` spatial functions, `read_parquet`, `SET s3_region` / httpfs settings). The test project runs the same engine.

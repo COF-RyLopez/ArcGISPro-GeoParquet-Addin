@@ -3,6 +3,7 @@ using ArcGIS.Desktop.Framework.Contracts;
 using System;
 using System.Windows;
 using System.Windows.Media;
+using DuckDBGeoparquet.Services;
 
 namespace DuckDBGeoparquet
 {
@@ -48,7 +49,7 @@ namespace DuckDBGeoparquet
         /// </summary>
         protected override bool Initialize()
         {
-            System.Diagnostics.Debug.WriteLine($"Initializing with ArcGIS Pro theme: {(IsDarkTheme ? "Dark" : "Light")}");
+            AddinLog.Write($"Initializing with ArcGIS Pro theme: {(IsDarkTheme ? "Dark" : "Light")}");
             return true;
         }
 

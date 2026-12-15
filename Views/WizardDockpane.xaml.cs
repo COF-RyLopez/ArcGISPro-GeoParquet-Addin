@@ -6,6 +6,7 @@ using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Navigation;
+using DuckDBGeoparquet.Services;
 
 namespace DuckDBGeoparquet.Views
 {
@@ -80,7 +81,7 @@ namespace DuckDBGeoparquet.Views
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"Preview WebView2 initialization failed: {ex}");
+                AddinLog.Write($"Preview WebView2 initialization failed: {ex}");
                 viewModel?.NotifyPreviewInitFailed(ex.Message);
             }
         }

@@ -2,6 +2,7 @@ using DuckDBGeoparquet.Models;
 using DuckDBGeoparquet.Services;
 using System;
 using System.IO;
+using System.Linq;
 using Xunit;
 
 namespace DuckDBGeoparquet.Tests
@@ -69,6 +70,21 @@ namespace DuckDBGeoparquet.Tests
             Directory.CreateDirectory(Path.Combine(staged.StagingPath, "place"));
             Assert.Null(OvertureDataPaths.FindNewestFolderContaining(_root, HasPlaces));
             Assert.Null(OvertureDataPaths.FindNewestFolderContaining(Path.Combine(_root, "missing"), HasPlaces));
+        }
+
+        [Fact]
+        public void FindNewestFolderContaining_DataRootNeverFallsBackToStagedFirstDownload()
+        {
+            // Codex review on PR 46: with only a staged (uncommitted) download, the plain-folder
+            // fallback offered the data root itself, and a recursive check found the staged files.
+            string release = Path.Combine(_root, "2026-11-18.0");
+            using var staged = new DownloadSnapshot(release, "2026-11-18.0", new ExtentBounds(0, 0, 1, 1), "ZSTD");
+            Directory.CreateDirectory(Path.Combine(staged.StagingPath, "place"));
+            File.WriteAllText(Path.Combine(staged.StagingPath, "place", "place.parquet"), "unpublished");
+            static bool AnyPlaceAnywhere(string folder) =>
+                Directory.EnumerateFiles(folder, "place.parquet", SearchOption.AllDirectories).Any();
+
+            Assert.Null(OvertureDataPaths.FindNewestFolderContaining(_root, AnyPlaceAnywhere, allowPlainRoot: false));
         }
 
         [Fact]

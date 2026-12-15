@@ -338,7 +338,7 @@ namespace DuckDBGeoparquet.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"CartographyService: stylx renderer fallback triggered ({ex.Message})");
+                AddinLog.Write($"CartographyService: stylx renderer fallback triggered ({ex.Message})");
                 return null;
             }
         }
@@ -609,7 +609,7 @@ namespace DuckDBGeoparquet.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine(
+                AddinLog.Write(
                     $"CartographyService: Failed setting visibility scale for '{featureLayer.Name}': {ex.Message}");
             }
         }
@@ -688,7 +688,7 @@ namespace DuckDBGeoparquet.Services
                         }
                         catch (Exception rendererEx)
                         {
-                            System.Diagnostics.Debug.WriteLine($"CartographyService: SetRenderer failed for '{featureLayer.Name}': {rendererEx.Message}");
+                            AddinLog.Write($"CartographyService: SetRenderer failed for '{featureLayer.Name}': {rendererEx.Message}");
                         }
                         featureLayer.SetLabelVisibility(labelsAdded);
                         if (labelsAdded)
@@ -701,7 +701,7 @@ namespace DuckDBGeoparquet.Services
                         ApplyVisibilityDefaults(featureLayer, actualType, geometryType, profile);
                         if (VerboseStyleApplyLogging)
                         {
-                            System.Diagnostics.Debug.WriteLine(
+                            AddinLog.Write(
                                 $"CartographyService: Re-styled '{featureLayer.Name}' with '{style.DisplayName}' (inferred type={actualType}, geom={geometryType})");
                         }
                         return true;
@@ -710,7 +710,7 @@ namespace DuckDBGeoparquet.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine(
+                AddinLog.Write(
                     $"CartographyService: Failed to re-style '{featureLayer.Name}': {ex.Message}");
             }
             return false;

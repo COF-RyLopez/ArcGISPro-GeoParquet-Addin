@@ -45,7 +45,7 @@ namespace DuckDBGeoparquet.Services
                 return Failure("GERSified output layer was not found. Run GERSify again or add the output feature class to the map.");
             }
 
-            var mapView = MapView.Active;
+            var mapView = Views.ActiveMapResolver.GetMapView();
             if (mapView == null)
             {
                 return Failure("Open a map view before reviewing linkage on the map.");
@@ -207,7 +207,7 @@ namespace DuckDBGeoparquet.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Source-layer unmatched selection skipped: {ex.Message}");
+                AddinLog.Write($"Source-layer unmatched selection skipped: {ex.Message}");
                 return false;
             }
         }
