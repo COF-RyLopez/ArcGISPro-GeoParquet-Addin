@@ -44,8 +44,7 @@ namespace DuckDBGeoparquet.Models
 
         public static string DefaultReleaseVersion => "2026-10-21.0";
 
-        public static string BuildTimestampSuffix() =>
-            DateTime.UtcNow.ToString("yyyyMMdd_HHmmss", System.Globalization.CultureInfo.InvariantCulture);
+        public static string BuildTimestampSuffix() => DuckDBGeoparquet.Services.Timestamps.UtcSuffix();
     }
 
     public class TraceSourcesOptions

@@ -77,9 +77,10 @@ namespace DuckDBGeoparquet.Services
                         $"Output feature class contains {outputCount} row(s), but {candidates.Count} geocode result(s) were expected.");
                 }
 
+                var activeMap = Views.ActiveMapResolver.GetMap();
                 await QueuedTask.Run(() =>
                 {
-                    var map = MapView.Active?.Map;
+                    var map = activeMap;
                     if (map != null)
                     {
                         LayerFactory.Instance.CreateLayer(new Uri(outputPath), map, layerName: featureClassName);

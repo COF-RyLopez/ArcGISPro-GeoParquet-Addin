@@ -58,6 +58,12 @@
 		<Compile Include="..\Models\UserDataSource.cs" Link="Linked\UserDataSource.cs" />
 		<Compile Include="..\Services\UserSourceStore.cs" Link="Linked\UserSourceStore.cs" />
 		<Compile Include="..\Services\PresetCatalog.cs" Link="Linked\PresetCatalog.cs" />
+		<Compile Include="..\Services\MfcUtility.cs" Link="Linked\MfcUtility.cs" />
+		<Compile Include="..\Services\AddinLog.cs" Link="Linked\AddinLog.cs" />
+		<Compile Include="..\Services\Timestamps.cs" Link="Linked\Timestamps.cs" />
+		<Compile Include="..\Services\BridgeFileService.cs" Link="Linked\BridgeFileService.cs" />
+		<Compile Include="..\Models\GersifyResult.cs" Link="Linked\GersifyResult.cs" />
+		<Compile Include="..\Models\GersMatchCandidate.cs" Link="Linked\GersMatchCandidate.cs" />
 		<Compile Include="..\Views\SelectableThemeItem.cs" Link="Linked\SelectableThemeItem.cs" />
 	</ItemGroup>
 	<ItemGroup>

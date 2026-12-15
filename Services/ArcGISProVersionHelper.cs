@@ -76,7 +76,7 @@ namespace DuckDBGeoparquet.Services
                 }
                 catch (Exception ex)
                 {
-                    System.Diagnostics.Debug.WriteLine($"Error reading ProductVersion from ArcGIS.Core.dll: {ex.Message}");
+                    AddinLog.Write($"Error reading ProductVersion from ArcGIS.Core.dll: {ex.Message}");
                 }
 
                 try
@@ -90,16 +90,16 @@ namespace DuckDBGeoparquet.Services
                 }
                 catch (Exception ex)
                 {
-                    System.Diagnostics.Debug.WriteLine($"Error reading version from Framework assembly: {ex.Message}");
+                    AddinLog.Write($"Error reading version from Framework assembly: {ex.Message}");
                 }
 
                 _proVersion = new Version(3, 5);
                 _versionDetected = true;
-                System.Diagnostics.Debug.WriteLine("Could not detect ArcGIS Pro version, defaulting to 3.5");
+                AddinLog.Write("Could not detect ArcGIS Pro version, defaulting to 3.5");
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Error detecting ArcGIS Pro version: {ex.Message}");
+                AddinLog.Write($"Error detecting ArcGIS Pro version: {ex.Message}");
                 _proVersion = new Version(3, 5);
                 _versionDetected = true;
             }
@@ -128,7 +128,7 @@ namespace DuckDBGeoparquet.Services
 
             _proVersion = new Version(major, minor);
             _versionDetected = true;
-            System.Diagnostics.Debug.WriteLine($"Detected ArcGIS Pro version from {debugSource}: {_proVersion} (ProductVersion: {productVersion}, mapped from internal version)");
+            AddinLog.Write($"Detected ArcGIS Pro version from {debugSource}: {_proVersion} (ProductVersion: {productVersion}, mapped from internal version)");
             return true;
         }
 

@@ -41,7 +41,7 @@ namespace DuckDBGeoparquet.Services
             }
             catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
             {
-                System.Diagnostics.Debug.WriteLine($"UserSourceStore.Load: {ex.Message}");
+                AddinLog.Write($"UserSourceStore.Load: {ex.Message}");
                 return new List<UserDataSource>();
             }
         }

@@ -39,7 +39,7 @@ namespace DuckDBGeoparquet.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Failed to load add-in settings: {ex.Message}");
+                AddinLog.Write($"Failed to load add-in settings: {ex.Message}");
                 return new AddinSettings();
             }
         }
@@ -57,12 +57,12 @@ namespace DuckDBGeoparquet.Services
                     Directory.CreateDirectory(directory);
 
                 File.WriteAllText(path, JsonSerializer.Serialize(settings, JsonOptions));
-                System.Diagnostics.Debug.WriteLine(
+                AddinLog.Write(
                     $"Saved add-in settings (proxy={settings.HttpProxy}, memory={settings.EffectiveMemoryLimit}/{settings.EffectiveMaxMemory})");
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Failed to save add-in settings: {ex.Message}");
+                AddinLog.Write($"Failed to save add-in settings: {ex.Message}");
             }
         }
     }

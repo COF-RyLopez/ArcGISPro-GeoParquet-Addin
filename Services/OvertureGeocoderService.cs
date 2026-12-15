@@ -129,7 +129,7 @@ namespace DuckDBGeoparquet.Services
             var candidates = new List<GeocodeCandidate>();
             try
             {
-                var mapView = MapView.Active;
+                var mapView = Views.ActiveMapResolver.GetMapView();
                 if (mapView == null)
                 {
                     return candidates;
@@ -177,7 +177,7 @@ namespace DuckDBGeoparquet.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Locator search failed; falling back to local search: {ex.Message}");
+                AddinLog.Write($"Locator search failed; falling back to local search: {ex.Message}");
             }
 
             return candidates
@@ -194,11 +194,16 @@ namespace DuckDBGeoparquet.Services
                 return null;
             }
 
-            string folder = OvertureDataPaths.ResolveNewestReleaseFolder(dataRoot);
-            if (folder == null) return null;
-            string typeDir = Path.Combine(folder, dataType);
-            return Directory.Exists(typeDir) && Directory.EnumerateFiles(typeDir, "*.parquet").Any()
-                ? Path.Combine(typeDir, "*.parquet") : null;
+            // Newest download that has this type, so Addresses and Places can come from
+            // different downloads and a later download without one doesn't hide it.
+            static bool HasType(string folder, string type)
+            {
+                string dir = Path.Combine(folder, type);
+                return Directory.Exists(dir) && Directory.EnumerateFiles(dir, "*.parquet").Any();
+            }
+            string folder = OvertureDataPaths.FindNewestFolderContaining(
+                dataRoot, f => HasType(f, dataType), allowPlainRoot: false);
+            return folder == null ? null : Path.Combine(folder, dataType, "*.parquet");
         }
 
         private static string ResolveDataRootPath()

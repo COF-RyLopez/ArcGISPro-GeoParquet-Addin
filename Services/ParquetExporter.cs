@@ -61,7 +61,7 @@ namespace DuckDBGeoparquet.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Preview sample S3 read failed: {ex.Message}");
+                AddinLog.Write($"Preview sample S3 read failed: {ex.Message}");
                 throw new Exception(DuckDbNetworkErrors.ToUserFacingMessage(ex.Message), ex);
             }
         }
@@ -72,7 +72,7 @@ namespace DuckDBGeoparquet.Services
         /// </summary>
         public async Task CreateFeatureLayersAsync(string layerNameBase, IProgress<string> progress, string parentS3Theme, string actualS3Type, string dataOutputPathRoot, string outputSessionSuffix, string compression = "ZSTD", string geoParquetVersion = null, CancellationToken cancellationToken = default)
         {
-            System.Diagnostics.Debug.WriteLine($"CreateFeatureLayersAsync called for: {layerNameBase}, ParentS3Theme: {parentS3Theme}, ActualS3Type: {actualS3Type}, DataOutputPathRoot: {dataOutputPathRoot}");
+            AddinLog.Write($"CreateFeatureLayersAsync called for: {layerNameBase}, ParentS3Theme: {parentS3Theme}, ActualS3Type: {actualS3Type}, DataOutputPathRoot: {dataOutputPathRoot}");
             progress?.Report($"Starting layer creation for {layerNameBase}");
             var exportStopwatch = Stopwatch.StartNew();
 
@@ -107,7 +107,7 @@ namespace DuckDBGeoparquet.Services
             {
                 await ExportByGeometryType(layerNameBase, themeTypeSpecificFolder, parentS3Theme, actualS3Type, outputSessionSuffix, progress, compression, geoParquetVersion, cancellationToken);
                 exportStopwatch.Stop();
-                System.Diagnostics.Debug.WriteLine(
+                AddinLog.Write(
                     $"[perf][export:{actualS3Type}] geometry-export output={DescribeOutputPathKind(dataOutputPathRoot)} elapsed={FormatElapsed(exportStopwatch.Elapsed)}");
                 progress?.Report($"Feature layer creation process completed for {layerNameBase}.");
             }
@@ -142,7 +142,7 @@ namespace DuckDBGeoparquet.Services
                     }
                 }
                 discoveryStopwatch.Stop();
-                System.Diagnostics.Debug.WriteLine(
+                AddinLog.Write(
                     $"[perf][export:{actualS3Type}] geometry-discovery cached={hasCachedGeometryType} types={geometryTypes.Count} elapsed={FormatElapsed(discoveryStopwatch.Elapsed)}");
             }
             catch (Exception ex)

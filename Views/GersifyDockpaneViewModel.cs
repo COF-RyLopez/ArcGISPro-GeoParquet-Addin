@@ -127,13 +127,7 @@ namespace DuckDBGeoparquet.Views
             await RefreshLayersAsync();
         }
 
-        public static void Show()
-        {
-            if (FrameworkApplication.DockPaneManager.Find(DockPaneId) is GersifyDockpaneViewModel pane)
-            {
-                pane.Activate();
-            }
-        }
+        public static void Show() => DockPaneHelper.Activate<GersifyDockpaneViewModel>(DockPaneId);
 
         public ObservableCollection<LayerSelectionItem> InputLayers { get; }
         public ObservableCollection<LayerSelectionItem> TraceLayers { get; }
@@ -561,9 +555,10 @@ namespace DuckDBGeoparquet.Views
         {
             try
             {
+                var activeMap = ActiveMapResolver.GetMap();
                 var layers = await QueuedTask.Run(() =>
                 {
-                    var map = MapView.Active?.Map;
+                    var map = activeMap;
                     if (map == null)
                         return new List<LayerSelectionItem>();
 
@@ -893,8 +888,6 @@ namespace DuckDBGeoparquet.Views
 
                 using var service = new GersifyService();
                 var targetType = SelectedGersifyTarget?.TargetType ?? GersifyTargetType.Addresses;
-                // DuckDB.NET runs queries synchronously even through its async methods, so run
-                // the service off the UI thread or Pro freezes until the query ends.
                 var options = new GersifyOptions
                 {
                     TargetType = targetType,
@@ -924,7 +917,7 @@ namespace DuckDBGeoparquet.Views
                     AllowNearbyOnlyMatches = AllowNearbyOnlyMatches,
                     GenerateStableLinkIds = GenerateStableLinkIds
                 };
-                var result = await Task.Run(() => service.GersifyAsync(options, progress));
+                var result = await service.GersifyAsync(options, progress);
 
                 StatusText = "Adding GERSify outputs to the map...";
                 string targetSuffix = string.IsNullOrWhiteSpace(result.TargetDatasetType) ? "data" : result.TargetDatasetType;
@@ -1010,7 +1003,7 @@ namespace DuckDBGeoparquet.Views
                     Theme = string.IsNullOrWhiteSpace(_lastTargetTheme) ? BridgeTheme : _lastTargetTheme,
                     Type = string.IsNullOrWhiteSpace(_lastTargetType) ? BridgeType : _lastTargetType
                 };
-                var result = await Task.Run(() => service.TraceSourcesAsync(options, progress));
+                var result = await service.TraceSourcesAsync(options, progress);
 
                 await TryAddStandaloneTableAsync(result.OutputCsvPath);
                 ApplySourceTraceResults(result);
@@ -1055,7 +1048,7 @@ namespace DuckDBGeoparquet.Views
                     Type = string.IsNullOrWhiteSpace(_lastTargetType) ? BridgeType : _lastTargetType,
                     MaxRows = 500
                 };
-                var result = await Task.Run(() => service.TraceSourcesAsync(options));
+                var result = await service.TraceSourcesAsync(options);
 
                 ApplySourceTraceResults(result);
                 StatusText = $"Traced {result.OutputCount:N0} upstream source record(s) for the current map selection.";
@@ -1093,9 +1086,10 @@ namespace DuckDBGeoparquet.Views
             if (!GersifyOutputPaths.FeatureClassExists(outputFeatureClassPath))
                 return null;
 
+            var activeMap = ActiveMapResolver.GetMap();
             return await QueuedTask.Run(() =>
             {
-                FeatureLayer layer = MapView.Active?.Map?
+                FeatureLayer layer = activeMap?
                     .GetLayersAsFlattenedList()
                     .OfType<FeatureLayer>()
                     .FirstOrDefault(candidate =>
@@ -1211,7 +1205,7 @@ namespace DuckDBGeoparquet.Views
                     Theme = BridgeTheme,
                     Type = BridgeType
                 };
-                var result = await Task.Run(() => service.TraceSourcesAsync(options, progress));
+                var result = await service.TraceSourcesAsync(options, progress);
 
                 await TryAddStandaloneTableAsync(result.OutputCsvPath);
                 ApplySourceTraceResults(result);
@@ -1411,9 +1405,10 @@ namespace DuckDBGeoparquet.Views
                     string.Join(" | ", result.Messages.Select(message => message.Text)));
             }
 
+            var activeMap = ActiveMapResolver.GetMap();
             await QueuedTask.Run(() =>
             {
-                var map = MapView.Active?.Map;
+                var map = activeMap;
                 if (map != null)
                 {
                     var layer = LayerFactory.Instance.CreateLayer(ToFileUri(outputFeatureClassPath), map, layerName: featureClassName) as FeatureLayer;
@@ -1503,7 +1498,7 @@ namespace DuckDBGeoparquet.Views
                 return SelectedInputLayer.Layer;
             }
 
-            var map = MapView.Active?.Map;
+            var map = ActiveMapResolver.GetMap();
             if (map == null || string.IsNullOrWhiteSpace(_lastSourceLayerName))
                 return null;
 
@@ -1562,26 +1557,9 @@ namespace DuckDBGeoparquet.Views
             StatusText = $"Opened {Path.GetFileName(filePath)}.";
         }
 
-        private static void OpenPathInShell(string path)
-        {
-            Process.Start(new ProcessStartInfo
-            {
-                FileName = path,
-                UseShellExecute = true
-            });
-        }
+        private static void OpenPathInShell(string path) => UiActions.OpenInShell(path);
 
-        private static void OpenUrlInShell(string url)
-        {
-            if (string.IsNullOrWhiteSpace(url))
-                return;
-
-            Process.Start(new ProcessStartInfo
-            {
-                FileName = url,
-                UseShellExecute = true
-            });
-        }
+        private static void OpenUrlInShell(string url) => UiActions.OpenInShell(url);
 
         private static async Task<(bool Success, string Detail)> TryRelateLinkageToSourceLayerAsync(
             FeatureLayer sourceLayer,
@@ -1635,7 +1613,7 @@ namespace DuckDBGeoparquet.Views
             if (result.IsFailed)
             {
                 string message = string.Join(" | ", result.Messages.Select(message => message.Text));
-                System.Diagnostics.Debug.WriteLine("AddRelate failed: " + message);
+                AddinLog.Write("AddRelate failed: " + message);
                 return (false, string.IsNullOrWhiteSpace(message) ? "AddRelate failed." : message);
             }
 
@@ -1668,11 +1646,12 @@ namespace DuckDBGeoparquet.Views
             if (string.IsNullOrWhiteSpace(tablePath) || !File.Exists(tablePath))
                 return;
 
+            var activeMap = ActiveMapResolver.GetMap();
             await QueuedTask.Run(() =>
             {
                 try
                 {
-                    var map = MapView.Active?.Map;
+                    var map = activeMap;
                     if (map != null)
                     {
                         StandaloneTableFactory.Instance.CreateStandaloneTable(ToFileUri(tablePath), map);
@@ -1680,7 +1659,7 @@ namespace DuckDBGeoparquet.Views
                 }
                 catch (Exception ex)
                 {
-                    System.Diagnostics.Debug.WriteLine($"Could not add standalone table '{tablePath}': {ex.Message}");
+                    AddinLog.Write($"Could not add standalone table '{tablePath}': {ex.Message}");
                 }
             });
         }
@@ -1720,35 +1699,18 @@ namespace DuckDBGeoparquet.Views
 
         private void BrowseReleaseFolder()
         {
-            using var dialog = new FolderBrowserDialog
-            {
-                Description = "Select Overture release folder",
-                UseDescriptionForTitle = true
-            };
-            if (!string.IsNullOrWhiteSpace(ReleaseFolderPath) && Directory.Exists(ReleaseFolderPath))
-                dialog.SelectedPath = ReleaseFolderPath;
-
-            if (dialog.ShowDialog() == DialogResult.OK)
-            {
-                ReleaseFolderPath = dialog.SelectedPath;
-                _releaseFolderChosenByUser = true;
-            }
+            string folder = UiActions.BrowseForFolder("Select Overture release folder", ReleaseFolderPath);
+            if (folder == null)
+                return;
+            ReleaseFolderPath = folder;
+            _releaseFolderChosenByUser = true;
         }
 
         private void BrowseOutputFolder()
         {
-            using var dialog = new FolderBrowserDialog
-            {
-                Description = "Select GERSify output folder",
-                UseDescriptionForTitle = true
-            };
-            if (!string.IsNullOrWhiteSpace(OutputFolder) && Directory.Exists(OutputFolder))
-                dialog.SelectedPath = OutputFolder;
-
-            if (dialog.ShowDialog() == DialogResult.OK)
-            {
-                OutputFolder = dialog.SelectedPath;
-            }
+            string folder = UiActions.BrowseForFolder("Select GERSify output folder", OutputFolder);
+            if (folder != null)
+                OutputFolder = folder;
         }
 
         /// <summary>
@@ -1794,7 +1756,7 @@ namespace DuckDBGeoparquet.Views
                 _logBuilder.AppendLine();
             _logBuilder.Append(message);
             LogText = _logBuilder.ToString();
-            System.Diagnostics.Debug.WriteLine(message);
+            AddinLog.Write(message);
         }
 
         private void ClearLog()

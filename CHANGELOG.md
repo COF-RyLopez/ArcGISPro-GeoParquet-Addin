@@ -27,7 +27,16 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 - **Static ribbon and pane checks** (`AddinContractTests`, any OS): every DAML `className` has a class, every `refID` resolves, every button or tool is reachable, ribbon buttons have distinct captions and icons (current shared Overture icons are listed as known debt), keytips are unique, ribbon images ship in light and dark themes, and every XAML `Command` binding exists on its view model.
 - Esri developer documentation MCP server in `.mcp.json`, `.github/copilot-instructions.md`, the `daml-contract-check` and `pro-addin-ui-test` skills, and the full Windows click-through in `docs/testing/windows-ui-test.md`.
 
+### Changed (internal cleanup, no new features)
+- **Shared helpers instead of per-pane copies.** One `PaneButton` base for every ribbon button that opens a pane or dialog (a failure to open is logged and shown the same way), `DockPaneHelper` for finding panes, `UiActions` for folder and file pickers, opening folders and links, and copying paths, `Timestamps` for every date stamp (UTC in folder and file names, local time in layer names and log lines), and `AddinLog` for all diagnostic output.
+- **Create MFC uses the add-in's shared DuckDB setup** (`DuckDBManager`) instead of its own extension loading, and runs in the background so Pro stays responsive.
+- **Trace Sources runs through the DuckDB job queue** like downloads, GERSify and the geocoder, so it stays off the UI thread and can be interrupted.
+- **Every "which map?" lookup uses `ActiveMapResolver`** (active view, else the active map pane, else the first open map), so GERSify, the geocoder and Add to map behave the same right after a project opens. Drawing tools still need the map you click in.
+- **The Overture Geocoder searches the newest download that has each type**, so Addresses and Places can come from different downloads.
+- Removed dead code: the unloaded `OvertureGeocoderModule`, MFC settings left in the Data Loader after MFC moved to its own pane, and commented-out code.
+
 ### Fixed
+- **GERSify never showed the traced upstream sources or "Open upstream editor" links.** The list sat inside the run-summary panel, so its bindings looked at the wrong object. A contract test now flags view-model bindings inside that panel.
 - **ArcGIS Pro froze during GERSify and Trace Sources** (about 80–90 seconds per bridge-file query on the Windows run). DuckDB.NET runs queries synchronously even through its async methods, so these services now run off the UI thread.
 - **Re-running GERSify on the same layer** warned "Map relate could not be created automatically (ERROR 000012 … already exists)". The old relate is now replaced so it points at the new output.
 - **GERSify Trace Sources failed on DuckDB 1.5** with "Globs for generic HTTP file are not supported". Bridge files are now read from Overture's public S3 copy (`s3://overturemaps-us-west-2/bridgefiles`), which DuckDB can list, and only the chosen theme and type's partitions are listed. The old Azure https:// root is mapped to S3 automatically.

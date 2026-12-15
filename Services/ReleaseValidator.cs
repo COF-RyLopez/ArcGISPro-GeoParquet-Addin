@@ -80,7 +80,7 @@ namespace DuckDBGeoparquet.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"ReleaseValidator proxy setup failed: {ex.Message}");
+                AddinLog.Write($"ReleaseValidator proxy setup failed: {ex.Message}");
                 handler.Proxy = WebRequest.DefaultWebProxy;
             }
 
@@ -122,7 +122,7 @@ namespace DuckDBGeoparquet.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Failed to discover releases: {ex.Message}");
+                AddinLog.Write($"Failed to discover releases: {ex.Message}");
             }
 
             string newest = discovered?.Latest;
@@ -197,7 +197,7 @@ namespace DuckDBGeoparquet.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Failed to check S3: {ex.Message}");
+                AddinLog.Write($"Failed to check S3: {ex.Message}");
                 return new ValidationResult
                 {
                     IsValid = false,
@@ -269,7 +269,7 @@ namespace DuckDBGeoparquet.Services
             catch (Exception ex)
             {
                 errors.Add($"{sourceName}: {ex.Message}");
-                System.Diagnostics.Debug.WriteLine($"Failed to read {sourceName}: {ex.Message}");
+                AddinLog.Write($"Failed to read {sourceName}: {ex.Message}");
                 return null;
             }
         }

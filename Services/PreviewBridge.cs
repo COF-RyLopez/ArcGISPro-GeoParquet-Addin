@@ -215,7 +215,7 @@ namespace DuckDBGeoparquet.Services
             catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
             {
                 _logAction?.Invoke($"Preview: malformed message ignored: {ex.Message}");
-                System.Diagnostics.Debug.WriteLine($"PreviewBridge message error: {ex.Message}");
+                AddinLog.Write($"PreviewBridge message error: {ex.Message}");
             }
         }
 
@@ -235,7 +235,7 @@ namespace DuckDBGeoparquet.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"PreviewBridge PostMessage error: {ex.Message}");
+                AddinLog.Write($"PreviewBridge PostMessage error: {ex.Message}");
             }
         }
     }

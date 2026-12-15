@@ -131,7 +131,7 @@ namespace DuckDBGeoparquet.Services
             reservedNames ??= new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
             string suffix = string.IsNullOrWhiteSpace(conflictSuffix)
-                ? DateTime.UtcNow.ToString("yyyyMMddHHmmss", CultureInfo.InvariantCulture)
+                ? Timestamps.UtcStamp()
                 : conflictSuffix.Trim();
 
             string withSuffix = ArcGisNameSanitizer.ToFileGeodatabaseFeatureClassName(

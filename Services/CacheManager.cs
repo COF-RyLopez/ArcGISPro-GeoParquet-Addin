@@ -69,7 +69,7 @@ namespace DuckDBGeoparquet.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Error getting cache directory: {ex.Message}");
+                AddinLog.Write($"Error getting cache directory: {ex.Message}");
                 return string.Empty;
             }
         }
@@ -91,7 +91,7 @@ namespace DuckDBGeoparquet.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Error calculating cache size: {ex.Message}");
+                AddinLog.Write($"Error calculating cache size: {ex.Message}");
                 return 0;
             }
         }
@@ -128,7 +128,7 @@ namespace DuckDBGeoparquet.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Error clearing cache: {ex.Message}");
+                AddinLog.Write($"Error clearing cache: {ex.Message}");
                 return false;
             }
         }
@@ -150,7 +150,7 @@ namespace DuckDBGeoparquet.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Error counting cache files: {ex.Message}");
+                AddinLog.Write($"Error counting cache files: {ex.Message}");
                 return 0;
             }
         }
@@ -175,7 +175,7 @@ namespace DuckDBGeoparquet.Services
                     catch (Exception ex)
                     {
                         hadErrors = true;
-                        System.Diagnostics.Debug.WriteLine($"Error deleting cache file {file}: {ex.Message}");
+                        AddinLog.Write($"Error deleting cache file {file}: {ex.Message}");
                     }
                 }
 
@@ -188,24 +188,24 @@ namespace DuckDBGeoparquet.Services
                     catch (Exception ex)
                     {
                         hadErrors = true;
-                        System.Diagnostics.Debug.WriteLine($"Error deleting cache directory {dir}: {ex.Message}");
+                        AddinLog.Write($"Error deleting cache directory {dir}: {ex.Message}");
                     }
                 }
 
                 if (hadErrors)
                 {
-                    System.Diagnostics.Debug.WriteLine($"Cache clear completed with warnings for {cacheDir}");
+                    AddinLog.Write($"Cache clear completed with warnings for {cacheDir}");
                 }
                 else
                 {
-                    System.Diagnostics.Debug.WriteLine($"Cache clear completed for {cacheDir}");
+                    AddinLog.Write($"Cache clear completed for {cacheDir}");
                 }
 
                 return true;
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Error clearing cache directory {cacheDir}: {ex.Message}");
+                AddinLog.Write($"Error clearing cache directory {cacheDir}: {ex.Message}");
                 return false;
             }
         }

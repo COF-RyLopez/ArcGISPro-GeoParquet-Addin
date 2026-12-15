@@ -85,11 +85,11 @@ namespace DuckDBGeoparquet.Services
                     {
                         command.CommandText = DuckDbExtensionPolicy.BuildBundledLoadSql(extensionsPath);
                         await command.ExecuteNonQueryAsync(cancellationToken);
-                        System.Diagnostics.Debug.WriteLine($"Loaded bundled DuckDB extensions from {extensionsPath}");
+                        AddinLog.Write($"Loaded bundled DuckDB extensions from {extensionsPath}");
                     }
                     else
                     {
-                        System.Diagnostics.Debug.WriteLine($"No bundled extensions at {extensionsPath}; trying network INSTALL...");
+                        AddinLog.Write($"No bundled extensions at {extensionsPath}; trying network INSTALL...");
 
                         command.CommandText = @"
                             INSTALL spatial;
@@ -105,13 +105,13 @@ namespace DuckDBGeoparquet.Services
                             try
                             {
                                 await command.ExecuteNonQueryAsync(cancellationToken);
-                                System.Diagnostics.Debug.WriteLine($"Successfully installed extensions directly on attempt {i + 1}");
+                                AddinLog.Write($"Successfully installed extensions directly on attempt {i + 1}");
                                 installSuccess = true;
                                 break; // Success, exit retry loop
                             }
                             catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
                             {
-                                System.Diagnostics.Debug.WriteLine($"Direct installation attempt {i + 1} failed: {ex.Message}");
+                                AddinLog.Write($"Direct installation attempt {i + 1} failed: {ex.Message}");
                                 if (i < maxRetries - 1)
                                 {
                                     await Task.Delay(2000, cancellationToken); // Wait 2 seconds before retrying
@@ -161,11 +161,11 @@ namespace DuckDBGeoparquet.Services
                 LibraryVersion = result?.ToString();
                 if (GeoParquetSql.TryParseDuckDbVersion(LibraryVersion, out var parsed))
                     ParsedLibraryVersion = parsed;
-                System.Diagnostics.Debug.WriteLine($"DuckDB version: {LibraryVersion}");
+                AddinLog.Write($"DuckDB version: {LibraryVersion}");
             }
             catch (Exception versionEx)
             {
-                System.Diagnostics.Debug.WriteLine($"Could not read DuckDB version: {versionEx.Message}");
+                AddinLog.Write($"Could not read DuckDB version: {versionEx.Message}");
             }
         }
 
@@ -195,12 +195,12 @@ namespace DuckDBGeoparquet.Services
                 command.CommandText = HttpProxySettingsBuilder.BuildSessionSettingsSql(
                     settings, proxy, threads, tempDir);
                 await command.ExecuteNonQueryAsync(cancellationToken);
-                System.Diagnostics.Debug.WriteLine(
+                AddinLog.Write(
                     $"DuckDB settings configured successfully (threads={threads}, {proxy.ToLogSafeDescription()}, memory={settings.EffectiveMemoryLimit}/{settings.EffectiveMaxMemory})");
             }
             catch (Exception settingsEx)
             {
-                System.Diagnostics.Debug.WriteLine($"Warning: Could not set some DuckDB settings: {proxy.RedactSecrets(settingsEx.Message)}");
+                AddinLog.Write($"Warning: Could not set some DuckDB settings: {proxy.RedactSecrets(settingsEx.Message)}");
                 // Continue — these are optimizations, not required for functionality
             }
         }
@@ -210,7 +210,7 @@ namespace DuckDBGeoparquet.Services
             string sql = HttpProxySettingsBuilder.BuildDuckDbSetSql(proxy);
             if (string.IsNullOrEmpty(sql))
             {
-                System.Diagnostics.Debug.WriteLine("DuckDB httpfs proxy: none configured");
+                AddinLog.Write("DuckDB httpfs proxy: none configured");
                 return;
             }
 
@@ -219,12 +219,12 @@ namespace DuckDBGeoparquet.Services
                 using var command = _connection.CreateCommand();
                 command.CommandText = sql;
                 await command.ExecuteNonQueryAsync(cancellationToken);
-                System.Diagnostics.Debug.WriteLine($"DuckDB httpfs proxy applied: {proxy.ToLogSafeDescription()}");
+                AddinLog.Write($"DuckDB httpfs proxy applied: {proxy.ToLogSafeDescription()}");
             }
             catch (Exception ex)
             {
                 // http_proxy may require httpfs to be loaded; session settings retry after LOAD.
-                System.Diagnostics.Debug.WriteLine($"DuckDB httpfs proxy not applied yet ({proxy.ToLogSafeDescription()}): {proxy.RedactSecrets(ex.Message)}");
+                AddinLog.Write($"DuckDB httpfs proxy not applied yet ({proxy.ToLogSafeDescription()}): {proxy.RedactSecrets(ex.Message)}");
             }
         }
 
@@ -237,7 +237,7 @@ namespace DuckDBGeoparquet.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"System proxy detection failed: {ex.Message}");
+                AddinLog.Write($"System proxy detection failed: {ex.Message}");
             }
 
             return HttpProxySettingsBuilder.Resolve(settings, detected);
