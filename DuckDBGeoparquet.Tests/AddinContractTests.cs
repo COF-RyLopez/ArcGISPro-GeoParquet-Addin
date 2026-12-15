@@ -26,21 +26,8 @@ namespace DuckDBGeoparquet.Tests
         /// Ribbon icons still shared by several buttons. PR 4 of the cleanup plan
         /// gives each tool its own icon and empties this list; never add to it.
         /// </summary>
-        private static readonly Dictionary<string, string[]> KnownSharedIcons = new()
-        {
-            [@"Images\Overture32.png"] = new[]
-            {
-                "DuckDBGeoparquet_DownloadOvertureButton",
-                "DuckDBGeoparquet_Views_OvertureGeocoderDockpane_ShowButton",
-                "DuckDBGeoparquet_Views_GersifyDockpane_ShowButton",
-                "DuckDBGeoparquet_Views_MfcDockpane_ShowButton",
-            },
-            [@"Images\FolderWithGISData32.png"] = new[]
-            {
-                "DuckDBGeoparquet_DownloadCustomButton",
-                "DuckDBGeoparquet_NenaGdbButton",
-            },
-        };
+        // Every ribbon button now has its own icon. Add an entry only for a deliberate, temporary share.
+        private static readonly Dictionary<string, string[]> KnownSharedIcons = new();
 
         private static string FindRepoRoot()
         {

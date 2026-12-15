@@ -36,35 +36,13 @@ namespace DuckDBGeoparquet.Views
         public ICommand AddUserSourceCommand { get; private set; }
         public ICommand RemoveUserSourceCommand { get; private set; }
 
-        private string _newSourceName;
-        public string NewSourceName
-        {
-            get => _newSourceName;
-            set
-            {
-                SetProperty(ref _newSourceName, value);
-                (AddUserSourceCommand as RelayCommand)?.RaiseCanExecuteChanged();
-            }
-        }
-
-        private string _newSourceUrl;
-        public string NewSourceUrl
-        {
-            get => _newSourceUrl;
-            set
-            {
-                SetProperty(ref _newSourceUrl, value);
-                (AddUserSourceCommand as RelayCommand)?.RaiseCanExecuteChanged();
-            }
-        }
-
-        private bool _isValidatingSource;
-
         private void InitializeUserSourceCommands()
         {
-            AddUserSourceCommand = new RelayCommand(async () => await AddUserSourceAsync(),
-                () => !_isValidatingSource && !IsWorking &&
-                      !string.IsNullOrWhiteSpace(NewSourceName) && !string.IsNullOrWhiteSpace(NewSourceUrl));
+            // One add-source form: the ribbon's dialog. It saves to the same store and
+            // calls RebuildCustomSourcesNode, so the tree refreshes when it closes.
+            AddUserSourceCommand = new RelayCommand(
+                () => new AddSourceWindow { Owner = FrameworkApplication.Current.MainWindow }.ShowDialog(),
+                () => !IsWorking);
             RemoveUserSourceCommand = new RelayCommand(() => RemoveSelectedUserSource(),
                 () => SelectedItemForPreview?.UserSource is { IsBuiltIn: false });
         }
@@ -117,13 +95,6 @@ namespace DuckDBGeoparquet.Views
             // The Overture release header is noise while another provider has
             // focus — hide it unless Overture themes are also selected.
             IsOvertureReleaseVisible = SelectableThemeItem.DecideOvertureReleaseVisible(Themes, current: false);
-        }
-
-        /// <summary>Download Data entry point: the pane with every provider visible.</summary>
-        internal static void ShowAllProviders()
-        {
-            Show();
-            Instance?.ApplyProviderFilter(null);
         }
 
         private string _providerFilterKey;
@@ -230,45 +201,6 @@ namespace DuckDBGeoparquet.Views
             ApplyProviderFilter(_providerFilterKey); // the rebuilt node defaults to visible
             UpdateIsSelectAllCheckedStatus();
             (LoadDataCommand as RelayCommand)?.RaiseCanExecuteChanged();
-        }
-
-        private async Task AddUserSourceAsync()
-        {
-            string name = NewSourceName?.Trim();
-            string url = NewSourceUrl?.Trim();
-            string validationError = UserSourceStore.ValidateNewSource(name, url, _userSources);
-            if (validationError != null)
-            {
-                StatusText = validationError;
-                return;
-            }
-
-            _isValidatingSource = true;
-            (AddUserSourceCommand as RelayCommand)?.RaiseCanExecuteChanged();
-            StatusText = $"Validating {url} ...";
-            AddToLog($"Validating custom source: {url}");
-            try
-            {
-                await _dataProcessor.InitializeDuckDBAsync();
-                var source = await _dataProcessor.ProbeUserSourceAsync(name, url);
-                _userSources.Add(source);
-                UserSourceStore.Save(UserSourceStorePath, _userSources);
-                RebuildCustomSourcesNode();
-                NewSourceName = string.Empty;
-                NewSourceUrl = string.Empty;
-                StatusText = $"Added custom source '{name}' (geometry column: {source.GeometryColumn}).";
-                AddToLog(StatusText);
-            }
-            catch (Exception ex)
-            {
-                StatusText = $"Could not add source: {ex.Message}";
-                AddToLog(StatusText);
-            }
-            finally
-            {
-                _isValidatingSource = false;
-                (AddUserSourceCommand as RelayCommand)?.RaiseCanExecuteChanged();
-            }
         }
 
         private void RemoveSelectedUserSource()

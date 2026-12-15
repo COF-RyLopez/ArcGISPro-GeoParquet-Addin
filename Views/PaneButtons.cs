@@ -43,13 +43,6 @@ namespace DuckDBGeoparquet.Views
         }
     }
 
-    /// <summary>Opens the GeoParquet Data Loader with every provider visible.</summary>
-    internal class WizardDockpaneShowButton : PaneButton
-    {
-        protected override string PaneTitle => "the GeoParquet Data Loader";
-        protected override void ShowPane() => WizardDockpaneViewModel.ShowAllProviders();
-    }
-
     internal class OvertureGeocoderShowButton : PaneButton
     {
         protected override string PaneTitle => "Overture Geocoder";

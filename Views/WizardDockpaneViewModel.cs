@@ -208,8 +208,7 @@ namespace DuckDBGeoparquet.Views
                 try { await RefreshLatestReleaseAsync(); StatusText = ReleaseStatusText; }
                 finally { IsLoading = false; }
             }, () => !IsLoading && !IsWorking);
-            RefreshCacheInfoCommand = new RelayCommand(() => RefreshCacheInfo());
-            ClearCacheCommand = new RelayCommand(() => ClearCache(), () => ArcGISProVersionHelper.IsPro36OrLater);
+            InitializeStorageCommands();
             ShowThemeInfoCommand = new RelayCommand(() => ShowThemeInfo(), () => SelectedItemForPreview != null);
             SetCustomExtentCommand = new RelayCommand(() => SetCustomExtent(), () => UseCustomExtent);
             DrawPolygonCommand = new RelayCommand(() => SetPolygonExtent(), () => UsePolygonExtent);
@@ -227,7 +226,7 @@ namespace DuckDBGeoparquet.Views
                 } else if (SelectedTabIndex == (int)WizardTab.Preview) {
                     SelectedTabIndex = (int)WizardTab.Status;
                     await LoadOvertureDataAsync();
-                } else if (SelectedTabIndex == (int)WizardTab.Status || SelectedTabIndex == (int)WizardTab.CacheManagement) {
+                } else if (SelectedTabIndex == (int)WizardTab.Status) {
                     ResetState();
                     SelectedTabIndex = (int)WizardTab.SelectData;
                 }
@@ -298,12 +297,6 @@ namespace DuckDBGeoparquet.Views
                 DataOutputPath = ResolveDataOutputPath();
                 NotifyPropertyChanged(nameof(DataOutputPath));
                 AddToLog($"Async Initialization: DataOutputPath updated to: {DataOutputPath}");
-
-                // Initialize cache info if Pro 3.6+
-                if (ArcGISProVersionHelper.IsPro36OrLater)
-                {
-                    RefreshCacheInfo();
-                }
 
                 // DuckDB init happens after UI is ready so a failure here
                 // does not prevent the user from seeing/selecting themes.
@@ -1069,73 +1062,6 @@ namespace DuckDBGeoparquet.Views
                 leafItems.AddRange(themeItem.SubItems);
             }
             return leafItems.Distinct().ToList(); // Ensure distinct if structure could somehow allow duplicates
-        }
-
-        /// <summary>
-        /// Refreshes cache information display
-        /// </summary>
-        private void RefreshCacheInfo()
-        {
-            try
-            {
-                CacheLocation = CacheManager.GetCacheDirectory();
-                CacheSize = CacheManager.GetCacheSizeString();
-                CacheFileCount = CacheManager.GetCacheFileCount();
-                AddinLog.Write($"Cache info refreshed: {CacheLocation}, {CacheSize}, {CacheFileCount} files");
-            }
-            catch (Exception ex)
-            {
-                AddinLog.Write($"Error refreshing cache info: {ex.Message}");
-                CacheLocation = "Error retrieving cache location";
-                CacheSize = "Unknown";
-                CacheFileCount = 0;
-            }
-        }
-
-        /// <summary>
-        /// Clears the Parquet cache
-        /// </summary>
-        private void ClearCache()
-        {
-            try
-            {
-                var result = ArcGIS.Desktop.Framework.Dialogs.MessageBox.Show(
-                    $"This will delete all cached Parquet files ({CacheSize}).\n\nThis action cannot be undone. Continue?",
-                    "Clear Parquet Cache",
-                    System.Windows.MessageBoxButton.YesNo,
-                    System.Windows.MessageBoxImage.Warning);
-
-                if (result == System.Windows.MessageBoxResult.Yes)
-                {
-                    bool success = CacheManager.ClearCache();
-                    if (success)
-                    {
-                        RefreshCacheInfo();
-                        ArcGIS.Desktop.Framework.Dialogs.MessageBox.Show(
-                            "Cache cleared successfully.",
-                            "Cache Cleared",
-                            System.Windows.MessageBoxButton.OK,
-                            System.Windows.MessageBoxImage.Information);
-                    }
-                    else
-                    {
-                        ArcGIS.Desktop.Framework.Dialogs.MessageBox.Show(
-                            "Failed to clear cache. Some files may be in use by ArcGIS Pro.",
-                            "Clear Cache Failed",
-                            System.Windows.MessageBoxButton.OK,
-                            System.Windows.MessageBoxImage.Warning);
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                AddinLog.Write($"Error clearing cache: {ex.Message}");
-                ArcGIS.Desktop.Framework.Dialogs.MessageBox.Show(
-                    $"Error clearing cache: {ex.Message}",
-                    "Error",
-                    System.Windows.MessageBoxButton.OK,
-                    System.Windows.MessageBoxImage.Error);
-            }
         }
     }
 }
