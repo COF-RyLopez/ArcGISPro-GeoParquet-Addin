@@ -155,15 +155,8 @@ namespace DuckDBGeoparquet.Views
                     IsNextButtonVisible = true;
                     NextButtonText = "Finish";
                     break;
-                case WizardTab.CacheManagement:
-                    IsBackButtonVisible = true;
-                    IsNextButtonVisible = true;
-                    NextButtonText = "Finish";
-                    break;
             }
         }
-
-        public bool IsCacheManagementTabVisible => ArcGISProVersionHelper.IsPro36OrLater;
 
         private string _statusText = "Initializing...";
         public string StatusText
@@ -805,31 +798,6 @@ namespace DuckDBGeoparquet.Views
 
             AddToLog($"Symbology repair complete. Applied to {applied} layer(s). {skipped} layer(s) unchanged.");
         }
-
-        // Cache management properties
-        private string _cacheLocation = "";
-        public string CacheLocation
-        {
-            get => _cacheLocation;
-            set => SetProperty(ref _cacheLocation, value);
-        }
-
-        private string _cacheSize = "";
-        public string CacheSize
-        {
-            get => _cacheSize;
-            set => SetProperty(ref _cacheSize, value);
-        }
-
-        private int _cacheFileCount = 0;
-        public int CacheFileCount
-        {
-            get => _cacheFileCount;
-            set => SetProperty(ref _cacheFileCount, value);
-        }
-
-        public ICommand RefreshCacheInfoCommand { get; private set; }
-        public ICommand ClearCacheCommand { get; private set; }
 
         /// <summary>Saved map view extent (map's SR) before adding layers; restored after add to prevent zoom-out.</summary>
         private Envelope _savedViewExtentForRestore;

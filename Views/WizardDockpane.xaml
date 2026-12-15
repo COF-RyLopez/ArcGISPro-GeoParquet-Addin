@@ -125,22 +125,9 @@
                             <StackPanel Margin="4,6,4,2">
                                 <TextBlock Text="Save any online GeoParquet file or partition (https:// or s3://). It is validated when added, and saved sources appear in the theme list above."
                                            TextWrapping="Wrap" Margin="0,0,0,6" Opacity="0.8"/>
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="*"/>
-                                    </Grid.ColumnDefinitions>
-                                    <Grid.RowDefinitions>
-                                        <RowDefinition/>
-                                        <RowDefinition/>
-                                    </Grid.RowDefinitions>
-                                    <TextBlock Text="Name" VerticalAlignment="Center" Margin="0,0,6,4"/>
-                                    <TextBox Grid.Column="1" Margin="0,0,0,4" Text="{Binding NewSourceName, UpdateSourceTrigger=PropertyChanged}"/>
-                                    <TextBlock Grid.Row="1" Text="URL" VerticalAlignment="Center" Margin="0,0,6,4"/>
-                                    <TextBox Grid.Row="1" Grid.Column="1" Margin="0,0,0,4" Text="{Binding NewSourceUrl, UpdateSourceTrigger=PropertyChanged}"/>
-                                </Grid>
                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                    <Button Content="Add Source" Command="{Binding AddUserSourceCommand}" Style="{DynamicResource Esri_Button}" Margin="0,0,6,0"/>
+                                    <Button Content="Add Data Source…" Command="{Binding AddUserSourceCommand}" Style="{DynamicResource Esri_Button}" Margin="0,0,6,0"
+                                            ToolTip="Opens the same Add Data Source dialog as the ribbon button."/>
                                     <Button Content="Remove Selected" Command="{Binding RemoveUserSourceCommand}" Style="{DynamicResource Esri_Button}"/>
                                 </StackPanel>
                             </StackPanel>
@@ -343,6 +330,22 @@
                                             <TextBox Grid.Column="3" Text="{Binding MaxMemory, UpdateSourceTrigger=LostFocus}" VerticalAlignment="Center"
                                                      ToolTip="DuckDB max_memory. Default 4GB."/>
                                         </Grid>
+                                    </StackPanel>
+                                </Expander>
+                                <Expander Header="Storage" IsExpanded="{Binding IsStorageExpanded, Mode=TwoWay}" Margin="0,12,0,0" Style="{DynamicResource Esri_Expander}">
+                                    <StackPanel Margin="0,8,0,0">
+                                        <TextBlock Text="{Binding DownloadsStorageText}" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                                        <TextBlock TextWrapping="Wrap" Margin="0,0,0,6" Style="{DynamicResource Esri_TextBlockH7}" Foreground="{DynamicResource Esri_TextStyleSubduedBrush}">
+                                            Removes older repeats of the same area and data. Each folder's current download, the newest download of each area, and anything a layer in this project or a saved MFC uses are always kept. You see the list before anything is deleted.
+                                        </TextBlock>
+                                        <Button Content="Remove old downloads…" Command="{Binding RemoveOldDownloadsCommand}" HorizontalAlignment="Left" Style="{DynamicResource Esri_Button}"/>
+                                        <StackPanel Visibility="{Binding IsProParquetCacheVisible, Converter={StaticResource BooleanToVisibilityConverter}}" Margin="0,12,0,0">
+                                            <TextBlock Text="{Binding ProParquetCacheText}" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                                            <TextBlock TextWrapping="Wrap" Margin="0,0,0,6" Style="{DynamicResource Esri_TextBlockH7}" Foreground="{DynamicResource Esri_TextStyleSubduedBrush}">
+                                                ArcGIS Pro keeps its own copy of small Parquet layers for faster drawing. Clearing it frees space; Pro rebuilds it on the next draw.
+                                            </TextBlock>
+                                            <Button Content="Clear Pro's Parquet cache…" Command="{Binding ClearCacheCommand}" HorizontalAlignment="Left" Style="{DynamicResource Esri_Button}"/>
+                                        </StackPanel>
                                     </StackPanel>
                                 </Expander>
                             </StackPanel>
@@ -571,79 +574,6 @@
             </TabItem>
             
             
-            <!-- Cache Management Tab (Pro 3.6+) -->
-            <TabItem Header="Cache Management">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel Margin="16,12,16,12" Orientation="Vertical">
-                        <TextBlock Text="Parquet Cache Management" Style="{DynamicResource Esri_TextBlockH3}" Margin="0,0,0,12"/>
-                        
-                        <Border Background="{DynamicResource Esri_DialogClientAreaBackgroundBrush}"
-                                BorderBrush="{DynamicResource Esri_BorderBrush}"
-                                BorderThickness="1"
-                                CornerRadius="2"
-                                Padding="8"
-                                Margin="0,0,0,12">
-                            <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource Esri_TextStyleDefaultBrush}">
-                                ArcGIS Pro 3.6 automatically caches Parquet files with fewer than 500,000 records for faster access. 
-                                This panel allows you to view cache information and clear cached files when needed.
-                                <LineBreak/><LineBreak/>
-                                <Bold>Note:</Bold> Clearing the cache will require Pro to rebuild caches on next access, which may slow down initial loading.
-                            </TextBlock>
-                        </Border>
-
-                        <TextBlock Text="Cache Information" Style="{DynamicResource Esri_TextBlockH4}" Margin="0,0,0,4"/>
-                        <Border 
-                                BorderBrush="{DynamicResource Esri_BorderBrush}"
-                                BorderThickness="1"
-                                CornerRadius="2"
-                                Padding="8"
-                                Margin="0,0,0,12">
-                            <StackPanel>
-                                <Grid Margin="0,4,0,4">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="*"/>
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="Cache Location:" FontWeight="SemiBold" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                    <TextBox Grid.Column="1" Text="{Binding CacheLocation}" IsReadOnly="True"  VerticalAlignment="Center"/>
-                                </Grid>
-                                <Grid Margin="0,4,0,4">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="*"/>
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="Cache Size:" FontWeight="SemiBold" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                    <TextBlock Grid.Column="1" Text="{Binding CacheSize}" VerticalAlignment="Center" Foreground="{DynamicResource Esri_TextStyleDefaultBrush}"/>
-                                </Grid>
-                                <Grid Margin="0,4,0,4">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="*"/>
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="Cached Files:" FontWeight="SemiBold" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                    <TextBlock Grid.Column="1" Text="{Binding CacheFileCount, StringFormat='{}{0} files'}" VerticalAlignment="Center" Foreground="{DynamicResource Esri_TextStyleDefaultBrush}"/>
-                                </Grid>
-                                <Button Content="Refresh Cache Info" Command="{Binding RefreshCacheInfoCommand}" HorizontalAlignment="Left" Margin="0,8,0,0" Style="{DynamicResource Esri_Button}"/>
-                            </StackPanel>
-                        </Border>
-
-                        <TextBlock Text="Cache Actions" Style="{DynamicResource Esri_TextBlockH4}" Margin="0,0,0,4"/>
-                        <Border 
-                                BorderBrush="{DynamicResource Esri_BorderBrush}"
-                                BorderThickness="1"
-                                CornerRadius="2"
-                                Padding="8"
-                                Margin="0,0,0,12">
-                            <StackPanel>
-                                <TextBlock TextWrapping="Wrap" Margin="0,0,0,8" Foreground="{DynamicResource Esri_TextStyleDefaultBrush}">
-                                    Clear all cached Parquet files. This will free up disk space but may slow down initial access to previously cached files.
-                                </TextBlock>
-                                <Button Content="Clear Cache" Command="{Binding ClearCacheCommand}" HorizontalAlignment="Left" Style="{DynamicResource Esri_Button}" Width="120"/>
-                            </StackPanel>
-                        </Border>
-                    </StackPanel>
-                </ScrollViewer>
-            </TabItem>
         </TabControl>
         <!-- Loading Overlay -->
         <Grid Grid.Row="1" Background="{DynamicResource Esri_DockPaneClientAreaBackgroundBrush}" Visibility="{Binding IsLoading, Converter={StaticResource BooleanToVisibilityConverter}}">

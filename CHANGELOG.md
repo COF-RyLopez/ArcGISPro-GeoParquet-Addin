@@ -23,6 +23,13 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 - DuckDB `httpfs` now applies `http_proxy`, `http_proxy_username`, and `http_proxy_password` so S3 and Overture reads work behind corporate proxies. The Windows system proxy is auto-detected for the Overture S3 URL (`WebRequest.GetSystemWebProxy` / WinHTTP); an optional manual proxy can be set under Add-in Settings. Proxy passwords are never written to logs.
 - `memory_limit` and `max_memory` are configurable in Add-in Settings (defaults remain `2GB` / `4GB`).
 
+### Changed (ribbon and Data Loader simplification)
+- **One ribbon group per provider, no generic Download Data button.** The GeoParquet group and its Download Data button are gone; each provider's own button opens the Data Loader. The Overture Maps group shows Overture Maps large, with Overture Geocoder, GERSify and Create MFC as medium buttons. DAML ids of the remaining buttons are unchanged.
+- **Every ribbon button has its own icon.** New light and dark glyphs for Overture Geocoder, GERSify, Create MFC and NENA File GDB, drawn by `tools/icons/make_tool_icons.py`. The contract test's shared-icon allowlist is now empty.
+- **Storage section replaces the Cache tab.** Save options → Storage shows how much space downloads use and offers **Remove old downloads…**, which keeps each folder's current download, the newest download per provider, area and data set, and anything a project layer or saved `.mfc` uses, and lists what it will delete before asking. Pro's Parquet cache (3.6+) can be cleared from the same place. The old tab only showed Pro's cache and could not be reached from the wizard.
+- **One add-source form.** The Data Loader's Custom Sources section opens the ribbon's Add Data Source dialog instead of its own inline name and URL fields.
+- The Create MFC pane caption is now "Create MFC", matching its ribbon button.
+
 ### Added (developer tooling)
 - **Static ribbon and pane checks** (`AddinContractTests`, any OS): every DAML `className` has a class, every `refID` resolves, every button or tool is reachable, ribbon buttons have distinct captions and icons (current shared Overture icons are listed as known debt), keytips are unique, ribbon images ship in light and dark themes, and every XAML `Command` binding exists on its view model.
 - Esri developer documentation MCP server in `.mcp.json`, `.github/copilot-instructions.md`, the `daml-contract-check` and `pro-addin-ui-test` skills, and the full Windows click-through in `docs/testing/windows-ui-test.md`.
