@@ -72,6 +72,7 @@ namespace DuckDBGeoparquet.Services
             {
                 throw new InvalidOperationException("No valid point features were exported from the selected layer.");
             }
+            await EnsureDistinctRecordIdsAsync(options, inputCount, cancellationToken);
             var inputSignalCounts = await ReadInputSignalCountsAsync(cancellationToken);
 
             progress?.Report($"Checking selected {options.TargetLabel} files...");
@@ -140,6 +141,28 @@ namespace DuckDBGeoparquet.Services
                 AcceptedStrategyCounts = strategyCounts,
                 AcceptedMatches = acceptedMatches
             };
+        }
+
+        private async Task EnsureDistinctRecordIdsAsync(GersifyOptions options, int inputCount, CancellationToken cancellationToken)
+        {
+            using var command = _duckDb.Connection.CreateCommand();
+            command.CommandText = GersSql.BuildDuplicateRecordIdSummaryQuery();
+            using var reader = await command.ExecuteReaderAsync(cancellationToken);
+            if (!await reader.ReadAsync(cancellationToken))
+                return;
+
+            long duplicateRows = reader.IsDBNull(0) ? 0 : Convert.ToInt64(reader.GetValue(0), CultureInfo.InvariantCulture);
+            if (duplicateRows <= 0)
+                return;
+
+            string topValue = ReadString(reader, 1);
+            long topCount = reader.IsDBNull(2) ? 0 : Convert.ToInt64(reader.GetValue(2), CultureInfo.InvariantCulture);
+            throw new InvalidOperationException(GersifyRecordIdPolicy.BuildDuplicateIdMessage(
+                options.UniqueIdField,
+                inputCount,
+                duplicateRows,
+                topValue,
+                topCount));
         }
 
         private async Task<(int NameCount, int AddressCount)> ReadInputSignalCountsAsync(CancellationToken cancellationToken)

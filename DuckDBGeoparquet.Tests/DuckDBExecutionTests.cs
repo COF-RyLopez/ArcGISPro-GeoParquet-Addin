@@ -95,6 +95,22 @@ namespace DuckDBGeoparquet.Tests
             Assert.Equal("POINT (-119 36)", Scalar("SELECT ST_AsText(geometry) FROM current_table"));
         }
 
+        [Theory]
+        [InlineData("'1','2','3'", 0L, "1", 1L)]
+        [InlineData("'0','0','0'", 2L, "0", 3L)]
+        [InlineData("'a','b','b','c','c','c'", 3L, "c", 3L)]
+        public void DuplicateRecordIdSummary_CountsRepeatedIds(string ids, long duplicateRows, string topValue, long topCount)
+        {
+            Sql($"CREATE TABLE gers_user_input AS SELECT unnest([{ids}]) AS record_id");
+            using var command = _connection.CreateCommand();
+            command.CommandText = GersSql.BuildDuplicateRecordIdSummaryQuery();
+            using var reader = command.ExecuteReader();
+            Assert.True(reader.Read());
+            Assert.Equal(duplicateRows, Convert.ToInt64(reader.GetValue(0)));
+            Assert.Equal(topValue, Convert.ToString(reader.GetValue(1)));
+            Assert.Equal(topCount, Convert.ToInt64(reader.GetValue(2)));
+        }
+
         [SkippableTheory]
         [InlineData("12 Main St", 0.0001, 1)]
         [InlineData("12 1/2 Main St", 0, 0)]
