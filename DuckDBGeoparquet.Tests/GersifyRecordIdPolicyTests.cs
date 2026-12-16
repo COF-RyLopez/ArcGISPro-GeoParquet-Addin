@@ -63,5 +63,25 @@ namespace DuckDBGeoparquet.Tests
 
             Assert.Contains(warnings, warning => warning.Contains("OBJECTID", System.StringComparison.OrdinalIgnoreCase));
         }
+
+        [Fact]
+        public void BuildDuplicateIdMessage_NamesFieldValueAndFix()
+        {
+            string message = GersifyRecordIdPolicy.BuildDuplicateIdMessage("POI_CODE", 1308, 1307, "0", 1308);
+
+            Assert.Contains("'POI_CODE'", message);
+            Assert.Contains("1,308 of 1,308 features share the value '0'", message);
+            Assert.Contains("1,307 feature(s) repeat an ID", message);
+            Assert.Contains("Generate stable link IDs", message);
+        }
+
+        [Fact]
+        public void BuildDuplicateIdMessage_LabelsEmptyValue()
+        {
+            string message = GersifyRecordIdPolicy.BuildDuplicateIdMessage(null, 10, 1, "", 2);
+
+            Assert.StartsWith("The Unique ID field", message);
+            Assert.Contains("share the value (empty)", message);
+        }
     }
 }

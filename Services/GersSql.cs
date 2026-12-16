@@ -65,6 +65,23 @@ namespace DuckDBGeoparquet.Services
                   AND latitude IS NOT NULL;";
         }
 
+        /// <summary>
+        /// One row: how many input rows repeat an earlier record_id, the most repeated value,
+        /// and how many rows carry it. Matching ranks and joins on record_id, so any repeat
+        /// would merge different features into one record.
+        /// </summary>
+        public static string BuildDuplicateRecordIdSummaryQuery() => $@"
+                WITH id_counts AS (
+                    SELECT record_id, count(*) AS n
+                    FROM {UserInputTable}
+                    GROUP BY record_id
+                )
+                SELECT
+                    CAST(coalesce(sum(n) - count(*), 0) AS BIGINT) AS duplicate_rows,
+                    first(record_id ORDER BY n DESC, record_id) AS top_value,
+                    CAST(coalesce(max(n), 0) AS BIGINT) AS top_count
+                FROM id_counts;";
+
         // The user_prepared and overture_* CTEs are MATERIALIZED so NormalizeText and
         // the address derivation run once per input row and once per Overture feature.
         // Inlined, DuckDB evaluated them on joined candidate pairs instead: about 3x

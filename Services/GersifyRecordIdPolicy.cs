@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text;
 
@@ -132,6 +133,32 @@ namespace DuckDBGeoparquet.Services
             }
 
             return warnings;
+        }
+
+        /// <summary>
+        /// Error text for a run whose Unique ID values repeat. GERSify ranks candidates and
+        /// joins accepted matches back on record_id, so repeated IDs would merge features and
+        /// copy one match onto every feature that shares the value.
+        /// </summary>
+        public static string BuildDuplicateIdMessage(
+            string idField,
+            int inputCount,
+            long duplicateRowCount,
+            string mostRepeatedValue,
+            long mostRepeatedCount)
+        {
+            string fieldLabel = string.IsNullOrWhiteSpace(idField) ? "The Unique ID field" : $"Unique ID field '{idField}'";
+            string valueLabel = string.IsNullOrEmpty(mostRepeatedValue) ? "(empty)" : $"'{mostRepeatedValue}'";
+            return string.Format(
+                CultureInfo.InvariantCulture,
+                "{0} does not have a different value on every feature: {1:N0} of {2:N0} features share the value {3}, " +
+                "and {4:N0} feature(s) repeat an ID in all. GERSify links matches back to features by this ID, so it stopped instead of " +
+                "copying one match onto several features. Choose a field whose values are all different, or enable Generate stable link IDs.",
+                fieldLabel,
+                mostRepeatedCount,
+                inputCount,
+                valueLabel,
+                duplicateRowCount);
         }
 
         private static string FindField(IReadOnlyList<string> fields, string candidate)
