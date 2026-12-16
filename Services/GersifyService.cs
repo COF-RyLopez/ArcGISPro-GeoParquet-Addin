@@ -281,6 +281,10 @@ namespace DuckDBGeoparquet.Services
                 ? GersSql.AddressesReadParquetOptions
                 : GersSql.PlacesReadParquetOptions;
 
+        /// <summary>True when <paramref name="folder"/> holds downloaded GeoParquet for the target.</summary>
+        public static bool HasTargetData(string folder, GersifyTargetType targetType) =>
+            ResolveTargetParquetGlob(folder, targetType) != null;
+
         private static string ResolveTargetParquetGlob(string releaseFolder, GersifyTargetType targetType) =>
             targetType == GersifyTargetType.Addresses
                 ? ResolveAddressesParquetGlob(releaseFolder)
@@ -307,11 +311,7 @@ namespace DuckDBGeoparquet.Services
                 }
             }
 
-            var nestedPlaceDirectory = new DirectoryInfo(releaseFolder)
-                .EnumerateDirectories("*", SearchOption.AllDirectories)
-                .FirstOrDefault(directory =>
-                    string.Equals(directory.Name, "place", StringComparison.OrdinalIgnoreCase) &&
-                    directory.EnumerateFiles("*.parquet", SearchOption.TopDirectoryOnly).Any());
+            var nestedPlaceDirectory = FindNestedDataDirectory(new DirectoryInfo(releaseFolder), "place");
 
             return nestedPlaceDirectory == null
                 ? null
@@ -339,15 +339,30 @@ namespace DuckDBGeoparquet.Services
                 }
             }
 
-            var nestedAddressDirectory = new DirectoryInfo(releaseFolder)
-                .EnumerateDirectories("*", SearchOption.AllDirectories)
-                .FirstOrDefault(directory =>
-                    string.Equals(directory.Name, "address", StringComparison.OrdinalIgnoreCase) &&
-                    directory.EnumerateFiles("*.parquet", SearchOption.TopDirectoryOnly).Any());
+            var nestedAddressDirectory = FindNestedDataDirectory(new DirectoryInfo(releaseFolder), "address");
 
             return nestedAddressDirectory == null
                 ? null
                 : Path.Combine(nestedAddressDirectory.FullName, "*.parquet").Replace('\\', '/');
+        }
+
+        /// <summary>
+        /// First folder named <paramref name="typeName"/> with Parquet files, searched
+        /// depth-first. Folders whose names start with "." (".staging" for downloads in
+        /// progress or left by a crash) are never entered, so unpublished data is never read.
+        /// </summary>
+        private static DirectoryInfo FindNestedDataDirectory(DirectoryInfo parent, string typeName)
+        {
+            foreach (var directory in parent.EnumerateDirectories().Where(d => !d.Name.StartsWith(".")))
+            {
+                if (string.Equals(directory.Name, typeName, StringComparison.OrdinalIgnoreCase) &&
+                    directory.EnumerateFiles("*.parquet", SearchOption.TopDirectoryOnly).Any())
+                    return directory;
+                var nested = FindNestedDataDirectory(directory, typeName);
+                if (nested != null)
+                    return nested;
+            }
+            return null;
         }
 
         private async Task ExecuteNonQueryAsync(string sql, CancellationToken cancellationToken)

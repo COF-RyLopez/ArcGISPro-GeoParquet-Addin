@@ -20,13 +20,9 @@ namespace DuckDBGeoparquet.Tests
         }
         private void Sql(string sql) { using var command = _connection.CreateCommand(); command.CommandText = sql; command.ExecuteNonQuery(); }
         private object Scalar(string sql) { using var command = _connection.CreateCommand(); command.CommandText = sql; return command.ExecuteScalar(); }
-        private void Spatial()
-        {
-            try { Sql("LOAD spatial"); }
-            catch (DuckDBException) { Sql("INSTALL spatial; LOAD spatial"); }
-        }
+        private void Spatial() => TestSpatialExtension.Load(_connection);
 
-        [Fact]
+        [SkippableFact]
         public void ExportRoundTrip_PreservesRoadSourceAndQuotedPath()
         {
             Spatial();
@@ -46,7 +42,7 @@ namespace DuckDBGeoparquet.Tests
 
         }
 
-        [Fact]
+        [SkippableFact]
         public void CustomSource_RenamedGeometryColumn_ProbesAndLoads()
         {
             Spatial();
@@ -76,7 +72,7 @@ namespace DuckDBGeoparquet.Tests
             Assert.Equal(0L, Convert.ToInt64(Scalar("SELECT count(*) FROM current_table")));
         }
 
-        [Fact]
+        [SkippableFact]
         public void CustomSource_WkbGeometryColumn_ProbesAndLoads()
         {
             Spatial();
@@ -99,7 +95,7 @@ namespace DuckDBGeoparquet.Tests
             Assert.Equal("POINT (-119 36)", Scalar("SELECT ST_AsText(geometry) FROM current_table"));
         }
 
-        [Theory]
+        [SkippableTheory]
         [InlineData("12 Main St", 0.0001, 1)]
         [InlineData("12 1/2 Main St", 0, 0)]
         [InlineData("123 Main St", 0, 0)]
@@ -116,7 +112,7 @@ namespace DuckDBGeoparquet.Tests
             Assert.Equal(expected, Convert.ToInt64(Scalar("SELECT count(*) FROM gers_accepted")));
         }
 
-        [Theory]
+        [SkippableTheory]
         [InlineData("12 Main St Apt 2", 0)]
         [InlineData("12 Main St Apt 3", 1)]
         public void AddressMatching_RequiresMatchingUnit(string address, long expected)
@@ -129,7 +125,7 @@ namespace DuckDBGeoparquet.Tests
             Assert.Equal(expected, Convert.ToInt64(Scalar("SELECT count(*) FROM gers_accepted")));
         }
 
-        [Theory]
+        [SkippableTheory]
         [InlineData(179.9999, 0, -179.9999, 0)]
         [InlineData(0, 89.9999, 180, 89.9999)]
         public void AddressMatching_HandlesDatelineAndPolarDistances(double x, double y, double candidateX, double candidateY)
@@ -143,7 +139,7 @@ namespace DuckDBGeoparquet.Tests
             Assert.InRange(Convert.ToDouble(Scalar("SELECT distance_m FROM gers_accepted")), 20, 25);
         }
 
-        [Fact]
+        [SkippableFact]
         public async Task LocalSearch_FindsFullAddressWithPostalCity()
         {
             Spatial();
@@ -151,13 +147,13 @@ namespace DuckDBGeoparquet.Tests
             Sql(GeoParquetSql.BuildCopyCommand("SELECT '12' number, 'Main St' street, 'Fresno' postal_city, 'CA' region, '93721' postcode, ST_Point(-119,36) geometry", file));
             using var manager = new DuckDBManager();
             manager.Connection.Open();
-            using (var command = manager.Connection.CreateCommand()) { command.CommandText = "LOAD spatial"; command.ExecuteNonQuery(); }
+            TestSpatialExtension.Load(manager.Connection);
             var candidates = await manager.RunAsync(() => new GeocoderEngine(manager).SearchAddressCandidatesAsync(file, "12 main st fresno ca 93721"));
             Assert.Single(candidates);
             Assert.NotNull(GeocodeAcceptance.Evaluate("12 Main St, Fresno CA 93721", candidates).Match);
         }
 
-        [Fact]
+        [SkippableFact]
         public void ExplicitCatalogFiles_ReadOnlySelectedAssets()
         {
             Spatial();
@@ -210,6 +206,41 @@ namespace DuckDBGeoparquet.Tests
             Assert.Equal(0, interrupted);
             release.SetResult(true);
             Assert.True(await first);
+        }
+
+        [Fact]
+        public void DisplayTable_DerivedPlaceAndProvenanceColumns_MatchCorrelatedSubquerySemantics()
+        {
+            // Rows cover NULL lists, empty lists, blank/NULL members, duplicates and
+            // first-seen order. Expected values are what the previous correlated
+            // "(SELECT string_agg(...) FROM unnest(...))" expressions returned, except
+            // that DISTINCT lists are now in first-seen order (string_agg DISTINCT
+            // used hash order, e.g. "Fresno | Clovis").
+            Sql(@"CREATE OR REPLACE TABLE current_table AS SELECT * FROM (VALUES
+                (1, [{'freeform': '1 Main St', 'locality': 'Fresno', 'region': 'CA', 'postcode': '93721-1234', 'country': 'US'}],
+                    [{'dataset': 'OpenStreetMap', 'record_id': 'w123@4', 'update_time': '2026-01-01'}, {'dataset': 'meta', 'record_id': NULL, 'update_time': NULL}]),
+                (2, [{'freeform': ' ', 'locality': 'Clovis', 'region': NULL, 'postcode': '', 'country': 'US'},
+                     {'freeform': '2 Elm', 'locality': 'Fresno', 'region': 'CA', 'postcode': '93612', 'country': 'US'},
+                     {'freeform': '3 Oak', 'locality': 'Clovis', 'region': 'CA', 'postcode': '93612', 'country': 'US'}],
+                    [{'dataset': '', 'record_id': NULL, 'update_time': NULL}, {'dataset': 'Microsoft', 'record_id': 'm1', 'update_time': '2025-05-05'},
+                     {'dataset': 'meta', 'record_id': 'x', 'update_time': NULL}, {'dataset': 'Microsoft', 'record_id': 'm2', 'update_time': NULL}]),
+                (3, [], []),
+                (4, NULL, NULL)
+            ) AS t(id, addresses, sources)");
+            var columns = new[] { "id", "addresses", "sources" };
+            Sql(S3Ingester.BuildDisplayTableCommand("place", columns, provenance: true));
+
+            string Row(int id) => Convert.ToString(Scalar($@"SELECT concat_ws(' ; ',
+                coalesce(address_freeform, '∅'), coalesce(address_locality, '∅'), coalesce(address_region, '∅'),
+                coalesce(address_postcode, '∅'), coalesce(address_country, '∅'), source_count::VARCHAR,
+                coalesce(source_datasets, '∅'), coalesce(source_primary_dataset, '∅'), coalesce(source_primary_record_id, '∅'),
+                coalesce(source_primary_update_time, '∅'), coalesce(source_edit_url, '∅'), source_edit_platform)
+                FROM current_table WHERE id = {id}"));
+
+            Assert.Equal("1 Main St ; Fresno ; CA ; 93721 ; US ; 2 ; OpenStreetMap | meta ; OpenStreetMap ; w123@4 ; 2026-01-01 ; https://www.openstreetmap.org/edit?way=123 ; OpenStreetMap", Row(1));
+            Assert.Equal("2 Elm | 3 Oak ; Clovis | Fresno ; CA ; 93612 ; US ; 4 ; Microsoft | meta ; Microsoft ; m1 ; 2025-05-05 ; ∅ ; Microsoft", Row(2));
+            Assert.Equal("∅ ; ∅ ; ∅ ; ∅ ; ∅ ; 0 ; ∅ ; ∅ ; ∅ ; ∅ ; ∅ ; Unknown source", Row(3));
+            Assert.Equal("∅ ; ∅ ; ∅ ; ∅ ; ∅ ; 0 ; ∅ ; ∅ ; ∅ ; ∅ ; ∅ ; Unknown source", Row(4));
         }
 
         public void Dispose() { _connection.Dispose(); Directory.Delete(_folder, true); }

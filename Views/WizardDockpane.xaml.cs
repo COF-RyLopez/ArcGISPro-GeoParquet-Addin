@@ -6,6 +6,7 @@ using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Navigation;
+using DuckDBGeoparquet.Services;
 
 namespace DuckDBGeoparquet.Views
 {
@@ -16,30 +17,6 @@ namespace DuckDBGeoparquet.Views
         public WizardDockpaneView()
         {
             InitializeComponent();
-            DataContextChanged += WizardDockpaneView_DataContextChanged;
-            Loaded += (_, _) => ApplyProxyPasswordToBox();
-        }
-
-        private void WizardDockpaneView_DataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
-        {
-            ApplyProxyPasswordToBox();
-        }
-
-        private void ApplyProxyPasswordToBox()
-        {
-            if (HttpProxyPasswordBox == null)
-                return;
-            if (DataContext is WizardDockpaneViewModel vm)
-                HttpProxyPasswordBox.Password = vm.HttpProxyPassword ?? string.Empty;
-        }
-
-        private void HttpProxyPasswordBox_PasswordChanged(object sender, RoutedEventArgs e)
-        {
-            if (DataContext is WizardDockpaneViewModel vm && sender is PasswordBox box)
-            {
-                if (vm.HttpProxyPassword != box.Password)
-                    vm.HttpProxyPassword = box.Password;
-            }
         }
 
         /// <summary>
@@ -104,7 +81,7 @@ namespace DuckDBGeoparquet.Views
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"Preview WebView2 initialization failed: {ex}");
+                AddinLog.Write($"Preview WebView2 initialization failed: {ex}");
                 viewModel?.NotifyPreviewInitFailed(ex.Message);
             }
         }

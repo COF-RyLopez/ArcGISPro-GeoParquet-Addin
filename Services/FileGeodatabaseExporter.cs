@@ -210,7 +210,7 @@ namespace DuckDBGeoparquet.Services
                 proposedName,
                 reservedNames,
                 forceSuffix: true,
-                conflictSuffix: DateTime.UtcNow.ToString("yyyyMMddHHmmss", System.Globalization.CultureInfo.InvariantCulture));
+                conflictSuffix: Timestamps.UtcStamp());
 
             progress?.Report($"Retrying {layer.LayerName} as {retryName} after Export Features could not write '{firstName}'...");
             var retry = await TryExportAsync(layer, gdbPath, retryName, overwriteExisting, progress, cancellationToken);

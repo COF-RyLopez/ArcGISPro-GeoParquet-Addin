@@ -32,6 +32,7 @@
 		<Compile Include="..\Services\FileGeodatabaseOutput.cs" Link="Linked\FileGeodatabaseOutput.cs" />
 		<Compile Include="..\Services\FileGeodatabaseExporter.cs" Link="Linked\FileGeodatabaseExporter.cs" />
 		<Compile Include="..\Services\IGeoprocessingRunner.cs" Link="Linked\IGeoprocessingRunner.cs" />
+		<Compile Include="..\Services\NenaGdbBuilder.cs" Link="Linked\NenaGdbBuilder.cs" />
 		<Compile Include="..\Services\GeocodeFileQueryBuilder.cs" Link="Linked\GeocodeFileQueryBuilder.cs" />
 		<Compile Include="..\Services\GeocodeTextNormalizer.cs" Link="Linked\GeocodeTextNormalizer.cs" />
 		<Compile Include="..\Services\GersSql.cs" Link="Linked\GersSql.cs" />
@@ -57,6 +58,12 @@
 		<Compile Include="..\Models\UserDataSource.cs" Link="Linked\UserDataSource.cs" />
 		<Compile Include="..\Services\UserSourceStore.cs" Link="Linked\UserSourceStore.cs" />
 		<Compile Include="..\Services\PresetCatalog.cs" Link="Linked\PresetCatalog.cs" />
+		<Compile Include="..\Services\MfcUtility.cs" Link="Linked\MfcUtility.cs" />
+		<Compile Include="..\Services\AddinLog.cs" Link="Linked\AddinLog.cs" />
+		<Compile Include="..\Services\Timestamps.cs" Link="Linked\Timestamps.cs" />
+		<Compile Include="..\Services\BridgeFileService.cs" Link="Linked\BridgeFileService.cs" />
+		<Compile Include="..\Models\GersifyResult.cs" Link="Linked\GersifyResult.cs" />
+		<Compile Include="..\Models\GersMatchCandidate.cs" Link="Linked\GersMatchCandidate.cs" />
 		<Compile Include="..\Views\SelectableThemeItem.cs" Link="Linked\SelectableThemeItem.cs" />
 	</ItemGroup>
 	<ItemGroup>
@@ -64,5 +71,6 @@
 		<PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
 		<PackageReference Include="xunit" Version="2.9.2" />
 		<PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+		<PackageReference Include="Xunit.SkippableFact" Version="1.5.23" />
 	</ItemGroup>
 </Project>

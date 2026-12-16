@@ -224,14 +224,14 @@
                                    ToolTipService.ToolTip="Warnings are based on selected fields and a small sample of source rows."/>
 
                         <TextBlock Text="Overture Data" FontWeight="SemiBold" Margin="0,6,0,4"
-                                   ToolTipService.ToolTip="Folder containing downloaded Overture data for one release. It must include the selected match target."/>
+                                   ToolTipService.ToolTip="Leave the default to use the newest download in this project that has the selected match target. Browse to limit the search to another folder."/>
                         <Grid Margin="0,0,0,8">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
                             <TextBox Grid.Column="0" Text="{Binding ReleaseFolderPath, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,8,0"
-                                     ToolTipService.ToolTip="Defaults to the newest loaded Overture release under the project. Choose another release folder if needed."/>
+                                     ToolTipService.ToolTip="GERSify searches every download in this project, newest first, for the selected match target. Typing or browsing a folder searches only that folder."/>
                             <Button Grid.Column="1" Content="Browse..." Command="{Binding BrowseReleaseFolderCommand}" Width="82" Style="{DynamicResource Esri_Button}"
                                     ToolTipService.ToolTip="Choose the Overture release folder that contains the selected target GeoParquet files."/>
                         </Grid>
@@ -427,33 +427,36 @@
                                             Margin="0,0,6,6"
                                             ToolTipService.ToolTip="Open Overture documentation on bridge files and source traceability."/>
                                 </WrapPanel>
-                                <TextBlock Text="{Binding SourceTraceSummaryText}"
-                                           TextWrapping="Wrap"
-                                           Foreground="{DynamicResource Esri_TextStyleSubduedBrush}"
-                                           Margin="0,0,0,8"
-                                           Visibility="{Binding HasSourceTraceResults, Converter={StaticResource BooleanToVisibilityConverter}}"/>
-                                <ListBox ItemsSource="{Binding SourceTraceSamples}"
-                                         MaxHeight="160"
-                                         Margin="0,0,0,10"
-                                         Visibility="{Binding HasSourceTraceResults, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                    <ListBox.ItemTemplate>
-                                        <DataTemplate>
-                                            <StackPanel Margin="0,4,0,4">
-                                                <TextBlock Text="{Binding DisplayLabel}" FontWeight="SemiBold"/>
-                                                <TextBlock Text="{Binding EditInstructions}"
-                                                           TextWrapping="Wrap"
-                                                           Foreground="{DynamicResource Esri_TextStyleSubduedBrush}"
-                                                           Margin="0,2,0,4"/>
-                                                <Button Content="Open upstream editor"
-                                                        Command="{Binding DataContext.OpenTraceEditUrlCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                        CommandParameter="{Binding}"
-                                                        Style="{DynamicResource Esri_Button}"
-                                                        Width="150"
-                                                        HorizontalAlignment="Left"/>
-                                            </StackPanel>
-                                        </DataTemplate>
-                                    </ListBox.ItemTemplate>
-                                </ListBox>
+                                <!-- Trace results come from the view model, not the run summary this panel is bound to. -->
+                                <StackPanel DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                                    <TextBlock Text="{Binding SourceTraceSummaryText}"
+                                               TextWrapping="Wrap"
+                                               Foreground="{DynamicResource Esri_TextStyleSubduedBrush}"
+                                               Margin="0,0,0,8"
+                                               Visibility="{Binding HasSourceTraceResults, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                                    <ListBox ItemsSource="{Binding SourceTraceSamples}"
+                                             MaxHeight="160"
+                                             Margin="0,0,0,10"
+                                             Visibility="{Binding HasSourceTraceResults, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <StackPanel Margin="0,4,0,4">
+                                                    <TextBlock Text="{Binding DisplayLabel}" FontWeight="SemiBold"/>
+                                                    <TextBlock Text="{Binding EditInstructions}"
+                                                               TextWrapping="Wrap"
+                                                               Foreground="{DynamicResource Esri_TextStyleSubduedBrush}"
+                                                               Margin="0,2,0,4"/>
+                                                    <Button Content="Open upstream editor"
+                                                            Command="{Binding DataContext.OpenTraceEditUrlCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                            CommandParameter="{Binding}"
+                                                            Style="{DynamicResource Esri_Button}"
+                                                            Width="150"
+                                                            HorizontalAlignment="Left"/>
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                </StackPanel>
 
                                 <TextBlock Text="Review on the map"
                                            FontWeight="SemiBold"

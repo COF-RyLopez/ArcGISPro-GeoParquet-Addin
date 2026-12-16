@@ -179,7 +179,6 @@ namespace DuckDBGeoparquet.Views
                 StatusText = "Design Mode Preview - Themes Loaded";
                 IsLoading = false;
                 DataOutputPath = "C:\\Design\\Path\\Data";
-                MfcOutputPath = "C:\\Design\\Path\\Connections";
                 CustomExtentDisplay = "No custom extent set (Design)";
                 ThemeDescription = "Select a theme (Design)";
                 EstimatedFeatures = "-- (Design)";
@@ -191,14 +190,14 @@ namespace DuckDBGeoparquet.Views
             {
                 // This case (public ctor at runtime) should ideally not happen if Pro uses the protected one.
                 // If it does, we must ensure full initialization.
-                System.Diagnostics.Debug.WriteLine("WARNING: Public parameterless constructor called at runtime. Performing full initialization.");
+                AddinLog.Write("WARNING: Public parameterless constructor called at runtime. Performing full initialization.");
                 InitializeViewModelForRuntime();
             }
         }
 
         private void InitializeViewModelForRuntime()
         {
-            System.Diagnostics.Debug.WriteLine("InitializeViewModelForRuntime executing...");
+            AddinLog.Write("InitializeViewModelForRuntime executing...");
             _dataProcessor = new DataProcessor();
             LoadAddinSettings();
 
@@ -268,8 +267,8 @@ namespace DuckDBGeoparquet.Views
             LogOutputText = LogOutput.ToString(); // Initialize LogOutputText
 
             // Set default paths immediately, they might be updated by InitializeAsync if LatestRelease changes
-            var defaultBasePath = DeterminedDefaultMfcBasePath;
-            DataOutputPath = Path.Combine(defaultBasePath, "Data", LatestRelease ?? "latest");            NotifyPropertyChanged(nameof(DataOutputPath)); // Notify for initial value
+            DataOutputPath = ResolveDataOutputPath();
+            NotifyPropertyChanged(nameof(DataOutputPath)); // Notify for initial value
             IsLoading = true; // Set IsLoading to true before starting async init
             StatusText = "Initializing..."; // Initial status
             NotifyPropertyChanged(nameof(IsLoading));
@@ -297,8 +296,7 @@ namespace DuckDBGeoparquet.Views
                 InitializeThemes();
                 AddToLog("Async Initialization: Themes initialized");
 
-                var defaultBasePath = DeterminedDefaultMfcBasePath;
-                DataOutputPath = Path.Combine(defaultBasePath, "Data", LatestRelease ?? "latest");
+                DataOutputPath = ResolveDataOutputPath();
                 NotifyPropertyChanged(nameof(DataOutputPath));
                 AddToLog($"Async Initialization: DataOutputPath updated to: {DataOutputPath}");
 
@@ -318,7 +316,7 @@ namespace DuckDBGeoparquet.Views
                 }
                 catch (Exception proxyEx)
                 {
-                    System.Diagnostics.Debug.WriteLine($"Proxy description failed: {proxyEx.Message}");
+                    AddinLog.Write($"Proxy description failed: {proxyEx.Message}");
                 }
                 await _dataProcessor.InitializeDuckDBAsync();
 
@@ -331,7 +329,7 @@ namespace DuckDBGeoparquet.Views
             catch (Exception ex)
             {
                 var error = $"Async Initialization error: {ex.Message}";
-                System.Diagnostics.Debug.WriteLine($"Error during async initialization: {ex}");
+                AddinLog.Write($"Error during async initialization: {ex}");
                 StatusText = error;
                 AddToLog($"ERROR: {error}");
             }
@@ -356,7 +354,7 @@ namespace DuckDBGeoparquet.Views
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"LoadCachedLatestRelease error: {ex.Message}");
+                AddinLog.Write($"LoadCachedLatestRelease error: {ex.Message}");
             }
             return null;
         }
@@ -373,7 +371,7 @@ namespace DuckDBGeoparquet.Views
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"SaveCachedLatestRelease error: {ex.Message}");
+                AddinLog.Write($"SaveCachedLatestRelease error: {ex.Message}");
             }
         }
 
@@ -386,8 +384,7 @@ namespace DuckDBGeoparquet.Views
 
         private void UpdatePathsFromRelease()
         {
-            var basePath = DeterminedDefaultMfcBasePath;
-            DataOutputPath = Path.Combine(basePath, "Data", LatestRelease ?? "latest");
+            DataOutputPath = ResolveDataOutputPath();
             NotifyPropertyChanged(nameof(DataOutputPath));
             AddToLog($"DataOutputPath updated to: {DataOutputPath}");
         }
@@ -410,7 +407,7 @@ namespace DuckDBGeoparquet.Views
             {
                 ReleaseStatusText = "Release discovery unavailable. The displayed cached date is unverified; enter a published release and apply it.";
                 AddToLog($"Failed to refresh release: {ex.Message}");
-                System.Diagnostics.Debug.WriteLine($"RefreshLatestReleaseAsync error: {ex}");
+                AddinLog.Write($"RefreshLatestReleaseAsync error: {ex}");
                 // Offer manual entry when fetch fails
                 if (string.IsNullOrWhiteSpace(ManualReleaseText))
                     ManualReleaseText = LatestRelease ?? string.Empty;
@@ -464,7 +461,7 @@ namespace DuckDBGeoparquet.Views
         {
             Envelope extent = null;
             _savedViewExtentForRestore = null;
-            var view = targetView ?? MapView.Active;
+            var view = targetView ?? ActiveMapResolver.GetMapView();
             await QueuedTask.Run(() =>
             {
                 SpatialReference wgs84 = SpatialReferenceBuilder.CreateSpatialReference(ExtentResolution.Wgs84Wkid);
@@ -497,7 +494,7 @@ namespace DuckDBGeoparquet.Views
                                 catch (Exception ex)
                                 {
                                     AddToLog($"Error projecting map extent: {ex.Message}. Choose an area with a known coordinate system.");
-                                    System.Diagnostics.Debug.WriteLine($"Error projecting map extent: {ex.Message}");
+                                    AddinLog.Write($"Error projecting map extent: {ex.Message}");
                                     throw new InvalidOperationException("Choose an area with a known coordinate system.", ex);
                                 }
                             }
@@ -507,7 +504,7 @@ namespace DuckDBGeoparquet.Views
                                 extent = mapExtent;
                             }
                             AddToLog($"Using WGS84 extent from map: {extent.XMin:F6}, {extent.YMin:F6}, {extent.XMax:F6}, {extent.YMax:F6}");
-                            System.Diagnostics.Debug.WriteLine($"[GetLoadExtentAsync] WGS84 extent from map (view.Extent): {extent.XMin}, {extent.YMin}, {extent.XMax}, {extent.YMax}");
+                            AddinLog.Write($"[GetLoadExtentAsync] WGS84 extent from map (view.Extent): {extent.XMin}, {extent.YMin}, {extent.XMax}, {extent.YMax}");
                         }
                         else
                         {
@@ -518,7 +515,7 @@ namespace DuckDBGeoparquet.Views
                     case ExtentSource.Custom:
                         extent = CustomExtent;
                         AddToLog($"Using custom WGS84 extent: {extent.XMin:F6}, {extent.YMin:F6}, {extent.XMax:F6}, {extent.YMax:F6}");
-                        System.Diagnostics.Debug.WriteLine($"Using custom WGS84 extent: {extent.XMin}, {extent.YMin}, {extent.XMax}, {extent.YMax}");
+                        AddinLog.Write($"Using custom WGS84 extent: {extent.XMin}, {extent.YMin}, {extent.XMax}, {extent.YMax}");
                         break;
                     case ExtentSource.Typed:
                     {
@@ -617,9 +614,9 @@ namespace DuckDBGeoparquet.Views
                     : UseSelectedFeatureExtent ? _selectedFeatureWkt : null;
                 bool clipToAoi = aoiPolygonWkt != null && ClipToAoiPolygon;
                 string dataDirectory = Path.GetFullPath(DataOutputPath);
-                var targetView = MapView.Active;
+                var targetView = ActiveMapResolver.GetMapView();
                 var targetMap = targetView?.Map;
-                if (targetMap == null) throw new InvalidOperationException("Open a map before adding data.");
+                if (targetMap == null) throw new InvalidOperationException("Open a map view in this project before adding data.");
                 var extent = await GetLoadExtentAsync(targetView);
                 if (extent == null) throw new InvalidOperationException("Choose a download area (map extent, custom extent, coordinates, layer, or polygon) before downloading.");
                 var bounds = new ExtentBounds(extent.XMin, extent.YMin, extent.XMax, extent.YMax);
@@ -699,7 +696,6 @@ namespace DuckDBGeoparquet.Views
                 // Commit is a short, non-cancellable publish boundary after all files validate.
                 string adoptedPath = await Task.Run(() => snapshot.Commit());
                 _dataProcessor.LayerManager.RelocatePendingLayers(snapshot.StagingPath, adoptedPath);
-                _lastLoadedDataPath = adoptedPath;
                 if (SaveToFileGeodatabase)
                 {
                     StatusText = "Exporting GeoParquet to file geodatabase...";
@@ -737,6 +733,9 @@ namespace DuckDBGeoparquet.Views
             {
                 StatusText = $"Download incomplete: {ex.Message}";
                 AddToLog(StatusText);
+                // Checks before the download (no map, bad area, bad filter) fail while the
+                // Select Data tab is showing; StatusText is only visible on the Status tab.
+                SelectedTabIndex = (int)WizardTab.Status;
             }
             finally
             {
@@ -773,7 +772,7 @@ namespace DuckDBGeoparquet.Views
         private void CleanupResources()
         {
             // Cleanup by unsubscribing from static events
-            System.Diagnostics.Debug.WriteLine("WizardDockpaneViewModel cleaning up, unsubscribing from static events");
+            AddinLog.Write("WizardDockpaneViewModel cleaning up, unsubscribing from static events");
             CustomExtentTool.ExtentCreatedStatic -= OnExtentCreated;
             CustomPolygonTool.PolygonCreatedStatic -= OnAoiPolygonCreated;
 
@@ -834,31 +833,10 @@ namespace DuckDBGeoparquet.Views
             ClearAoiPolygon();
             ClearSelectedFeatureAoi();
 
-            // Reset data and MFC options
-            var defaultBasePath = DeterminedDefaultMfcBasePath;
-
-            // Reset data options
-            DataOutputPath = Path.Combine(
-                defaultBasePath,
-                "Data",
-                LatestRelease ?? "latest"
-            );
-            AddSourceProvenanceFields = false;
-            SaveToFileGeodatabase = false;
-            FileGeodatabasePath = null;
-
-            // Reset MFC options
-            IsSharedMfc = true;
-            MfcOutputPath = Path.Combine(
-                defaultBasePath,
-                "Connections"
-            );
-
-            // Reset data source options for MFC
-            UsePreviouslyLoadedData = true;
-            UseCustomDataFolder = false;
-            CustomDataFolderPath = null;
-            _lastLoadedDataPath = null;
+            // Save preferences (folder, compression, GeoParquet version, file
+            // geodatabase, source links) are remembered across runs; only
+            // per-run choices above are reset.
+            DataOutputPath = ResolveDataOutputPath();
 
             // Reset progress and status
             ProgressValue = 0;
@@ -879,7 +857,7 @@ namespace DuckDBGeoparquet.Views
             (SelectAllCommand as RelayCommand)?.RaiseCanExecuteChanged();
 
             UpdateIsSelectAllCheckedStatus(); // Ensure Select All checkbox is correctly updated
-            System.Diagnostics.Debug.WriteLine("Add-in state has been reset");
+            AddinLog.Write("Add-in state has been reset");
         }
 
         private static string MakeFriendlyName(string s3TypeName) // CA1822 Made static
@@ -1113,11 +1091,11 @@ namespace DuckDBGeoparquet.Views
                 CacheLocation = CacheManager.GetCacheDirectory();
                 CacheSize = CacheManager.GetCacheSizeString();
                 CacheFileCount = CacheManager.GetCacheFileCount();
-                System.Diagnostics.Debug.WriteLine($"Cache info refreshed: {CacheLocation}, {CacheSize}, {CacheFileCount} files");
+                AddinLog.Write($"Cache info refreshed: {CacheLocation}, {CacheSize}, {CacheFileCount} files");
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Error refreshing cache info: {ex.Message}");
+                AddinLog.Write($"Error refreshing cache info: {ex.Message}");
                 CacheLocation = "Error retrieving cache location";
                 CacheSize = "Unknown";
                 CacheFileCount = 0;
@@ -1161,7 +1139,7 @@ namespace DuckDBGeoparquet.Views
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Error clearing cache: {ex.Message}");
+                AddinLog.Write($"Error clearing cache: {ex.Message}");
                 ArcGIS.Desktop.Framework.Dialogs.MessageBox.Show(
                     $"Error clearing cache: {ex.Message}",
                     "Error",

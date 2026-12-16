@@ -40,8 +40,7 @@ namespace DuckDBGeoparquet.Views
         SelectData = 0,
         Preview = 1,
         Status = 2,
-        CreateMfc = 3,
-        CacheManagement = 4
+        CacheManagement = 3 // the MFC tab moved to its own dockpane
     }
 
     internal partial class WizardDockpaneViewModel : DockPane
@@ -54,12 +53,8 @@ namespace DuckDBGeoparquet.Views
         public ICommand DrawPolygonCommand { get; private set; }
         public ICommand UseSelectedFeaturesCommand { get; private set; }
         public ICommand RefreshExtentLayersCommand { get; private set; }
-        public ICommand BrowseMfcLocationCommand { get; private set; }
         public ICommand BrowseDataLocationCommand { get; private set; }
         public ICommand BrowseFileGeodatabaseCommand { get; private set; }
-        public ICommand BrowseCustomDataFolderCommand { get; private set; }
-        public ICommand CreateMfcCommand { get; private set; }
-        public ICommand GoToCreateMfcTabCommand { get; private set; }
         public ICommand ApplyManualReleaseCommand { get; private set; }
         public ICommand CancelCommand { get; private set; }
         public ICommand SelectAllCommand { get; private set; }

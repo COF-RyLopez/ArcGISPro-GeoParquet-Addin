@@ -2,6 +2,7 @@ using ArcGIS.Core.Geometry;
 using ArcGIS.Desktop.Mapping;
 using System;
 using System.Threading.Tasks;
+using DuckDBGeoparquet.Services;
 
 namespace DuckDBGeoparquet.Views
 {
@@ -33,7 +34,7 @@ namespace DuckDBGeoparquet.Views
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"CustomPolygonTool.OnSketchCompleteAsync: {ex.Message}");
+                AddinLog.Write($"CustomPolygonTool.OnSketchCompleteAsync: {ex.Message}");
             }
             return Task.FromResult(true);
         }

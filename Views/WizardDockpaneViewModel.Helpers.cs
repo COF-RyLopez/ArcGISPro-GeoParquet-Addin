@@ -37,7 +37,7 @@ namespace DuckDBGeoparquet.Views
         private void AddToLog(string message)
         {
             // Append the new log entry to the end of the log
-            LogOutput.AppendLine($"[{DateTime.Now:HH:mm:ss}] {message}");
+            LogOutput.AppendLine($"[{Timestamps.LocalClock()}] {message}");
 
             // Update the text property
             LogOutputText = LogOutput.ToString();
@@ -88,7 +88,7 @@ namespace DuckDBGeoparquet.Views
                     else
                     {
                         // Optional: Log if an estimate is missing for an actual type
-                        System.Diagnostics.Debug.WriteLine($"Warning: No feature estimate found for ActualType: {selectedLeaf.ActualType}");
+                        AddinLog.Write($"Warning: No feature estimate found for ActualType: {selectedLeaf.ActualType}");
                     }
                 }
                 EstimatedFeatures = $"{totalEstimatedFeatures} total per sq km (approx.)";
@@ -112,7 +112,7 @@ namespace DuckDBGeoparquet.Views
                         // Fallback if specific estimate is missing for the single selected item
                         EstimatedFeatures = $"-- per sq km (approx. for {itemForPreview.DisplayName})";
                         EstimatedSize = $"-- MB/KB per sq km (approx. for {itemForPreview.DisplayName})";
-                        System.Diagnostics.Debug.WriteLine($"Warning: No feature estimate for single selected ActualType: {itemForPreview.ActualType}");
+                        AddinLog.Write($"Warning: No feature estimate for single selected ActualType: {itemForPreview.ActualType}");
                     }
                 }
             }
@@ -135,7 +135,7 @@ namespace DuckDBGeoparquet.Views
                         // Fallback if specific estimate is missing for the focused item
                         EstimatedFeatures = $"-- per sq km (approx. for {itemForPreview.DisplayName})";
                         EstimatedSize = $"-- MB/KB per sq km (approx. for {itemForPreview.DisplayName})";
-                        System.Diagnostics.Debug.WriteLine($"Warning: No feature estimate for focused ActualType: {itemForPreview.ActualType}");
+                        AddinLog.Write($"Warning: No feature estimate for focused ActualType: {itemForPreview.ActualType}");
                     }
                 }
                 else // Nothing selected and no specific leaf item focused for preview
@@ -196,7 +196,7 @@ namespace DuckDBGeoparquet.Views
             try
             {
                 // Add diagnostic logging
-                System.Diagnostics.Debug.WriteLine("SetCustomExtent method called");
+                AddinLog.Write("SetCustomExtent method called");
                 AddToLog("SetCustomExtent method called - attempting to activate drawing tool");
 
                 // Ensure the custom extent radio button is selected
@@ -210,11 +210,11 @@ namespace DuckDBGeoparquet.Views
                     // This prevents multiple handlers if called multiple times
                     CustomExtentTool.ExtentCreatedStatic -= OnExtentCreated;
                     CustomExtentTool.ExtentCreatedStatic += OnExtentCreated;
-                    System.Diagnostics.Debug.WriteLine("Re-established event subscription for CustomExtentTool");
+                    AddinLog.Write("Re-established event subscription for CustomExtentTool");
                 }
                 catch (Exception ex)
                 {
-                    System.Diagnostics.Debug.WriteLine($"Error managing event subscriptions: {ex.Message}");
+                    AddinLog.Write($"Error managing event subscriptions: {ex.Message}");
                 }
 
                 // Create the instance tool as well for backward compatibility
@@ -227,7 +227,7 @@ namespace DuckDBGeoparquet.Views
                 // Use ArcGIS Pro's drawing tool to select an extent
                 QueuedTask.Run(async () =>
                 {
-                    System.Diagnostics.Debug.WriteLine("Inside QueuedTask.Run");
+                    AddinLog.Write("Inside QueuedTask.Run");
                     AddToLog("Starting custom extent drawing operation...");
 
                     // Get a reference to the active map and make sure one exists
@@ -247,24 +247,24 @@ namespace DuckDBGeoparquet.Views
                     {
                         // Activate our custom tool
                         AddToLog("Activating custom drawing tool...");
-                        System.Diagnostics.Debug.WriteLine("Activating custom extent tool");
+                        AddinLog.Write("Activating custom extent tool");
 
                         // Use our custom tool by ID as defined in the Config.daml
                         await FrameworkApplication.SetCurrentToolAsync("DuckDBGeoparquet_CustomExtentTool");
                         AddToLog("Draw a rectangle on the map to set the custom extent...");
-                        System.Diagnostics.Debug.WriteLine("Custom tool activated successfully");
+                        AddinLog.Write("Custom tool activated successfully");
                     }
                     catch (Exception ex)
                     {
                         AddToLog($"Error in tool activation: {ex.Message}");
-                        System.Diagnostics.Debug.WriteLine($"Exception in tool activation: {ex}");
+                        AddinLog.Write($"Exception in tool activation: {ex}");
                     }
                 });
             }
             catch (Exception ex)
             {
                 AddToLog($"Error setting custom extent: {ex.Message}");
-                System.Diagnostics.Debug.WriteLine($"Exception in SetCustomExtent: {ex}");
+                AddinLog.Write($"Exception in SetCustomExtent: {ex}");
             }
         }
 
@@ -272,13 +272,13 @@ namespace DuckDBGeoparquet.Views
         private void OnExtentCreated(Envelope extent)
         {
             // Add more detailed logging
-            System.Diagnostics.Debug.WriteLine($"Custom extent created: {extent.XMin}, {extent.YMin}, {extent.XMax}, {extent.YMax}");
+            AddinLog.Write($"Custom extent created: {extent.XMin}, {extent.YMin}, {extent.XMax}, {extent.YMax}");
 
             Envelope extentInWGS84 = extent;
             if (extent.SpatialReference == null || extent.SpatialReference.Wkid != 4326)
             {
                 AddToLog("Custom extent is not in WGS84. Projecting...");
-                System.Diagnostics.Debug.WriteLine($"Original SR WKID: {extent.SpatialReference?.Wkid}");
+                AddinLog.Write($"Original SR WKID: {extent.SpatialReference?.Wkid}");
                 SpatialReference wgs84 = SpatialReferenceBuilder.CreateSpatialReference(4326);
                 try
                 {
@@ -286,26 +286,26 @@ namespace DuckDBGeoparquet.Views
                     if (extentInWGS84 != null)
                     {
                         AddToLog($"Successfully projected custom extent to WGS84: {extentInWGS84.XMin:F6}, {extentInWGS84.YMin:F6}, {extentInWGS84.XMax:F6}, {extentInWGS84.YMax:F6}");
-                        System.Diagnostics.Debug.WriteLine($"Projected extent: {extentInWGS84.XMin}, {extentInWGS84.YMin}, {extentInWGS84.XMax}, {extentInWGS84.YMax}");
+                        AddinLog.Write($"Projected extent: {extentInWGS84.XMin}, {extentInWGS84.YMin}, {extentInWGS84.XMax}, {extentInWGS84.YMax}");
                     }
                     else
                     {
                         AddToLog("ERROR: Projection to WGS84 resulted in a null envelope. Using original extent.");
-                        System.Diagnostics.Debug.WriteLine("ERROR: Projection to WGS84 resulted in a null envelope.");
+                        AddinLog.Write("ERROR: Projection to WGS84 resulted in a null envelope.");
                         extentInWGS84 = extent; // Fallback to original if projection fails
                     }
                 }
                 catch (Exception ex)
                 {
                     AddToLog($"ERROR: Failed to project custom extent to WGS84: {ex.Message}. Using original extent.");
-                    System.Diagnostics.Debug.WriteLine($"ERROR projecting extent: {ex.Message}");
+                    AddinLog.Write($"ERROR projecting extent: {ex.Message}");
                     extentInWGS84 = extent; // Fallback to original on error
                 }
             }
             else
             {
                 AddToLog("Custom extent is already in WGS84 or has no spatial reference, assuming WGS84.");
-                System.Diagnostics.Debug.WriteLine("Custom extent is already WGS84 or no SR defined.");
+                AddinLog.Write("Custom extent is already WGS84 or no SR defined.");
             }
 
             // Store the extent (potentially projected) - this will trigger the property change handlers
@@ -328,17 +328,17 @@ namespace DuckDBGeoparquet.Views
                     if (mapView != null)
                     {
                         mapView.CancelDrawing();
-                        System.Diagnostics.Debug.WriteLine("MapView.CancelDrawing() called.");
+                        AddinLog.Write("MapView.CancelDrawing() called.");
                     }
 
                     // Deactivate the custom drawing tool and return to the default explore tool
                     // First, explicitly deactivate the current tool (which should be our CustomExtentTool)
                     await FrameworkApplication.SetCurrentToolAsync(null);
-                    System.Diagnostics.Debug.WriteLine("Current tool explicitly deactivated (set to null).");
+                    AddinLog.Write("Current tool explicitly deactivated (set to null).");
 
                     // Then, activate the default explore tool
                     await FrameworkApplication.SetCurrentToolAsync("esri_mapping_exploreTool");
-                    System.Diagnostics.Debug.WriteLine("Default explore tool activated.");
+                    AddinLog.Write("Default explore tool activated.");
 
                     // Give the UI thread a moment for the cursor to update etc.
                     await Task.Delay(300); // Increased delay slightly just in case
@@ -356,7 +356,7 @@ namespace DuckDBGeoparquet.Views
                 }
                 catch (Exception ex)
                 {
-                    System.Diagnostics.Debug.WriteLine($"Error during tool deactivation or showing custom extent feedback: {ex.Message}");
+                    AddinLog.Write($"Error during tool deactivation or showing custom extent feedback: {ex.Message}");
                     AddToLog($"Error after setting extent: {ex.Message}");
                 }
             });
@@ -438,14 +438,14 @@ namespace DuckDBGeoparquet.Views
                     }
                     catch (Exception ex)
                     {
-                        System.Diagnostics.Debug.WriteLine($"Polygon tool deactivation: {ex.Message}");
+                        AddinLog.Write($"Polygon tool deactivation: {ex.Message}");
                     }
                 });
             }
             catch (Exception ex)
             {
                 AddToLog($"Error setting the polygon area: {ex.Message}");
-                System.Diagnostics.Debug.WriteLine($"OnAoiPolygonCreated: {ex}");
+                AddinLog.Write($"OnAoiPolygonCreated: {ex}");
             }
         }
 
@@ -562,7 +562,7 @@ namespace DuckDBGeoparquet.Views
         {
             try
             {
-                var mapView = MapView.Active;
+                var mapView = ActiveMapResolver.GetMapView();
                 if (mapView?.Map == null)
                 {
                     AvailableExtentLayers = new ObservableCollection<Layer>();
@@ -581,57 +581,27 @@ namespace DuckDBGeoparquet.Views
             }
         }
 
-        private void BrowseMfcLocation()
-        {
-            var dialog = new System.Windows.Forms.FolderBrowserDialog
-            {
-                Description = "Select folder for MFC (.mfc) file",
-                UseDescriptionForTitle = true,
-                SelectedPath = MfcOutputPath ?? Path.Combine(DeterminedDefaultMfcBasePath, "Connections")
-            };
-
-            var result = dialog.ShowDialog();
-            if (result == System.Windows.Forms.DialogResult.OK)
-            {
-                // Set the MfcOutputPath to the folder where the .mfc file itself will be saved.
-                MfcOutputPath = dialog.SelectedPath;
-
-                // Display helpful information to the user
-                AddToLog($"MFC connection file will be saved in: {MfcOutputPath}");
-                AddToLog($"Ensure your GeoParquet data files are located in: {DataOutputPath}");
-            }
-        }
-
         private void BrowseDataLocation()
         {
-            var dialog = new System.Windows.Forms.FolderBrowserDialog
+            string folder = UiActions.BrowseForFolder("Select folder for GeoParquet data files",
+                DataOutputPath, Path.Combine(DeterminedDefaultMfcBasePath, "Data"));
+            if (folder != null)
             {
-                Description = "Select folder for GeoParquet data files",
-                UseDescriptionForTitle = true,
-                SelectedPath = DataOutputPath ?? Path.Combine(DeterminedDefaultMfcBasePath, "Data")
-            };
-
-            var result = dialog.ShowDialog();
-            if (result == System.Windows.Forms.DialogResult.OK)
-            {
-                DataOutputPath = dialog.SelectedPath;
+                _customDataOutputPath = AddinSettings.ToCustomDataOutputPath(folder, DeterminedDefaultMfcBasePath, LatestRelease);
+                DataOutputPath = folder;
+                PersistAddinSettings();
                 AddToLog($"Data files will be saved to: {DataOutputPath}");
             }
         }
 
         private void BrowseFileGeodatabase()
         {
-            var dialog = new System.Windows.Forms.FolderBrowserDialog
+            string folder = UiActions.BrowseForFolder(
+                "Select a file geodatabase (.gdb) or a folder that should contain Overture.gdb",
+                ResolveFileGeodatabaseBrowseStart());
+            if (folder != null)
             {
-                Description = "Select a file geodatabase (.gdb) or a folder that should contain Overture.gdb",
-                UseDescriptionForTitle = true,
-                SelectedPath = ResolveFileGeodatabaseBrowseStart()
-            };
-
-            var result = dialog.ShowDialog();
-            if (result == System.Windows.Forms.DialogResult.OK)
-            {
-                FileGeodatabasePath = dialog.SelectedPath;
+                FileGeodatabasePath = folder;
                 AddToLog($"File geodatabase output set to: {FileGeodatabaseOutput.ResolveGeodatabasePath(DataOutputPath, FileGeodatabasePath)}");
             }
         }
@@ -645,26 +615,6 @@ namespace DuckDBGeoparquet.Views
                 return DataOutputPath;
 
             return Path.Combine(DeterminedDefaultMfcBasePath, "Data");
-        }
-
-        private void BrowseCustomDataFolder()
-        {
-            var dialog = new System.Windows.Forms.FolderBrowserDialog
-            {
-                Description = "Select folder containing GeoParquet data files",
-                UseDescriptionForTitle = true,
-                SelectedPath = CustomDataFolderPath ?? DataOutputPath ?? Path.Combine(DeterminedDefaultMfcBasePath, "Data")
-            };
-
-            var result = dialog.ShowDialog();
-            if (result == System.Windows.Forms.DialogResult.OK)
-            {
-                CustomDataFolderPath = dialog.SelectedPath;
-                AddToLog($"Custom data folder set to: {CustomDataFolderPath}");
-
-                // Update command can execute
-                (CreateMfcCommand as RelayCommand)?.RaiseCanExecuteChanged();
-            }
         }
 
         private void UpdateCustomExtentDisplay()

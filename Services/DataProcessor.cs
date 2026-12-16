@@ -45,7 +45,7 @@ namespace DuckDBGeoparquet.Services
         private List<string> _lastSourceColumns;
 
 
-        private string _outputSessionSuffix = DateTime.UtcNow.ToString("yyyyMMddHHmmssfff", CultureInfo.InvariantCulture);
+        private string _outputSessionSuffix = Timestamps.UtcStampMillis();
 
         /// <summary>
         /// When set, layers added to the map will receive cartographic symbology
@@ -74,7 +74,7 @@ namespace DuckDBGeoparquet.Services
         /// </summary>
         public void BeginNewOutputSession()
         {
-            _outputSessionSuffix = DateTime.UtcNow.ToString("yyyyMMddHHmmssfff", CultureInfo.InvariantCulture);
+            _outputSessionSuffix = Timestamps.UtcStampMillis();
         }
 
         public Task InitializeDuckDBAsync(CancellationToken cancellationToken = default)
@@ -132,24 +132,24 @@ namespace DuckDBGeoparquet.Services
                 }
                 catch (Exception ex) when (!cancellationToken.IsCancellationRequested && !UsesUnionByName(readParquetOptions))
                 {
-                    System.Diagnostics.Debug.WriteLine($"[{typeLabel}] Fast schema read failed, retrying with union_by_name: {ex.Message}");
+                    AddinLog.Write($"[{typeLabel}] Fast schema read failed, retrying with union_by_name: {ex.Message}");
                     readParquetOptions = S3Ingester.S3ReadParquetOptions;
                     columnNames = await LoadS3SchemaAsync(command, s3Path, typeLabel, readParquetOptions, cancellationToken, files, geometryColumn, geometryIsWkb);
                 }
                 schemaStopwatch.Stop();
-                System.Diagnostics.Debug.WriteLine(
+                AddinLog.Write(
                     $"[perf][ingest:{typeLabel}] schema columns={columnNames.Count} read={DescribeReadOptions(readParquetOptions)} provenance={includeSourceProvenance} elapsed={FormatElapsed(schemaStopwatch.Elapsed)}");
 
                 progress?.Report($"Loading data from S3 (this may take a moment)...");
 
                 if (extent != null)
                 {
-                    System.Diagnostics.Debug.WriteLine($"[{typeLabel}] Spatial filter: requested extent=({GeoParquetSql.FormatCoordinate(extent.XMin)}, {GeoParquetSql.FormatCoordinate(extent.YMin)}) to ({GeoParquetSql.FormatCoordinate(extent.XMax)}, {GeoParquetSql.FormatCoordinate(extent.YMax)}), bbox overlap + ST_Intersects");
+                    AddinLog.Write($"[{typeLabel}] Spatial filter: requested extent=({GeoParquetSql.FormatCoordinate(extent.XMin)}, {GeoParquetSql.FormatCoordinate(extent.YMin)}) to ({GeoParquetSql.FormatCoordinate(extent.XMax)}, {GeoParquetSql.FormatCoordinate(extent.YMax)}), bbox overlap + ST_Intersects");
                     progress?.Report($"Applying spatial filter for current map extent...");
                 }
                 else
                 {
-                    System.Diagnostics.Debug.WriteLine("WARNING: No extent provided - loading all data without spatial filter!");
+                    AddinLog.Write("WARNING: No extent provided - loading all data without spatial filter!");
                 }
 
                 // Build query with optional column projection and geometry clipping.
@@ -161,7 +161,7 @@ namespace DuckDBGeoparquet.Services
                 command.CommandText = string.Empty;
                 command.CommandText = query;
                 
-                System.Diagnostics.Debug.WriteLine($"Executing data load query for {typeLabel}...");
+                AddinLog.Write($"Executing data load query for {typeLabel}...");
                 var loadStopwatch = Stopwatch.StartNew();
                 try
                 {
@@ -169,7 +169,7 @@ namespace DuckDBGeoparquet.Services
                 }
                 catch (Exception ex) when (!cancellationToken.IsCancellationRequested && !UsesUnionByName(readParquetOptions))
                 {
-                    System.Diagnostics.Debug.WriteLine($"[{typeLabel}] Fast data load failed, retrying with union_by_name: {ex.Message}");
+                    AddinLog.Write($"[{typeLabel}] Fast data load failed, retrying with union_by_name: {ex.Message}");
                     readParquetOptions = S3Ingester.S3ReadParquetOptions;
                     columnNames = await LoadS3SchemaAsync(command, s3Path, typeLabel, readParquetOptions, cancellationToken, files, geometryColumn, geometryIsWkb);
                     query = S3Ingester.BuildLoadQuery(s3Path, actualS3Type, columnNames, extent, includeSourceProvenance, readParquetOptions, clipGeometry: clipToAoi, preserveSource: preserveSource, files: files, geometryColumn: geometryColumn, geometryIsWkb: geometryIsWkb, attributeFilter: attributeFilter, aoiPolygonWkt: aoiPolygonWkt);
@@ -177,7 +177,7 @@ namespace DuckDBGeoparquet.Services
                     await command.ExecuteNonQueryAsync(cancellationToken);
                 }
                 loadStopwatch.Stop();
-                System.Diagnostics.Debug.WriteLine(
+                AddinLog.Write(
                     $"[perf][ingest:{typeLabel}] s3-load read={DescribeReadOptions(readParquetOptions)} provenance={includeSourceProvenance} elapsed={FormatElapsed(loadStopwatch.Elapsed)}");
 
                 var rowCountStopwatch = Stopwatch.StartNew();
@@ -187,15 +187,15 @@ namespace DuckDBGeoparquet.Services
                 _lastSourceColumns = columnNames;
                 rowCountStopwatch.Stop();
                 progress?.Report($"Successfully loaded {count:N0} rows from S3");
-                System.Diagnostics.Debug.WriteLine($"[{typeLabel}] Loaded {count} rows");
-                System.Diagnostics.Debug.WriteLine(
+                AddinLog.Write($"[{typeLabel}] Loaded {count} rows");
+                AddinLog.Write(
                     $"[perf][ingest:{typeLabel}] row-count rows={count} provenance={includeSourceProvenance} elapsed={FormatElapsed(rowCountStopwatch.Elapsed)}");
 
                 // Early exit for empty datasets to avoid unnecessary processing
                 if (Convert.ToInt64(count) == 0)
                 {
                     progress?.Report("Dataset is empty - no features to process");
-                    System.Diagnostics.Debug.WriteLine("Early exit: Dataset contains no rows");
+                    AddinLog.Write("Early exit: Dataset contains no rows");
                     return false; // Indicate no data to process
                 }
 
@@ -203,7 +203,7 @@ namespace DuckDBGeoparquet.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Query error: {ex.Message}");
+                AddinLog.Write($"Query error: {ex.Message}");
                 string errorDetail = ex.Message;
                 if (ReleaseValidator.IsMissingFileError(errorDetail))
                     progress?.Report("ERROR: No files found at S3 path. The release may have been removed from Overture's S3 bucket.");
@@ -230,12 +230,20 @@ namespace DuckDBGeoparquet.Services
                 Directory.CreateDirectory(Path.GetDirectoryName(archive));
                 using var command = _connection.CreateCommand();
                 progress?.Report($"Preserving original {type} geometry, attributes and provenance...");
+                var archiveStopwatch = Stopwatch.StartNew();
                 command.CommandText = GeoParquetSql.BuildCopyCommand(
                     $"SELECT * EXCLUDE({GeoParquetSql.InternalGeometryTypeColumn}) FROM current_table", archive, compression, geoParquetVersion);
                 await command.ExecuteNonQueryAsync(token);
+                archiveStopwatch.Stop();
+                AddinLog.Write(
+                    $"[perf][ingest:{type}] source-archive rows={_lastRowCount} elapsed={FormatElapsed(archiveStopwatch.Elapsed)}");
                 var displayColumns = _lastSourceColumns.Append(GeoParquetSql.InternalGeometryTypeColumn).ToList();
+                var displayStopwatch = Stopwatch.StartNew();
                 command.CommandText = S3Ingester.BuildDisplayTableCommand(type, displayColumns, displayProvenance);
                 await command.ExecuteNonQueryAsync(token);
+                displayStopwatch.Stop();
+                AddinLog.Write(
+                    $"[perf][ingest:{type}] display-table provenance={displayProvenance} elapsed={FormatElapsed(displayStopwatch.Elapsed)}");
                 await ParquetExporter.CreateFeatureLayersAsync(layerName, progress, theme, type,
                     stagingPath, _outputSessionSuffix, compression, geoParquetVersion, token);
                 var displayFiles = LayerManager.GetPendingLayers().Where(l => l.ActualType == type)
@@ -289,15 +297,15 @@ namespace DuckDBGeoparquet.Services
                     SELECT * FROM {readExpression} LIMIT 0;
                 ";
             command.CommandText = schemaQuery;
-            System.Diagnostics.Debug.WriteLine($"Executing schema query for {typeLabel} ({DescribeReadOptions(readParquetOptions)})...");
+            AddinLog.Write($"Executing schema query for {typeLabel} ({DescribeReadOptions(readParquetOptions)})...");
             try
             {
                 await command.ExecuteNonQueryAsync(cancellationToken);
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Error executing schema query: {ex.Message}");
-                System.Diagnostics.Debug.WriteLine($"Query that failed: {schemaQuery.Substring(0, Math.Min(300, schemaQuery.Length))}");
+                AddinLog.Write($"Error executing schema query: {ex.Message}");
+                AddinLog.Write($"Query that failed: {schemaQuery.Substring(0, Math.Min(300, schemaQuery.Length))}");
                 throw;
             }
 
@@ -308,7 +316,7 @@ namespace DuckDBGeoparquet.Services
             {
                 columnNames.Add(reader.GetString(0));
             }
-            System.Diagnostics.Debug.WriteLine($"Schema validated: {columnNames.Count} columns found");
+            AddinLog.Write($"Schema validated: {columnNames.Count} columns found");
             return columnNames;
         }
 
@@ -404,12 +412,12 @@ namespace DuckDBGeoparquet.Services
                 // Use ExecuteQueryAsync to get schema results
                 var results = await ExecuteQueryAsyncCore("DESCRIBE temp_schema");
                 
-                System.Diagnostics.Debug.WriteLine($"Schema discovery: Found {results.Count} columns for {s3Path}");
+                AddinLog.Write($"Schema discovery: Found {results.Count} columns for {s3Path}");
                 return results;
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Error getting schema for {s3Path}: {ex.Message}");
+                AddinLog.Write($"Error getting schema for {s3Path}: {ex.Message}");
                 throw new Exception($"Failed to get schema: {DuckDbNetworkErrors.ToUserFacingMessage(ex.Message)}", ex);
             }
         }
@@ -493,7 +501,7 @@ namespace DuckDBGeoparquet.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Error executing query: {ex.Message}");
+                AddinLog.Write($"Error executing query: {ex.Message}");
                 throw;
             }
 

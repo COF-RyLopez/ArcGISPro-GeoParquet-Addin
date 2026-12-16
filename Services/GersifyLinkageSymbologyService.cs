@@ -35,7 +35,7 @@ namespace DuckDBGeoparquet.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"GERSify symbology skipped: {ex.Message}");
+                AddinLog.Write($"GERSify symbology skipped: {ex.Message}");
                 return false;
             }
         }

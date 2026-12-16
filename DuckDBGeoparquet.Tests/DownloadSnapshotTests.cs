@@ -2,6 +2,7 @@ using DuckDBGeoparquet.Models;
 using DuckDBGeoparquet.Services;
 using System;
 using System.IO;
+using System.Linq;
 using Xunit;
 
 namespace DuckDBGeoparquet.Tests
@@ -21,6 +22,80 @@ namespace DuckDBGeoparquet.Tests
                 SourceFile = "source.geoparquet", DisplayFiles = new() { "segment/roads.parquet" }
             });
         }
+        private static string CommitWith(string dataDirectory, string type, DateTime manifestTimeUtc)
+        {
+            using var snapshot = new DownloadSnapshot(dataDirectory, "2026-11-18.0", new ExtentBounds(0, 0, 1, 1), "ZSTD");
+            Directory.CreateDirectory(Path.Combine(snapshot.StagingPath, type));
+            File.WriteAllText(Path.Combine(snapshot.StagingPath, type, $"{type}.parquet"), "display fixture");
+            File.WriteAllText(Path.Combine(snapshot.StagingPath, "source.geoparquet"), "source fixture");
+            snapshot.Manifest.Datasets.Add(new DatasetLoadResult
+            {
+                Type = type, Status = DatasetLoadStatus.Completed, RowCount = 1,
+                SourceFile = "source.geoparquet", DisplayFiles = new() { $"{type}/{type}.parquet" }
+            });
+            string path = snapshot.Commit();
+            File.SetLastWriteTimeUtc(Path.Combine(path, DownloadSnapshot.ManifestName), manifestTimeUtc);
+            return path;
+        }
+        private static bool HasPlaces(string folder) => Directory.Exists(Path.Combine(folder, "place"));
+
+        [Fact]
+        public void FindNewestFolderContaining_LooksPastNewerDownloadWithoutPlaces()
+        {
+            // GERSify bug: the latest download (buildings only) hid an older one with Places.
+            string release = Path.Combine(_root, "2026-11-18.0");
+            string places = CommitWith(release, "place", new DateTime(2026, 11, 20, 0, 0, 0, DateTimeKind.Utc));
+            CommitWith(release, "building", new DateTime(2026, 11, 22, 0, 0, 0, DateTimeKind.Utc));
+            Assert.NotEqual(places, OvertureDataPaths.ResolveNewestReleaseFolder(_root));
+            Assert.Equal(places, OvertureDataPaths.FindNewestFolderContaining(_root, HasPlaces));
+        }
+
+        [Fact]
+        public void FindNewestFolderContaining_PrefersNewestMatchAcrossReleases()
+        {
+            string older = CommitWith(Path.Combine(_root, "2026-10-22.0"), "place", new DateTime(2026, 10, 25, 0, 0, 0, DateTimeKind.Utc));
+            string newer = CommitWith(Path.Combine(_root, "2026-11-18.0"), "place", new DateTime(2026, 11, 21, 0, 0, 0, DateTimeKind.Utc));
+            Assert.Equal(newer, OvertureDataPaths.FindNewestFolderContaining(_root, HasPlaces));
+            // A folder the user browsed to (one release, or one snapshot) limits the search.
+            Assert.Equal(older, OvertureDataPaths.FindNewestFolderContaining(Path.Combine(_root, "2026-10-22.0"), HasPlaces));
+            Assert.Equal(older, OvertureDataPaths.FindNewestFolderContaining(older, HasPlaces));
+        }
+
+        [Fact]
+        public void FindNewestFolderContaining_IgnoresStagingAndReportsNone()
+        {
+            string release = Path.Combine(_root, "2026-11-18.0");
+            CommitWith(release, "building", DateTime.UtcNow);
+            using var staged = new DownloadSnapshot(release, "2026-11-18.0", new ExtentBounds(0, 0, 1, 1), "ZSTD");
+            Directory.CreateDirectory(Path.Combine(staged.StagingPath, "place"));
+            Assert.Null(OvertureDataPaths.FindNewestFolderContaining(_root, HasPlaces));
+            Assert.Null(OvertureDataPaths.FindNewestFolderContaining(Path.Combine(_root, "missing"), HasPlaces));
+        }
+
+        [Fact]
+        public void FindNewestFolderContaining_DataRootNeverFallsBackToStagedFirstDownload()
+        {
+            // Codex review on PR 46: with only a staged (uncommitted) download, the plain-folder
+            // fallback offered the data root itself, and a recursive check found the staged files.
+            string release = Path.Combine(_root, "2026-11-18.0");
+            using var staged = new DownloadSnapshot(release, "2026-11-18.0", new ExtentBounds(0, 0, 1, 1), "ZSTD");
+            Directory.CreateDirectory(Path.Combine(staged.StagingPath, "place"));
+            File.WriteAllText(Path.Combine(staged.StagingPath, "place", "place.parquet"), "unpublished");
+            static bool AnyPlaceAnywhere(string folder) =>
+                Directory.EnumerateFiles(folder, "place.parquet", SearchOption.AllDirectories).Any();
+
+            Assert.Null(OvertureDataPaths.FindNewestFolderContaining(_root, AnyPlaceAnywhere, allowPlainRoot: false));
+        }
+
+        [Fact]
+        public void FindNewestFolderContaining_ReadsLegacyReleaseFolders()
+        {
+            string legacy = Path.Combine(_root, "2026-07-22.0");
+            Directory.CreateDirectory(Path.Combine(legacy, "place"));
+            File.WriteAllText(Path.Combine(legacy, "place", "p.parquet"), "legacy fixture");
+            Assert.Equal(Path.GetFullPath(legacy), OvertureDataPaths.FindNewestFolderContaining(_root, HasPlaces));
+        }
+
         [Fact]
         public void FailedNewRelease_DoesNotHidePublishedPreviousRelease()
         {
