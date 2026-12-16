@@ -142,13 +142,37 @@ namespace DuckDBGeoparquet.Services
                 snapshots.Where(s => keep.Contains(s.Path)).ToList());
         }
 
-        /// <summary>Deletes the planned folders; returns the ones that could not be removed (e.g. locked by Pro).</summary>
+        /// <summary>
+        /// Deletes the planned folders; returns the ones that could not be removed.
+        /// A folder with any file still open (ArcGIS Pro keeps Parquet files open
+        /// after their layer is removed) is skipped whole, so nothing is half
+        /// deleted. snapshot.json goes last: if a delete still fails partway, the
+        /// folder stays listed and the next Remove retries it.
+        /// </summary>
         public static IReadOnlyList<string> Remove(StorageCleanupPlan plan)
         {
             var failed = new List<string>();
             foreach (var s in plan?.Remove ?? Array.Empty<StoredSnapshot>())
             {
-                try { Directory.Delete(s.Path, true); }
+                try
+                {
+                    var files = Directory.GetFiles(s.Path, "*", SearchOption.AllDirectories);
+                    string locked = files.FirstOrDefault(IsLocked);
+                    if (locked != null)
+                    {
+                        AddinLog.Write($"Remove old download skipped {s.Path}: {locked} is open in another program.");
+                        failed.Add(s.Path);
+                        continue;
+                    }
+                    string manifest = System.IO.Path.Combine(s.Path, DownloadSnapshot.ManifestName);
+                    foreach (var file in files.Where(f => !string.Equals(f, manifest, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        File.SetAttributes(file, FileAttributes.Normal);
+                        File.Delete(file);
+                    }
+                    File.Delete(manifest);
+                    Directory.Delete(s.Path, true);
+                }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
                     AddinLog.Write($"Remove old download failed for {s.Path}: {ex.Message}");
@@ -156,6 +180,20 @@ namespace DuckDBGeoparquet.Services
                 }
             }
             return failed;
+        }
+
+        /// <summary>True when another handle has the file open, so it cannot be deleted now.</summary>
+        public static bool IsLocked(string file)
+        {
+            try
+            {
+                using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.None);
+                return false;
+            }
+            catch (FileNotFoundException) { return false; }
+            catch (DirectoryNotFoundException) { return false; }
+            catch (IOException) { return true; }
+            catch (UnauthorizedAccessException) { return true; }
         }
 
         public static string FormatBytes(long bytes)

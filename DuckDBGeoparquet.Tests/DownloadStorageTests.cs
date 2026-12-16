@@ -1,6 +1,7 @@
 using DuckDBGeoparquet.Models;
 using DuckDBGeoparquet.Services;
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Xunit;
@@ -145,6 +146,26 @@ namespace DuckDBGeoparquet.Tests
             Assert.False(Directory.Exists(old));
             Assert.True(Directory.Exists(newest));
             Assert.Empty(Plan().Remove);
+        }
+
+        [Fact]
+        public void Remove_SkipsAFolderWithAnOpenFile_AndLeavesItIntact()
+        {
+            string old = Commit(Release, "place", AreaA, T0);
+            Commit(Release, "place", AreaA, T0.AddDays(1));
+            string parquet = Path.Combine(old, "place", "place.parquet");
+
+            IReadOnlyList<string> failed;
+            using (new FileStream(parquet, FileMode.Open, FileAccess.Read, FileShare.None))
+                failed = DownloadStorage.Remove(Plan());
+
+            Assert.Equal(new[] { old }, failed);
+            Assert.True(File.Exists(Path.Combine(old, DownloadSnapshot.ManifestName)));
+            Assert.True(File.Exists(parquet));
+            Assert.Equal(new[] { old }, Plan().Remove.Select(s => s.Path)); // retried next time
+
+            Assert.Empty(DownloadStorage.Remove(Plan())); // released: now it goes
+            Assert.False(Directory.Exists(old));
         }
 
         [Fact]
