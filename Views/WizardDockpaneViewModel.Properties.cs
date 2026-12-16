@@ -460,7 +460,7 @@ namespace DuckDBGeoparquet.Views
         public string SelectedCompression
         {
             get => _selectedCompression;
-            set { if (SetProperty(ref _selectedCompression, value)) PersistAddinSettings(refreshNetwork: false); }
+            set { if (SetProperty(ref _selectedCompression, value)) PersistAddinSettings(); }
         }
 
         public const string GeoParquetVersion1xOption = "1.x (default)";
@@ -470,7 +470,7 @@ namespace DuckDBGeoparquet.Views
         public string SelectedGeoParquetVersion
         {
             get => _selectedGeoParquetVersion;
-            set { if (SetProperty(ref _selectedGeoParquetVersion, value)) PersistAddinSettings(refreshNetwork: false); }
+            set { if (SetProperty(ref _selectedGeoParquetVersion, value)) PersistAddinSettings(); }
         }
 
         public List<string> GeoParquetVersionOptions => new List<string>
@@ -487,7 +487,7 @@ namespace DuckDBGeoparquet.Views
         public bool AddSourceProvenanceFields
         {
             get => _addSourceProvenanceFields;
-            set { if (SetProperty(ref _addSourceProvenanceFields, value)) PersistAddinSettings(refreshNetwork: false); }
+            set { if (SetProperty(ref _addSourceProvenanceFields, value)) PersistAddinSettings(); }
         }
 
         private bool _saveToFileGeodatabase;
@@ -499,7 +499,7 @@ namespace DuckDBGeoparquet.Views
                 if (SetProperty(ref _saveToFileGeodatabase, value))
                 {
                     (BrowseFileGeodatabaseCommand as RelayCommand)?.RaiseCanExecuteChanged();
-                    PersistAddinSettings(refreshNetwork: false);
+                    PersistAddinSettings();
                 }
             }
         }
@@ -508,7 +508,7 @@ namespace DuckDBGeoparquet.Views
         public string FileGeodatabasePath
         {
             get => _fileGeodatabasePath;
-            set { if (SetProperty(ref _fileGeodatabasePath, value)) PersistAddinSettings(refreshNetwork: false); }
+            set { if (SetProperty(ref _fileGeodatabasePath, value)) PersistAddinSettings(); }
         }
 
         // Available compression options for binding
@@ -523,79 +523,17 @@ namespace DuckDBGeoparquet.Views
 
         private bool _loadingAddinSettings;
 
-        private string _httpProxy = string.Empty;
-        public string HttpProxy
-        {
-            get => _httpProxy;
-            set
-            {
-                if (SetProperty(ref _httpProxy, value ?? string.Empty))
-                    PersistAddinSettings();
-            }
-        }
-
-        private string _httpProxyUsername = string.Empty;
-        public string HttpProxyUsername
-        {
-            get => _httpProxyUsername;
-            set
-            {
-                if (SetProperty(ref _httpProxyUsername, value ?? string.Empty))
-                    PersistAddinSettings();
-            }
-        }
-
-        private string _httpProxyPassword = string.Empty;
-        public string HttpProxyPassword
-        {
-            get => _httpProxyPassword;
-            set
-            {
-                if (SetProperty(ref _httpProxyPassword, value ?? string.Empty))
-                    PersistAddinSettings();
-            }
-        }
-
-        private string _memoryLimit = AddinSettings.DefaultMemoryLimit;
-        public string MemoryLimit
-        {
-            get => _memoryLimit;
-            set
-            {
-                if (SetProperty(ref _memoryLimit, value ?? AddinSettings.DefaultMemoryLimit))
-                    PersistAddinSettings();
-            }
-        }
-
-        private string _maxMemory = AddinSettings.DefaultMaxMemory;
-        public string MaxMemory
-        {
-            get => _maxMemory;
-            set
-            {
-                if (SetProperty(ref _maxMemory, value ?? AddinSettings.DefaultMaxMemory))
-                    PersistAddinSettings();
-            }
-        }
-
-        private string _detectedProxyDisplay = "Windows system proxy (auto-detect)";
-        public string DetectedProxyDisplay
-        {
-            get => _detectedProxyDisplay;
-            private set => SetProperty(ref _detectedProxyDisplay, value);
-        }
-
+        /// <summary>
+        /// Restores the wizard's save preferences (output folder, compression,
+        /// GeoParquet version, provenance, file geodatabase) from the settings
+        /// store. Proxy and memory live on the GeoParquet Settings sheet.
+        /// </summary>
         private void LoadAddinSettings()
         {
             _loadingAddinSettings = true;
             try
             {
                 var settings = AddinSettingsStore.Load();
-                HttpProxy = settings.HttpProxy ?? string.Empty;
-                HttpProxyUsername = settings.HttpProxyUsername ?? string.Empty;
-                HttpProxyPassword = settings.HttpProxyPassword ?? string.Empty;
-                MemoryLimit = settings.EffectiveMemoryLimit;
-                MaxMemory = settings.EffectiveMaxMemory;
                 // Save preferences survive Finish and restarts.
                 _customDataOutputPath = settings.CustomDataOutputPath;
                 SelectedCompression = settings.EffectiveCompression;
@@ -604,7 +542,6 @@ namespace DuckDBGeoparquet.Views
                 AddSourceProvenanceFields = settings.AddSourceProvenanceFields;
                 SaveToFileGeodatabase = settings.SaveToFileGeodatabase;
                 FileGeodatabasePath = settings.FileGeodatabasePath;
-                RefreshDetectedProxyDisplay(settings);
             }
             catch (Exception ex)
             {
@@ -616,62 +553,43 @@ namespace DuckDBGeoparquet.Views
             }
         }
 
-        private void PersistAddinSettings(bool refreshNetwork = true)
+        /// <summary>
+        /// Persists the wizard's save preferences. Read-modify-write so the
+        /// proxy and memory values owned by the Settings sheet are preserved.
+        /// </summary>
+        private void PersistAddinSettings()
         {
             if (_loadingAddinSettings)
                 return;
 
-            var settings = new AddinSettings
-            {
-                HttpProxy = HttpProxy,
-                HttpProxyUsername = HttpProxyUsername,
-                HttpProxyPassword = HttpProxyPassword,
-                MemoryLimit = MemoryLimit,
-                MaxMemory = MaxMemory,
-                CustomDataOutputPath = _customDataOutputPath,
-                Compression = SelectedCompression,
-                GeoParquetVersion = SelectedGeoParquetVersion,
-                AddSourceProvenanceFields = AddSourceProvenanceFields,
-                SaveToFileGeodatabase = SaveToFileGeodatabase,
-                FileGeodatabasePath = FileGeodatabasePath
-            };
+            var settings = AddinSettingsStore.Load();
+            settings.CustomDataOutputPath = _customDataOutputPath;
+            settings.Compression = SelectedCompression;
+            settings.GeoParquetVersion = SelectedGeoParquetVersion;
+            settings.AddSourceProvenanceFields = AddSourceProvenanceFields;
+            settings.SaveToFileGeodatabase = SaveToFileGeodatabase;
+            settings.FileGeodatabasePath = FileGeodatabasePath;
             AddinSettingsStore.Save(settings);
-            if (!refreshNetwork)
-                return;
-            ReleaseValidator.RefreshHttpClient();
-            RefreshDetectedProxyDisplay(settings);
-
-            if (_dataProcessor != null)
-            {
-                _ = ApplyDuckDbSettingsAsync();
-            }
         }
 
-        private async Task ApplyDuckDbSettingsAsync()
+        /// <summary>
+        /// Re-applies saved add-in settings to the live DuckDB session, if the
+        /// wizard (and thus the engine) is running. Called by the Settings
+        /// property page after a commit; a not-yet-started engine picks the
+        /// saved settings up at initialization.
+        /// </summary>
+        internal static async Task ReapplyEngineSettingsAsync()
         {
             try
             {
-                await _dataProcessor.ApplySessionSettingsAsync();
+                var dataProcessor = Instance?._dataProcessor;
+                if (dataProcessor != null)
+                    await dataProcessor.ApplySessionSettingsAsync();
+                ReleaseValidator.RefreshHttpClient();
             }
             catch (Exception ex)
             {
-                AddinLog.Write($"ApplyDuckDbSettingsAsync failed: {ex.Message}");
-            }
-        }
-
-        private void RefreshDetectedProxyDisplay(AddinSettings settings)
-        {
-            try
-            {
-                var resolved = DuckDBManager.ResolveProxy(settings);
-                DetectedProxyDisplay = resolved.IsConfigured
-                    ? resolved.ToLogSafeDescription()
-                    : "No proxy (direct connection, or leave blank to auto-detect the Windows system proxy)";
-            }
-            catch (Exception ex)
-            {
-                DetectedProxyDisplay = "Windows system proxy (auto-detect)";
-                AddinLog.Write($"Proxy display refresh failed: {ex.Message}");
+                AddinLog.Write($"ReapplyEngineSettingsAsync failed: {ex.Message}");
             }
         }
 

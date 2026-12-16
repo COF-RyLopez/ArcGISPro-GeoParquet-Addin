@@ -488,7 +488,7 @@ namespace DuckDBGeoparquet.Views
             {
                 _customDataOutputPath = AddinSettings.ToCustomDataOutputPath(folder, DeterminedDefaultMfcBasePath, LatestRelease);
                 DataOutputPath = folder;
-                PersistAddinSettings(refreshNetwork: false);
+                PersistAddinSettings();
                 AddToLog($"Data files will be saved to: {DataOutputPath}");
             }
         }
