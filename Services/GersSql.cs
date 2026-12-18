@@ -11,6 +11,7 @@ namespace DuckDBGeoparquet.Services
         public const string UserInputTable = "gers_user_input";
         public const string CandidateTable = "gers_candidates";
         public const string AcceptedTable = "gers_accepted";
+        public const string HeldForReviewTable = "gers_held_for_review";
         public const string OutputTable = "gers_output";
         public const string TraceInputTable = "gers_trace_input";
         public const string TraceOutputTable = "gers_trace_sources";
@@ -19,6 +20,15 @@ namespace DuckDBGeoparquet.Services
         public const string LinkagePolicyLinkDontReplace = "link_dont_replace";
         public const string SourceGeometryPolicyAuthoritativeLocal = "authoritative_local";
         public const string LinkageToolName = "arcgis_pro_gersify";
+
+        /// <summary>
+        /// Leading house number of a lower-cased street line: digits plus an optional letter,
+        /// fraction or hyphenated part ("12", "12a", "12 1/2", "12-14").
+        /// </summary>
+        private const string HouseNumberPattern = @"^\s*([0-9]+(?:[a-z]|\s+[0-9]+/[0-9]+|-[0-9]+)?)(?:\s|$)";
+
+        /// <summary>Review value for a Places link held back because house numbers conflict.</summary>
+        public const string HeldForReviewValue = "review";
 
         private static readonly string[] PlaceAddressColumns =
         [
@@ -161,7 +171,9 @@ namespace DuckDBGeoparquet.Services
                         latitude,
                         NormalizeText(coalesce(name, '')) AS user_name_norm,
                         NormalizeText(coalesce(address, '')) AS user_street_norm,
-                        NormalizeText(trim(concat_ws(' ', coalesce(address, ''), coalesce(city, ''), coalesce(state, ''), coalesce(postcode, '')))) AS user_address_norm
+                        NormalizeText(trim(concat_ws(' ', coalesce(address, ''), coalesce(city, ''), coalesce(state, ''), coalesce(postcode, '')))) AS user_address_norm,
+                        {BuildHouseNumberExpression("address")} AS user_number_norm,
+                        {BuildStreetWithoutNumberExpression("address")} AS user_street_rest_norm
                     FROM {UserInputTable}
                 ),
                 overture_places AS MATERIALIZED (
@@ -173,7 +185,9 @@ namespace DuckDBGeoparquet.Services
                         CAST(ST_Y(geometry) AS DOUBLE) AS overture_latitude,
                         NormalizeText(coalesce({placeNameExpr}, '')) AS overture_name_norm,
                         NormalizeText(coalesce({placeStreetAddressExpr}, '')) AS overture_street_norm,
-                        NormalizeText(trim(concat_ws(' ', coalesce({placeStreetAddressExpr}, ''), coalesce({placeLocalityExpr}, ''), coalesce({placeRegionExpr}, ''), coalesce({placePostcodeExpr}, '')))) AS overture_address_norm
+                        NormalizeText(trim(concat_ws(' ', coalesce({placeStreetAddressExpr}, ''), coalesce({placeLocalityExpr}, ''), coalesce({placeRegionExpr}, ''), coalesce({placePostcodeExpr}, '')))) AS overture_address_norm,
+                        {BuildHouseNumberExpression(placeStreetAddressExpr)} AS overture_number_norm,
+                        {BuildStreetWithoutNumberExpression(placeStreetAddressExpr)} AS overture_street_rest_norm
                     FROM read_parquet('{escapedPath}', {PlacesReadParquetOptions})
                     WHERE geometry IS NOT NULL
                     {bboxFilter}
@@ -189,6 +203,8 @@ namespace DuckDBGeoparquet.Services
                         o.overture_name_norm,
                         o.overture_street_norm,
                         o.overture_address_norm,
+                        o.overture_number_norm,
+                        o.overture_street_rest_norm,
                         ST_Distance_Spheroid(
                             ST_Point(u.latitude, u.longitude)::POINT_2D,
                             ST_Point(o.overture_latitude, o.overture_longitude)::POINT_2D
@@ -231,7 +247,22 @@ namespace DuckDBGeoparquet.Services
                                 jaro_winkler_similarity(user_address_norm, overture_address_norm)
                             )
                         END AS address_similarity,
-                        greatest(0.0, 1.0 - (distance_m / {maxDistance})) AS distance_similarity
+                        greatest(0.0, 1.0 - (distance_m / {maxDistance})) AS distance_similarity,
+                        user_number_norm AS user_house_number,
+                        overture_number_norm AS overture_house_number,
+                        (
+                            user_number_norm <> ''
+                            AND overture_number_norm <> ''
+                            AND user_number_norm <> overture_number_norm
+                            AND user_street_rest_norm <> ''
+                            AND user_street_rest_norm = overture_street_rest_norm
+                        ) AS house_number_conflict,
+                        (
+                            user_number_norm <> ''
+                            AND user_number_norm = overture_number_norm
+                            AND user_street_rest_norm <> ''
+                            AND user_street_rest_norm = overture_street_rest_norm
+                        ) AS exact_street_address
                     FROM candidate_distances
                     WHERE distance_m <= {maxDistance}
                 ),
@@ -263,28 +294,81 @@ namespace DuckDBGeoparquet.Services
                                 overture_name ASC
                         ) AS candidate_rank
                     FROM scored
+                ),
+                -- The best candidate whose house number and street both equal the input's.
+                -- Searched over every candidate in range, not only the top N kept for review.
+                exact_alternatives AS (
+                    SELECT
+                        record_id,
+                        arg_max(overture_id, gers_match_score) AS exact_alternative_id,
+                        arg_max(overture_name, gers_match_score) AS exact_alternative_name,
+                        arg_max(overture_address, gers_match_score) AS exact_alternative_address,
+                        max(gers_match_score) AS exact_alternative_score
+                    FROM ranked
+                    WHERE exact_street_address
+                      AND gers_match_score >= {scoreThreshold}
+                    GROUP BY record_id
+                ),
+                judged AS (
+                    SELECT
+                        r.*,
+                        e.exact_alternative_id,
+                        e.exact_alternative_name,
+                        e.exact_alternative_address,
+                        e.exact_alternative_score,
+                        (
+                        candidate_rank = 1
+                        AND gers_match_score >= {scoreThreshold}
+                        AND (
+                            (
+                                (name_similarity IS NULL OR name_similarity >= {nameThreshold})
+                                AND (address_similarity IS NULL OR address_similarity >= {addressThreshold})
+                                AND (name_similarity IS NOT NULL OR address_similarity IS NOT NULL)
+                            )
+                            {nearbyFallbackAcceptance}
+                        )
+                        ) AS passes_thresholds
+                    FROM ranked r
+                    LEFT JOIN exact_alternatives e
+                      ON e.record_id = r.record_id
+                ),
+                held AS (
+                    SELECT
+                        *,
+                        (
+                            passes_thresholds
+                            AND house_number_conflict
+                            AND exact_alternative_id IS NOT NULL
+                        ) AS held_for_review
+                    FROM judged
                 )
                 SELECT
-                    *,
-                    (
-                    candidate_rank = 1
-                    AND gers_match_score >= {scoreThreshold}
-                    AND (
-                        (
-                            (name_similarity IS NULL OR name_similarity >= {nameThreshold})
-                            AND (address_similarity IS NULL OR address_similarity >= {addressThreshold})
-                            AND (name_similarity IS NOT NULL OR address_similarity IS NOT NULL)
-                        )
-                        {nearbyFallbackAcceptance}
-                    )
-                    ) AS accepted
-                FROM ranked
+                    * EXCLUDE (passes_thresholds),
+                    (passes_thresholds AND NOT held_for_review) AS accepted,
+                    CASE
+                        WHEN held_for_review THEN printf(
+                            'House number %s differs from top candidate %s at %s (score %.1f); %s at %s matches the address exactly (score %.1f).',
+                            user_house_number,
+                            overture_name,
+                            overture_address,
+                            gers_match_score,
+                            exact_alternative_name,
+                            exact_alternative_address,
+                            exact_alternative_score)
+                    END AS review_reason
+                FROM held
                 WHERE candidate_rank <= {candidateLimit};
 
                 CREATE OR REPLACE TABLE {AcceptedTable} AS
                 SELECT *
                 FROM {CandidateTable}
                 WHERE accepted = TRUE
+                  AND candidate_rank = 1;
+
+                CREATE OR REPLACE TABLE {HeldForReviewTable} AS
+                SELECT *
+                FROM {CandidateTable}
+                WHERE held_for_review = TRUE
                   AND candidate_rank = 1;
 
                 CREATE OR REPLACE TABLE {OutputTable} AS
@@ -307,10 +391,15 @@ namespace DuckDBGeoparquet.Services
                     a.overture_address,
                     a.overture_name,
                     a.overture_id,
-                    {BuildLinkReviewExpression(weakLinkCeiling)} AS gers_link_review
+                    {BuildLinkReviewExpression(weakLinkCeiling, "h")} AS gers_link_review,
+                    h.review_reason AS gers_review_reason,
+                    h.overture_id AS gers_review_top_id,
+                    h.exact_alternative_id AS gers_review_exact_id
                 FROM {UserInputTable} u
                 LEFT JOIN {AcceptedTable} a
-                  ON u.record_id = a.record_id;";
+                  ON u.record_id = a.record_id
+                LEFT JOIN {HeldForReviewTable} h
+                  ON u.record_id = h.record_id;";
         }
 
         public static string BuildAddressesCandidateTablesCommand(
@@ -507,6 +596,12 @@ namespace DuckDBGeoparquet.Services
                 FROM {CandidateTable}
                 WHERE accepted = TRUE
                   AND candidate_rank = 1;
+
+                -- Addresses already require the house number to match, so nothing is held.
+                CREATE OR REPLACE TABLE {HeldForReviewTable} AS
+                SELECT *
+                FROM {CandidateTable}
+                WHERE FALSE;
 
                 CREATE OR REPLACE TABLE {OutputTable} AS
                 SELECT
@@ -738,12 +833,19 @@ namespace DuckDBGeoparquet.Services
         private static string Escape(string value) =>
             GeoParquetSql.EscapeSqlLiteral(value?.Replace('\\', '/') ?? string.Empty);
 
-        public static string BuildLinkReviewExpression(string weakLinkCeiling) =>
-            $@"CASE
+        public static string BuildLinkReviewExpression(string weakLinkCeiling, string heldAlias = null) =>
+            $@"CASE{(string.IsNullOrWhiteSpace(heldAlias) ? string.Empty : $@"
+                    WHEN {heldAlias}.record_id IS NOT NULL THEN '{HeldForReviewValue}'")}
                     WHEN a.gers_id IS NULL OR trim(cast(a.gers_id AS VARCHAR)) = '' THEN 'unmatched'
                     WHEN a.gers_match_score < {weakLinkCeiling} THEN 'weak'
                     ELSE 'linked'
                 END";
+
+        private static string BuildHouseNumberExpression(string streetExpression) =>
+            $"regexp_extract(lower(coalesce({streetExpression}, '')), '{HouseNumberPattern}', 1)";
+
+        private static string BuildStreetWithoutNumberExpression(string streetExpression) =>
+            $"trim(NormalizeText(regexp_replace(lower(coalesce({streetExpression}, '')), '{HouseNumberPattern}', ' ')))";
 
         private static string Format(double value) =>
             value.ToString("G", CultureInfo.InvariantCulture);
