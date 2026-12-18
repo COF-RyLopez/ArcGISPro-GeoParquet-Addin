@@ -32,7 +32,8 @@ namespace DuckDBGeoparquet.Services
         {
             if (!string.IsNullOrWhiteSpace(linkReviewField))
             {
-                return $"{RequireFieldName(linkReviewField)} = 'weak'";
+                // Links held for review (conflicting house numbers) need the same look as weak ones.
+                return $"{RequireFieldName(linkReviewField)} IN ('weak', 'review')";
             }
 
             string gersField = RequireFieldName(gersIdField);

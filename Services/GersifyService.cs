@@ -120,6 +120,7 @@ namespace DuckDBGeoparquet.Services
             int candidateCount = await ExecuteCountAsync(GersSql.CandidateTable, cancellationToken);
             var candidateSignalCounts = await ReadCandidateSignalCountsAsync(cancellationToken);
             int acceptedCount = await ExecuteCountAsync(GersSql.AcceptedTable, cancellationToken);
+            int heldForReviewCount = await ExecuteCountAsync(GersSql.HeldForReviewTable, cancellationToken);
             var strategyCounts = await ReadAcceptedStrategyCountsAsync(cancellationToken);
             var acceptedMatches = await ReadAcceptedMatchesAsync(cancellationToken);
 
@@ -135,6 +136,7 @@ namespace DuckDBGeoparquet.Services
                 CandidateOvertureAddressCount = candidateSignalCounts.OvertureAddressCount,
                 CandidateAddressSimilarityCount = candidateSignalCounts.AddressSimilarityCount,
                 AcceptedCount = acceptedCount,
+                HeldForReviewCount = heldForReviewCount,
                 OutputCsvPath = outputCsvPath,
                 CandidateCsvPath = candidatesCsvPath,
                 BridgeCsvPath = bridgeCsvPath,

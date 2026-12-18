@@ -42,7 +42,7 @@ namespace DuckDBGeoparquet.Tests
                 72,
                 linkReviewField: "gers_link_review");
 
-            Assert.Equal("gers_link_review = 'weak'", where);
+            Assert.Equal("gers_link_review IN ('weak', 'review')", where);
         }
 
         [Fact]

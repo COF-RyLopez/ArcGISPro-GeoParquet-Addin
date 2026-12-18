@@ -14,6 +14,8 @@ namespace DuckDBGeoparquet.Models
         public int CandidateOvertureAddressCount { get; set; }
         public int CandidateAddressSimilarityCount { get; set; }
         public int AcceptedCount { get; set; }
+        /// <summary>Top matches not accepted because their house number conflicts with an exact-address candidate.</summary>
+        public int HeldForReviewCount { get; set; }
         public string OutputCsvPath { get; set; }
         public string CandidateCsvPath { get; set; }
         public string BridgeCsvPath { get; set; }
