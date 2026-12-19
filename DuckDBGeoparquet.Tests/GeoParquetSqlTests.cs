@@ -132,6 +132,17 @@ namespace DuckDBGeoparquet.Tests
         }
 
         [Fact]
+        public void ToInt64_ReadsDuckDbNet20IntegerScalars()
+        {
+            Assert.Equal(0, GeoParquetSql.ToInt64(null));
+            Assert.Equal(0, GeoParquetSql.ToInt64(DBNull.Value));
+            Assert.Equal(3, GeoParquetSql.ToInt64(3));
+            Assert.Equal(4L, GeoParquetSql.ToInt64(4L));
+            Assert.Equal(5L, GeoParquetSql.ToInt64((Int128)5));
+            Assert.Equal(int.MaxValue, GeoParquetSql.ToInt32((Int128)int.MaxValue + 10));
+        }
+
+        [Fact]
         public void CoordinateFormatting_IsCultureInvariant()
         {
             // A German-locale machine writing "36,76" instead of "36.76"
@@ -329,7 +340,7 @@ namespace DuckDBGeoparquet.Tests
             string sql = GeoParquetSql.BuildGeometryExportSelect("POINT", currentTableHasBbox: false, hasCachedGeometryType: false);
 
             Assert.Contains("* EXCLUDE(geometry)", sql);
-            Assert.Contains("ST_GeometryType(geometry) = 'POINT'", sql);
+            Assert.Contains($"{GeoParquetSql.GeometryTypeVarchar("geometry")} = 'POINT'", sql);
             Assert.DoesNotContain(GeoParquetSql.InternalGeometryTypeColumn, sql);
             Assert.DoesNotContain("struct_pack", sql);
         }

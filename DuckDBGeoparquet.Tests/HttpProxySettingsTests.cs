@@ -206,6 +206,7 @@ namespace DuckDBGeoparquet.Tests
             Assert.Contains("SET http_proxy_password='hidden-pass';", sql);
             Assert.Contains("SET memory_limit='2GB';", sql);
             Assert.Contains("SET max_memory='4GB';", sql);
+            Assert.Contains("SET geometry_always_xy=true;", sql);
             Assert.Contains("SET threads=8;", sql);
             Assert.Contains("SET temp_directory='C:/Temp';", sql);
 

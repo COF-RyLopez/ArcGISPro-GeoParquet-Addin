@@ -127,7 +127,7 @@ namespace DuckDBGeoparquet.Services
             bool hasCachedGeometryType = await CurrentTableHasColumn(command, GeoParquetSql.InternalGeometryTypeColumn, cancellationToken);
             command.CommandText = hasCachedGeometryType
                 ? $"SELECT DISTINCT {GeoParquetSql.InternalGeometryTypeColumn} as geom_type FROM current_table WHERE geometry IS NOT NULL AND {GeoParquetSql.InternalGeometryTypeColumn} IS NOT NULL"
-                : "SELECT DISTINCT ST_GeometryType(geometry) as geom_type FROM current_table WHERE geometry IS NOT NULL";
+                : $"SELECT DISTINCT {GeoParquetSql.GeometryTypeVarchar("geometry")} as geom_type FROM current_table WHERE geometry IS NOT NULL";
 
             var geometryTypes = new List<string>();
             try
@@ -238,7 +238,7 @@ namespace DuckDBGeoparquet.Services
         {
             command.CommandText = $"SELECT COUNT(*) FROM pragma_table_info('current_table') WHERE lower(name) = lower('{GeoParquetSql.EscapeSqlLiteral(columnName)}')";
             var count = await command.ExecuteScalarAsync(cancellationToken);
-            return Convert.ToInt32(count) > 0;
+            return GeoParquetSql.ToInt32(count) > 0;
         }
 
         private static string DescribeOutputPathKind(string path)
