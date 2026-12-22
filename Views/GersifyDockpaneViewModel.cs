@@ -923,7 +923,7 @@ namespace DuckDBGeoparquet.Views
                 string targetSuffix = string.IsNullOrWhiteSpace(result.TargetDatasetType) ? "data" : result.TargetDatasetType;
                 string layerName = $"GERSified_{SelectedInputLayer.Name}_{targetSuffix}";
                 result.OutputFeatureClassPath = await WriteGersifiedFeatureClassAsync(result.OutputCsvPath, OutputFolder, layerName);
-                AddToLog("GERSified output layer uses color-coded linkage symbology: green linked, amber weak, red unmatched.");
+                AddToLog("GERSified output layer uses color-coded linkage symbology: green linked, amber weak, purple held for review, red unmatched.");
                 await TryAddStandaloneTableAsync(result.CandidateCsvPath);
                 await TryAddStandaloneTableAsync(result.BridgeCsvPath);
 
@@ -946,7 +946,10 @@ namespace DuckDBGeoparquet.Views
 
                 RememberLastGersifyRun(result, relateSummary);
 
-                StatusText = $"Matched {result.AcceptedCount:N0} of {result.InputCount:N0} feature(s); reviewed {result.CandidateCount:N0} candidate(s). Source layer unchanged.";
+                string heldText = result.HeldForReviewCount > 0
+                    ? $" {result.HeldForReviewCount:N0} held for review (house number conflicts with an exact-address match)."
+                    : string.Empty;
+                StatusText = $"Matched {result.AcceptedCount:N0} of {result.InputCount:N0} feature(s); reviewed {result.CandidateCount:N0} candidate(s).{heldText} Source layer unchanged.";
                 AddToLog("Linkage policy: link_dont_replace — authoritative local geometry was preserved; results are in a new output layer.");
                 AddToLog($"Target: {result.TargetLabel} ({result.TargetTheme}/{result.TargetDatasetType}).");
                 AddToLog($"Input text coverage: {result.InputNameCount:N0} with names; {result.InputAddressCount:N0} with addresses.");
@@ -958,7 +961,11 @@ namespace DuckDBGeoparquet.Views
                     AddToLog("No address similarity scores were produced. The selected Overture Places files likely do not include address_freeform/address_* fields or nested addresses; close map layers using old Places files and re-download Places with this add-in version to enable address-based GERSify scoring.");
                 }
                 AddToLog($"Accepted by strategy: {FormatStrategyCounts(result.AcceptedStrategyCounts)}.");
-                AddToLog($"Candidates reviewed: {result.CandidateCount:N0}; accepted matches: {result.AcceptedCount:N0}.");
+                AddToLog($"Candidates reviewed: {result.CandidateCount:N0}; accepted matches: {result.AcceptedCount:N0}; held for review: {result.HeldForReviewCount:N0}.");
+                if (result.HeldForReviewCount > 0)
+                {
+                    AddToLog("Held links have gers_link_review = 'review'; gers_review_reason names both candidates. They are not in the bridge CSV. Show weak links on the map includes them.");
+                }
                 AddToLog($"Output feature class: {result.OutputFeatureClassPath}");
                 AddToLog($"Candidate review CSV: {result.CandidateCsvPath}");
                 AddToLog($"Bridge CSV: {result.BridgeCsvPath}");
@@ -1440,7 +1447,7 @@ namespace DuckDBGeoparquet.Views
             SourceTraceSamples.Clear();
             SourceTraceSummaryText = string.Empty;
             _lastSourceLookupCsvPath = null;
-            int unmatchedCount = Math.Max(0, result.InputCount - result.AcceptedCount);
+            int unmatchedCount = Math.Max(0, result.InputCount - result.AcceptedCount - result.HeldForReviewCount);
             double weakCeiling = _lastAcceptScoreThreshold + GersifyMapReviewSql.WeakLinkScoreBuffer;
             int weakCount = result.AcceptedMatches?.Count(match =>
                 match.MatchScore >= _lastAcceptScoreThreshold &&
@@ -1451,7 +1458,7 @@ namespace DuckDBGeoparquet.Views
                 InputCount = result.InputCount,
                 LinkedCount = result.AcceptedCount,
                 UnmatchedCount = unmatchedCount,
-                WeakLinkCount = weakCount,
+                WeakLinkCount = weakCount + result.HeldForReviewCount,
                 LinkedPercent = result.InputCount == 0 ? 0 : result.AcceptedCount * 100.0 / result.InputCount,
                 TargetLabel = result.TargetLabel,
                 SourceLayerName = SelectedInputLayer?.Name,

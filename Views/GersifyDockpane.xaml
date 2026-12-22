@@ -364,7 +364,7 @@
                                     </Border>
                                     <Border Grid.Column="2" Padding="8" Margin="4,0,0,0" BorderThickness="1" BorderBrush="#F9A825">
                                         <StackPanel>
-                                            <TextBlock Text="Weak links" FontSize="11" Foreground="{DynamicResource Esri_TextStyleSubduedBrush}"/>
+                                            <TextBlock Text="Needs review" FontSize="11" Foreground="{DynamicResource Esri_TextStyleSubduedBrush}"/>
                                             <TextBlock Text="{Binding WeakLinkCount, StringFormat={}{0:N0}}" FontWeight="SemiBold" FontSize="16"/>
                                             <TextBlock Text="borderline score" FontSize="11" Foreground="{DynamicResource Esri_TextStyleSubduedBrush}"/>
                                         </StackPanel>
@@ -473,7 +473,7 @@
                                             Style="{DynamicResource Esri_Button}"
                                             Width="118"
                                             Margin="0,0,6,6"
-                                            ToolTipService.ToolTip="Filter and zoom to amber borderline links for extra QA before adoption."/>
+                                            ToolTipService.ToolTip="Filter and zoom to amber borderline links and purple links held for review (conflicting house numbers) before adoption."/>
                                     <Button Content="Clear Review"
                                             Command="{Binding ClearMapReviewCommand}"
                                             Style="{DynamicResource Esri_Button}"

@@ -40,7 +40,7 @@ Mark each row PASS, FAIL or BLOCKED.
 | Area options | Try each: Current Map Extent; Custom Extent + Set Custom Extent (draw a box); Enter Coordinates (also try West > East); Layer Extent + Refresh; Drawn Polygon + Draw Polygon, with and without "Clip features to the polygon". | Each downloads only the chosen area (check extents with MCP). Bad coordinates rejected before download. |
 | Attribute filter | Enter `basic_category = 'restaurant'` for Places (the 2026-11 Places schema has no `class` column); then `1=1; DROP TABLE x`. | First limits rows (check count with MCP); second rejected with a message before download. |
 | Save to file geodatabase | Tick it, Browse to a .gdb, download. | Feature classes land in the .gdb and are added to the map (check data source with MCP). |
-| Add-in settings | Set a proxy, user, password and memory limits; restart Pro. | Values persist. The password never appears in the Status log. Clear them after. |
+| Add-in settings | Click Settings on the ribbon. Set a proxy, user, password and memory limits and click OK; reopen, change one and click Cancel; restart Pro. | OK saves and Cancel discards. Values persist. The password never appears in the Status log. Clear them after. |
 | Map style | Pick a style, Apply to Map, Clear Selection, Repair Symbology. | Style applies only to the add-in's layers. |
 | Preview tab | Show Extent, Preview Sample, Clear. | Preview map updates; Clear empties it. |
 | Footer | Back, Next, Cancel during a download. | Cancel stops and keeps previous data. |

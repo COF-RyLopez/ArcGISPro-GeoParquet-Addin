@@ -95,6 +95,111 @@ namespace DuckDBGeoparquet.Tests
             Assert.Equal("POINT (-119 36)", Scalar("SELECT ST_AsText(geometry) FROM current_table"));
         }
 
+        [Theory]
+        [InlineData("'1','2','3'", 0L, "1", 1L)]
+        [InlineData("'0','0','0'", 2L, "0", 3L)]
+        [InlineData("'a','b','b','c','c','c'", 3L, "c", 3L)]
+        public void DuplicateRecordIdSummary_CountsRepeatedIds(string ids, long duplicateRows, string topValue, long topCount)
+        {
+            Sql($"CREATE TABLE gers_user_input AS SELECT unnest([{ids}]) AS record_id");
+            using var command = _connection.CreateCommand();
+            command.CommandText = GersSql.BuildDuplicateRecordIdSummaryQuery();
+            using var reader = command.ExecuteReader();
+            Assert.True(reader.Read());
+            Assert.Equal(duplicateRows, Convert.ToInt64(reader.GetValue(0)));
+            Assert.Equal(topValue, Convert.ToString(reader.GetValue(1)));
+            Assert.Equal(topCount, Convert.ToInt64(reader.GetValue(2)));
+        }
+
+        // Fresno retest on PR 52: PHO RESTAURANT at 3141 E McKinley ranked Pho 75 (3127) above
+        // Pho 99 (3141) on name similarity. The house numbers conflict and an exact-address
+        // candidate clears the score threshold, so the link is held for review instead.
+        private void CreateMcKinleyPlaces(string file, bool includeExactAlternative)
+        {
+            string pho99 = includeExactAlternative
+                ? " UNION ALL SELECT 'gers-pho99', 'Pho 99', '3141 E McKinley Ave', ST_Point(-119.75038, 36.7535)"
+                : string.Empty;
+            Sql(GeoParquetSql.BuildCopyCommand(
+                "SELECT 'gers-pho75' AS id, 'Pho 75 Oriental Restaurant' AS name, '3127 E McKinley Ave' AS address_freeform, ST_Point(-119.74962, 36.7535) AS geometry" + pho99,
+                file));
+        }
+
+        private void CreateMcKinleyInput(params (string Id, string Name, string Address)[] rows)
+        {
+            var selects = new System.Collections.Generic.List<string>();
+            foreach (var row in rows)
+            {
+                selects.Add($"SELECT '{row.Id}' AS record_id, '{row.Id}' AS source_record_key, '{row.Name}' AS name, '{row.Address}' AS address, 'FRESNO' AS city, 'CA' AS state, '' AS postcode, -119.75::DOUBLE AS longitude, 36.7535::DOUBLE AS latitude");
+            }
+            Sql($"CREATE TABLE gers_user_input AS {string.Join(" UNION ALL ", selects)}");
+        }
+
+        private static readonly string[] McKinleyColumns = ["id", "name", "address_freeform", "geometry"];
+
+        [SkippableFact]
+        public void PlacesMatching_HoldsConflictingHouseNumberWhenExactAddressCandidateExists()
+        {
+            Spatial(); Sql(GersSql.BuildUtilityFunctionsCommand());
+            string file = Path.Combine(_folder, "mckinley.parquet");
+            CreateMcKinleyPlaces(file, includeExactAlternative: true);
+            CreateMcKinleyInput(("19410175", "PHO RESTAURANT", "3141 E MCKINLEY AVE"));
+
+            Sql(GersSql.BuildPlacesCandidateTablesCommand(file, new GersifyOptions(), McKinleyColumns));
+
+            Assert.Equal("gers-pho75", Scalar("SELECT overture_id FROM gers_candidates WHERE candidate_rank = 1"));
+            Assert.Equal(0L, Convert.ToInt64(Scalar("SELECT count(*) FROM gers_accepted")));
+            Assert.Equal(1L, Convert.ToInt64(Scalar("SELECT count(*) FROM gers_held_for_review")));
+            Assert.Equal("review", Scalar("SELECT gers_link_review FROM gers_output"));
+            Assert.True(Scalar("SELECT gers_id FROM gers_output") is DBNull);
+            Assert.Equal("gers-pho75", Scalar("SELECT gers_review_top_id FROM gers_output"));
+            Assert.Equal("gers-pho99", Scalar("SELECT gers_review_exact_id FROM gers_output"));
+            string reason = Convert.ToString(Scalar("SELECT gers_review_reason FROM gers_output"));
+            Assert.StartsWith("House number 3141 differs from top candidate Pho 75 Oriental Restaurant at 3127 E McKinley Ave", reason);
+            Assert.Contains("Pho 99 at 3141 E McKinley Ave matches the address exactly", reason);
+        }
+
+        [SkippableFact]
+        public void PlacesMatching_KeepsConflictingLinkWithoutExactAddressCandidate()
+        {
+            Spatial(); Sql(GersSql.BuildUtilityFunctionsCommand());
+            string file = Path.Combine(_folder, "mckinley-no-alt.parquet");
+            CreateMcKinleyPlaces(file, includeExactAlternative: false);
+            CreateMcKinleyInput(("19410175", "PHO RESTAURANT", "3141 E MCKINLEY AVE"));
+
+            Sql(GersSql.BuildPlacesCandidateTablesCommand(file, new GersifyOptions(), McKinleyColumns));
+
+            Assert.Equal("gers-pho75", Scalar("SELECT gers_id FROM gers_output"));
+            Assert.Equal(0L, Convert.ToInt64(Scalar("SELECT count(*) FROM gers_held_for_review")));
+            Assert.True(Scalar("SELECT gers_review_reason FROM gers_output") is DBNull);
+        }
+
+        [SkippableFact]
+        public void PlacesMatching_ExactAddressTopCandidateIsNotHeld()
+        {
+            Spatial(); Sql(GersSql.BuildUtilityFunctionsCommand());
+            string file = Path.Combine(_folder, "mckinley-3127.parquet");
+            CreateMcKinleyPlaces(file, includeExactAlternative: true);
+            CreateMcKinleyInput(("34325075", "PHO 75 ORIENTAL RESTAURANT", "3127 E MCKINLEY AVE"));
+
+            Sql(GersSql.BuildPlacesCandidateTablesCommand(file, new GersifyOptions(), McKinleyColumns));
+
+            Assert.Equal("gers-pho75", Scalar("SELECT gers_id FROM gers_output"));
+            Assert.Equal("linked", Scalar("SELECT gers_link_review FROM gers_output"));
+            Assert.Equal(0L, Convert.ToInt64(Scalar("SELECT count(*) FROM gers_held_for_review")));
+        }
+
+        [SkippableFact]
+        public void AddressesMatching_CreatesEmptyHeldForReviewTable()
+        {
+            Spatial(); Sql(GersSql.BuildUtilityFunctionsCommand());
+            string file = Path.Combine(_folder, "addresses-held.parquet");
+            Sql(GeoParquetSql.BuildCopyCommand("SELECT 'gers1' id, '12' number, 'Main St' street, ST_Point(-119,36) geometry", file));
+            Sql("CREATE TABLE gers_user_input AS SELECT '1' record_id, 'local1' source_record_key, '' AS name, '12 Main St' address, '' city, '' state, '' postcode, -119::DOUBLE longitude, 36::DOUBLE latitude");
+            Sql(GersSql.BuildAddressesCandidateTablesCommand(file, new GersifyOptions(), new[] { "id", "number", "street", "geometry" }));
+            Assert.Equal(0L, Convert.ToInt64(Scalar("SELECT count(*) FROM gers_held_for_review")));
+            Assert.Equal(1L, Convert.ToInt64(Scalar("SELECT count(*) FROM gers_accepted")));
+        }
+
         [SkippableTheory]
         [InlineData("12 Main St", 0.0001, 1)]
         [InlineData("12 1/2 Main St", 0, 0)]

@@ -20,6 +20,7 @@
 					<group refID="DuckDBGeoparquet_Group_SourceCoop" />
 					<group refID="DuckDBGeoparquet_Group_Custom" />
 					<group refID="DuckDBGeoparquet_Group_Nena" />
+					<group refID="DuckDBGeoparquet_Group2" />
 				</tab>
 			</tabs>
 			<groups>
@@ -41,6 +42,9 @@
 				</group>
 				<group id="DuckDBGeoparquet_Group_Nena" caption="NG9-1-1" appearsOnAddInTab="false" keytip="Q">
 					<button refID="DuckDBGeoparquet_NenaGdbButton" size="large" />
+				</group>
+				<group id="DuckDBGeoparquet_Group2" caption="Settings" appearsOnAddInTab="false" keytip="M">
+					<button refID="DuckDBGeoparquet_ShowSettingsButton" size="large" />
 				</group>
 			</groups>
 			<controls>
@@ -85,6 +89,11 @@
                         Open the GeoParquet Data Loader focused on your saved custom sources
 						<disabledText>Unable to launch GeoParquet Data Loader at this time</disabledText></tooltip>
 				</button>
+				<button id="DuckDBGeoparquet_ShowSettingsButton" caption="Settings" className="DuckDBGeoparquet.Views.ShowSettingsButton" loadOnClick="true" smallImage="Images\GeoParquetSettings16.png" largeImage="Images\GeoParquetSettings32.png" keytip="I" extendedCaption="GeoParquet Add-in Settings">
+					<tooltip heading="GeoParquet Settings">
+                        Proxy and DuckDB memory settings for GeoParquet downloads. Changes apply when you click OK.
+						<disabledText>Unable to open GeoParquet Settings at this time</disabledText></tooltip>
+				</button>
 				<button id="DuckDBGeoparquet_NenaGdbButton" caption="NENA File GDB" className="DuckDBGeoparquet.Views.NenaGdbButton" loadOnClick="true" smallImage="Images\NenaGdb16.png" largeImage="Images\NenaGdb32.png" keytip="W" extendedCaption="Build a NENA NG9-1-1 File Geodatabase from a NENA GeoPackage">
 					<tooltip heading="NENA File Geodatabase">
                         Load a statewide NENA GeoPackage into NENA's v3.0 file geodatabase template. Fields the export report lists as empty (agency-owned or missing in the source) are allowed empty, never filled in.
@@ -117,6 +126,14 @@
 					<content className="DuckDBGeoparquet.Views.MfcDockpaneView" />
 				</dockPane>
 			</dockPanes>
+			<propertySheets>
+				<!-- The sheet is framework-created and modal; values commit on OK. -->
+				<insertSheet id="DuckDBGeoparquet_SettingsSheet" caption="GeoParquet Settings">
+					<page id="DuckDBGeoparquet_SettingsPage" caption="Proxy and Memory" className="DuckDBGeoparquet.Views.SettingsPageViewModel">
+						<content className="DuckDBGeoparquet.Views.SettingsPageView" />
+					</page>
+				</insertSheet>
+			</propertySheets>
 		</insertModule>
 	</modules>
 </ArcGIS>

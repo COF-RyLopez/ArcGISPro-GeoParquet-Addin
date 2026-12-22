@@ -12,6 +12,7 @@ namespace DuckDBGeoparquet.Services
         public const string ReviewFieldName = "gers_link_review";
         public const string LinkedValue = "linked";
         public const string WeakValue = "weak";
+        public const string HeldForReviewValue = GersSql.HeldForReviewValue;
         public const string UnmatchedValue = "unmatched";
 
         public static bool TryApplyLinkageReviewSymbology(FeatureLayer layer)
@@ -46,6 +47,7 @@ namespace DuckDBGeoparquet.Services
             {
                 CreatePointClass(LinkedValue, "#2E7D32", 7.5, "Linked — stable GERS ID attached"),
                 CreatePointClass(WeakValue, "#F9A825", 8.5, "Weak link — review before adoption"),
+                CreatePointClass(HeldForReviewValue, "#6A1B9A", 8.5, "Held for review — house number conflicts with an exact-address match"),
                 CreatePointClass(UnmatchedValue, "#C62828", 7.0, "Unmatched — no GERS link yet")
             };
 
