@@ -235,6 +235,14 @@ namespace DuckDBGeoparquet.Views
                 else
                 {
                     LastCreatedMfcFilePath = outputMfcFilePath;
+                    try
+                    {
+                        MfcReferenceStore.Record(MfcReferenceStore.DefaultPath, outputMfcFilePath, sourceDataPath);
+                    }
+                    catch (Exception ex)
+                    {
+                        LogMessage($"Could not record this MFC, so Remove old downloads may offer to delete its data: {ex.Message}");
+                    }
                     StatusText = $"MFC created successfully: {outputMfcFilePath}";
                     ArcGIS.Desktop.Framework.Dialogs.MessageBox.Show(
                         $"Multifile Feature Connection created successfully:\n{outputMfcFilePath}",

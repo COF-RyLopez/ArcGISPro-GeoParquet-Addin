@@ -122,17 +122,21 @@ namespace DuckDBGeoparquet.Views
             return await Task.Run(() =>
             {
                 var texts = new List<string>();
+                IReadOnlyList<string> mfcSources;
                 try
                 {
+                    mfcSources = MfcReferenceStore.SourceFoldersInUse(MfcReferenceStore.DefaultPath);
                     if (Directory.Exists(connections))
                         foreach (var mfc in Directory.EnumerateFiles(connections, "*.mfc", SearchOption.AllDirectories))
-                        {
-                            try { texts.Add(File.ReadAllText(mfc)); }
-                            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
-                        }
+                            texts.Add(File.ReadAllText(mfc));
                 }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
-                return DownloadStorage.PlanCleanup(snapshots, inUse, texts);
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+                {
+                    // Without knowing what the MFCs read, deleting anything is a guess.
+                    AddinLog.Write($"Storage: keeping every download because a saved MFC could not be checked: {ex.Message}");
+                    return new StorageCleanupPlan(Array.Empty<StoredSnapshot>(), snapshots);
+                }
+                return DownloadStorage.PlanCleanup(snapshots, inUse, texts, mfcSources);
             });
         }
 
@@ -180,7 +184,7 @@ namespace DuckDBGeoparquet.Views
                 if (plan.Remove.Count == 0)
                 {
                     ArcGIS.Desktop.Framework.Dialogs.MessageBox.Show(
-                        "Nothing to remove. The add-in keeps each folder's current download, the newest download of each area and data set, and anything a layer in this project or a saved MFC uses.",
+                        "Nothing to remove. The add-in keeps each folder's current download, the newest download of each area, filter and data set, anything a layer in this project or an MFC made with this add-in uses, and downloads made with older versions of the add-in.",
                         "Remove old downloads", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Information);
                     return;
                 }
@@ -192,7 +196,7 @@ namespace DuckDBGeoparquet.Views
                     message.AppendLine($"• {DownloadSnapshot.DescribeFolder(Path.GetFileName(s.Path))} ({DownloadStorage.FormatBytes(s.Bytes)})");
                 if (plan.Remove.Count > 10) message.AppendLine($"• and {plan.Remove.Count - 10} more");
                 message.AppendLine();
-                message.Append("Each one has a newer download of the same area and data. Current downloads, and anything this project's layers or a saved MFC use, are kept. This cannot be undone.");
+                message.Append("Each one has a newer download of the same area, filter and data. Current downloads, and anything this project's layers or an MFC made with this add-in use, are kept. This cannot be undone.");
 
                 var answer = ArcGIS.Desktop.Framework.Dialogs.MessageBox.Show(message.ToString(), "Remove old downloads",
                     System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Warning);

@@ -19,9 +19,10 @@ namespace DuckDBGeoparquet.Services
     /// Finds and prunes old download snapshots. ArcGIS-free so the keep rules
     /// are unit-tested. A snapshot is kept when any of these hold:
     /// it is the folder's current snapshot (current-snapshot.json), it is the
-    /// newest download of the same provider, area and datasets, or a path in
-    /// use by the open project points inside it. A folder whose pointer cannot
-    /// be read keeps everything. Folders without snapshot.json (older add-in
+    /// newest download of the same provider, area, filter and datasets, a path in
+    /// use by the open project points inside it, or an MFC was built from it.
+    /// Downloads that did not record their filter and polygon are always kept.
+    /// A folder whose pointer cannot be read keeps everything. Folders without snapshot.json (older add-in
     /// versions, user files) are never touched.
     /// </summary>
     public static class DownloadStorage
@@ -62,7 +63,7 @@ namespace DuckDBGeoparquet.Services
         {
             string parent = System.IO.Path.GetDirectoryName(dir);
             DateTime created = Directory.GetLastWriteTimeUtc(dir);
-            string key = dir; // unreadable manifest: a group of its own, so it is always kept
+            string key = dir; // unknown content: a group of its own, so it is always kept
             try
             {
                 var manifest = JsonSerializer.Deserialize<SnapshotManifest>(
@@ -70,12 +71,17 @@ namespace DuckDBGeoparquet.Services
                 if (manifest != null)
                 {
                     created = manifest.CreatedUtc;
+                }
+                if (manifest?.ClipToArea != null)
+                {
                     string provider = System.IO.Path.GetFileName(dir).Split('_')[0];
                     string area = manifest.Area == null ? "none"
                         : FormattableString.Invariant($"{manifest.Area.XMin:F5},{manifest.Area.YMin:F5},{manifest.Area.XMax:F5},{manifest.Area.YMax:F5}");
                     string datasets = string.Join(",", (manifest.Datasets ?? new())
-                        .Select(d => d.Type ?? "").OrderBy(t => t, StringComparer.OrdinalIgnoreCase));
-                    key = $"{parent}|{provider}|{area}|{datasets}".ToLowerInvariant();
+                        .Select(d => $"{d.Type}@{d.SourceUri}").OrderBy(t => t, StringComparer.Ordinal));
+                    // Case matters in filters and URLs, so the key is not lowercased.
+                    key = JsonSerializer.Serialize(new[] { parent, provider, area, datasets, manifest.AttributeFilter,
+                        manifest.AreaPolygonSha256, manifest.ClipToArea.ToString() });
                 }
             }
             catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException) { }
@@ -100,8 +106,9 @@ namespace DuckDBGeoparquet.Services
         /// <param name="pathsInUse">Data source paths of layers and tables in the open project.</param>
         /// <param name="referencingTexts">Contents of files that may point at a snapshot, such as .mfc
         /// connection files. Snapshot folder names are unique, so a name match keeps the folder.</param>
+        /// <param name="mfcSourceFolders">Folders MFCs were built from: a snapshot, or a folder above or below one.</param>
         public static StorageCleanupPlan PlanCleanup(IReadOnlyList<StoredSnapshot> snapshots, IEnumerable<string> pathsInUse,
-            IEnumerable<string> referencingTexts = null)
+            IEnumerable<string> referencingTexts = null, IEnumerable<string> mfcSourceFolders = null)
         {
             snapshots ??= Array.Empty<StoredSnapshot>();
             var inUse = (pathsInUse ?? Enumerable.Empty<string>())
@@ -130,6 +137,10 @@ namespace DuckDBGeoparquet.Services
                                    || string.Equals(p, s.Path, StringComparison.OrdinalIgnoreCase)))
                     keep.Add(s.Path);
             }
+            var sources = (mfcSourceFolders ?? Enumerable.Empty<string>())
+                .Where(p => !string.IsNullOrWhiteSpace(p)).Select(SafeFullPath).Where(p => p != null).ToList();
+            foreach (var s in snapshots)
+                if (sources.Any(p => IsSameOrInside(p, s.Path) || IsSameOrInside(s.Path, p))) keep.Add(s.Path);
             var texts = (referencingTexts ?? Enumerable.Empty<string>()).Where(t => !string.IsNullOrEmpty(t)).ToList();
             foreach (var s in snapshots)
             {
@@ -203,6 +214,12 @@ namespace DuckDBGeoparquet.Services
             int unit = 0;
             while (size >= 1024 && unit < units.Length - 1) { size /= 1024; unit++; }
             return unit == 0 ? $"{bytes} B" : FormattableString.Invariant($"{size:0.#} {units[unit]}");
+        }
+
+        private static bool IsSameOrInside(string path, string folder)
+        {
+            char slash = System.IO.Path.DirectorySeparatorChar;
+            return (path.TrimEnd('\\', '/') + slash).StartsWith(folder.TrimEnd('\\', '/') + slash, StringComparison.OrdinalIgnoreCase);
         }
 
         private static string SafeFullPath(string p)
