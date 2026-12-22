@@ -4,8 +4,6 @@ A powerful ArcGIS Pro add-in that simplifies working with cloud-native geospatia
 
 See [Cloud-native foundation](docs/CLOUD_NATIVE_FOUNDATION.md) for the new snapshot workflow, validation status, and staged contribution, routing, and NG911 work.
 
-![ArcGIS Pro GeoParquet Add-in](https://cofgisonline.maps.arcgis.com/home/item.html?id=8293d1220b7848848ce316b4fa3263b5)
-
 ## 🎥 See It In Action
 
 Watch the add-in in action loading Overture Maps data with incredible performance:
@@ -21,7 +19,7 @@ Watch the add-in in action loading Overture Maps data with incredible performanc
 - **Complex Data Preservation**: Maintains original data structure including nested types
 - **Cloud-Native Integration**: Direct access to data in S3, Azure, and other cloud storage
 - **Wizard-Driven Interface**: Simple step-by-step process with clean, focused progress reporting
-- **Overture Maps Integration**: Specialized support for Overture Maps Foundation data
+- **Several Data Providers**: Overture Maps, OpenStreetMap (LayerCake), Source Cooperative, and your own GeoParquet URLs
 - **In-Memory Processing**: Uses DuckDB for high-performance operations
 - **Spatial Filtering**: Filter data by map extent before loading
 - **Multi-File Feature Connections**: Automatically creates MFCs for efficient multi-dataset workflows
@@ -29,23 +27,26 @@ Watch the add-in in action loading Overture Maps data with incredible performanc
 
 ## Requirements
 
-- **ArcGIS Pro**: Version 3.8 or later
-- **.NET SDK**: Version 10.0 or later
+- **ArcGIS Pro**: Version 3.8 or later. Release v0.9.1 also works with ArcGIS Pro 3.7.
+- **Internet access** to download data
 - **Storage**: Minimum 4GB free disk space for temporary data
 - **Memory**: Minimum 8GB RAM (16GB recommended for large datasets)
-- **For Developers**:
-  - Visual Studio 2022 or newer
-  - ArcGIS Pro SDK for .NET
+
+To build from source you also need:
+- .NET SDK 10.0 or later
+- Visual Studio with .NET 10 support
+- ArcGIS Pro SDK for .NET
 
 ## Installation
 
 ### Option 1: Quick Installation
 
-1. Navigate to [ArcGIS Marketplace](https://cofgisonline.maps.arcgis.com/home/item.html?id=8293d1220b7848848ce316b4fa3263b5)
-2. Click **Download** to get the add-in
-3. Once downloaded, double-click the `ArcGISPro-GeoParquet-Addin.esriAddInX` file
-4. Follow the installation prompts
-5. Restart ArcGIS Pro if it's already running
+1. Download the add-in from [ArcGIS Online](https://cofgisonline.maps.arcgis.com/home/item.html?id=8293d1220b7848848ce316b4fa3263b5) or from [GitHub Releases](https://github.com/COF-RyLopez/ArcGISPro-GeoParquet-Addin/releases)
+2. If you downloaded a `.zip`, extract it
+3. Close ArcGIS Pro, then double-click the `.esriAddInX` file and follow the prompts
+4. Start ArcGIS Pro and open the **GeoParquet** tab
+
+The add-in is not digitally signed. If your organization only allows signed add-ins, ArcGIS Pro won't load it; ask your administrator.
 
 ### Option 2: Build from Source
 
@@ -56,7 +57,7 @@ Watch the add-in in action loading Overture Maps data with incredible performanc
    ```
 
 2. **Open in Visual Studio**
-   - Launch Visual Studio 2022
+   - Launch Visual Studio
    - Go to **File → Open → Project/Solution**
    - Select `DuckDBGeoparquet.sln`
 
@@ -75,30 +76,34 @@ Watch the add-in in action loading Overture Maps data with incredible performanc
 
 ### Basic Workflow
 
-1. **Start ArcGIS Pro** and open a project
-2. Navigate to the **Add-In** tab on the ribbon
-3. Click the **Launch Overture** button to open the dockpane
-4. Follow the wizard steps:
-   - Select data source
-   - Preview the data
-   - Apply transformations (if needed)
-   - Export to GeoParquet format
+1. **Start ArcGIS Pro**, open a project and open a map
+2. Go to the **GeoParquet** tab on the ribbon
+3. Click a provider: **Overture Maps**, **OpenStreetMap**, **Source Cooperative** or **Custom Sources**. The GeoParquet Data Loader opens and shows that provider's data
+4. Choose the data and the area, then click **Add to map**
+
+To add your own GeoParquet URL, click **Add Data Source**. For proxy and memory limits, click **Settings**.
 
 ### Working with Overture Maps Data
 
-#### Step 1: Select Overture Maps Theme
-1. Open the Wizard Dockpane
-2. Choose a theme from the dropdown (addresses, base, buildings, etc.)
-3. Review the estimated data volume information
+#### Step 1: Select Data
+1. Click **Overture Maps** on the GeoParquet tab
+2. Check one or more themes or types (addresses, base, buildings, etc.)
 
 #### Step 2: Define Your Area of Interest
-1. Select "Use Current Map Extent" to use your current view
-2. Alternatively, use "Custom Extent" to define a specific area
+Choose one:
+- **Current Map Extent**: the area the map shows now
+- **Custom Extent**: draw a rectangle
+- **Enter Coordinates**: type a WGS84 bounding box
+- **Layer Extent**: the extent of a layer in the map
+- **Drawn Polygon**: draw a polygon
+- **Selected Feature(s)**: use selected polygons, such as a city or county boundary
 
-#### Step 3: Load and Transform
-1. Click **Add to map** to download directly, or use **Preview** first
-2. Monitor the progress through the clean, focused status reporting
-3. The add-in handles all processing automatically with optimized performance:
+You can also type an attribute filter, for example `basic_category = 'restaurant'` for Overture Places.
+
+#### Step 3: Download
+1. Open **3. Save options** if you want a different folder, compression, or a file geodatabase
+2. Click **Add to map** to download directly, or use **Preview** first
+3. Follow the progress on the Status tab. The add-in:
    - Skips empty datasets for faster processing
    - Preserves complete source attributes and whole geometry in a separate source archive
    - Publishes versioned snapshots while retaining previous data
@@ -110,10 +115,16 @@ Watch the add-in in action loading Overture Maps data with incredible performanc
 3. All attributes are preserved in their original structure
 
 #### Step 5: Multi-File Feature Connection (Optional)
-1. After loading multiple datasets, you'll be prompted to create an MFC
+1. After loading data, click **Create MFC** on the GeoParquet tab
 2. Choose your preferred location for the MFC file
 3. This enables more efficient workflows when working with multiple related datasets
-4. The MFC appears in your Catalog for easy access and management
+4. Click **Add to Project** to see the MFC in the Catalog pane
+
+### Other Tools
+
+- **Overture Geocoder**: search the Overture addresses and places you downloaded, or geocode a file of addresses (first 500 rows)
+- **GERSify Your Data**: link your own point layer to Overture GERS IDs and review the matches. Your source layer is not changed
+- **NENA File GDB**: load a statewide NENA GeoPackage into NENA's NG9-1-1 file geodatabase template
 
 ### Advanced Features
 
@@ -146,7 +157,8 @@ Watch the add-in in action loading Overture Maps data with incredible performanc
 
 #### Data Loading Issues
 - **Timeout Errors**: Large Overture datasets may require multiple attempts
-- **Memory Errors**: Try reducing your area of interest or closing other applications
+- **Memory Errors**: Try a smaller area, or raise **Max memory** in **Settings** if your PC has RAM to spare. Trace Sources on Buildings can run out of memory at the default 4GB; it worked in testing at 8GB
+- **Cancel Has No Effect**: Cancel stops a download until the add-in starts saving the finished files. After that the layers are still added to the map
 - **Missing Data**: Verify internet connectivity and cloud storage permissions
 
 #### Performance Optimization
@@ -215,7 +227,21 @@ Please adhere to the existing code style and include appropriate tests.
 
 ## License
 
-This project is licensed under the MIT License - see the [LICENSE.txt](LICENSE.txt) file for details.
+This project is licensed under the Apache License 2.0. See [LICENSE.txt](LICENSE.txt).
+
+The add-in package includes third-party software such as DuckDB, GDAL and GEOS. See [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt).
+
+## Data Credits
+
+The add-in downloads data that other organizations publish under their own licenses. If you publish a map or share downloaded data, credit the source:
+
+| Data | License | Credit |
+|---|---|---|
+| Overture buildings, transportation, divisions, base | ODbL | © OpenStreetMap contributors, Overture Maps Foundation |
+| Overture places | Mostly CDLA-Permissive-2.0; Foursquare records are Apache-2.0 | See [Overture attribution](https://docs.overturemaps.org/attribution) |
+| Overture addresses | Varies by source | See [Overture attribution](https://docs.overturemaps.org/attribution) |
+| OpenStreetMap (LayerCake) | [ODbL](https://www.openstreetmap.org/copyright) | © OpenStreetMap contributors |
+| Source Cooperative | Varies by dataset | See the dataset's page on [source.coop](https://source.coop) |
 
 ## Media Coverage & Community
 

@@ -49,6 +49,10 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 - **GERSify finds Places (or Addresses) in older downloads.** Instead of only the latest snapshot, it searches every download in the project, newest first, for one that contains the match target, and logs which download it used. Typing or browsing a folder limits the search to that folder.
 - **DuckDB tests on locked-down PCs.** Tests load the spatial extension like the add-in does (bundled file first, via `Extensions/` or `GEOPARQUET_EXTENSIONS_DIR`); when an Application Control policy blocks extension DLLs they report Skipped with the reason instead of Failed.
 
+### Documentation and licensing
+- The package now includes `LICENSE.txt` and `THIRD_PARTY_NOTICES.txt` (DuckDB and its extensions, GDAL, GEOS, WebView2 and others).
+- README: license corrected to Apache 2.0, data credits added, and install and usage steps updated to the current ribbon.
+
 ### Removed
 - The `esri_framework_configurationManager` registration in `Config.daml`, which pointed at a `ConfigurationManager` class that doesn't exist.
 
