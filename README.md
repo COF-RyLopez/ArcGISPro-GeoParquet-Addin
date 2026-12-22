@@ -170,21 +170,12 @@ The add-in maintains detailed logs that can help diagnose issues:
 - Review system logs for DuckDB-related errors
 - Optimized logging reduces noise while preserving essential debugging information
 
-### Cache Management (ArcGIS Pro 3.6+)
+### Storage
 
-ArcGIS Pro 3.6 automatically caches Parquet files with fewer than 500,000 records for faster access. The add-in includes a Cache Management tab that allows you to:
-- View cache location and size
-- Monitor cached file count
-- Clear cached files when needed
+Open **3. Save options → Storage** in the GeoParquet Data Loader to see how much space downloads use.
 
-**Cache Location:**
-- Pro 3.5: `%LOCALAPPDATA%\Esri\ArcGISPro\Cache\Parquet`
-- Pro 3.6: `%LOCALAPPDATA%\Esri\ArcGISPro\Cache\Parquet` (location may vary by configuration)
-
-To access cache management:
-1. Open the Overture Maps Data Loader dockpane
-2. Navigate to the "Cache Management" tab (Pro 3.6+ only)
-3. View cache information or clear cached files as needed
+- **Remove old downloads…** deletes older repeats of the same area and data. It always keeps each folder's current download, the newest download of each area and data set, and anything a layer in the open project or a saved MFC uses. It lists what it will delete and asks first. Folders from older add-in versions (without a `snapshot.json`) are never touched.
+- **Clear Pro's Parquet cache…** (ArcGIS Pro 3.6+) empties the copy ArcGIS Pro keeps of small Parquet layers (`%LOCALAPPDATA%\ESRI\Local Caches\ParquetCacheV1`). Pro rebuilds it on the next draw. Your downloads are not touched.
 
 ## Recent Improvements
 
@@ -195,7 +186,7 @@ Release notes are automatically generated from git commits, ensuring you always 
 ### Key Recent Features
 - **ArcGIS Pro 3.6 Support**: Enhanced features for Pro 3.6 including cache management and compression options
 - **Compression Selection**: Choose between ZSTD (recommended), SNAPPY, or GZIP compression formats
-- **Cache Management**: View and manage Parquet cache for Pro 3.6+ users
+- **Storage**: See download sizes, remove old repeat downloads, and clear Pro's Parquet cache
 - **Automated Releases**: Fully automated CI/CD pipeline for seamless version management
 - **ArcGIS Online Publishing**: Automatic publishing to ArcGIS Marketplace with each release
 - **Performance Work**: Catalog pruning and background execution; benchmark results depend on area, network, and cache state

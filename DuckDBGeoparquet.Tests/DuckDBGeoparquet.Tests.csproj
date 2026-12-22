@@ -19,6 +19,7 @@
 		<Compile Include="..\Services\DuckDBJobQueue.cs" Link="Linked\DuckDBJobQueue.cs" />
 		<Compile Include="..\Services\DuckDBManager.cs" Link="Linked\DuckDBManager.cs" />
 		<Compile Include="..\Services\DownloadSnapshot.cs" Link="Linked\DownloadSnapshot.cs" />
+		<Compile Include="..\Services\DownloadStorage.cs" Link="Linked\DownloadStorage.cs" />
 		<Compile Include="..\Models\DatasetLoadResult.cs" Link="Linked\DatasetLoadResult.cs" />
 		<Compile Include="..\Models\GeocodeCandidate.cs" Link="Linked\GeocodeCandidate.cs" />
 		<Compile Include="..\Models\ExtentBounds.cs" Link="Linked\ExtentBounds.cs" />
