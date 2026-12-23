@@ -624,6 +624,11 @@ namespace DuckDBGeoparquet.Views
                 await _dataProcessor.InitializeDuckDBAsync(token);
                 var version = await _dataProcessor.ExecuteQueryAsync("SELECT version() AS version");
                 snapshot.Manifest.EngineVersion = Convert.ToString(version[0]["version"]);
+                if (clipToAoi)
+                {
+                    snapshot.Manifest.GeometryPolicy = SnapshotManifest.ClippedFeatures;
+                    AddToLog("Features will be cut at the edge of the area.");
+                }
                 for (int index = 0; index < selected.Count; index++)
                 {
                     token.ThrowIfCancellationRequested();

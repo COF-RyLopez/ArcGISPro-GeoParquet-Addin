@@ -383,6 +383,24 @@ namespace DuckDBGeoparquet.Tests
         }
 
         [SkippableTheory]
+        [InlineData(false, 3.0)]
+        [InlineData(true, 1.0)]
+        public void Load_CutsLinesAtTheDrawnPolygonOnlyWhenAsked(bool clip, double expectedLength)
+        {
+            Spatial();
+            string file = Path.Combine(_folder, "segment.parquet");
+            Sql(GeoParquetSql.BuildCopyCommand($@"SELECT id, g AS geometry, struct_pack({BboxSinceDecember2026}) AS bbox
+                FROM (VALUES ('crosses', ST_GeomFromText('LINESTRING(-1 0.5, 2 0.5)'))) AS t(id, g)", file));
+            string[] columns = ["id", "geometry", "bbox"];
+
+            Sql(S3Ingester.BuildLoadQuery(file, "segment", columns, new ExtentBounds(0, 0, 1, 1), clipGeometry: clip,
+                preserveSource: true, aoiPolygonWkt: "POLYGON((0 0, 1 0, 1 1, 0 1, 0 0))"));
+            Sql(S3Ingester.BuildDisplayTableCommand("segment", [.. columns, GeoParquetSql.InternalGeometryTypeColumn], provenance: false));
+
+            Assert.Equal(expectedLength, Convert.ToDouble(Scalar("SELECT ST_Length(geometry) FROM current_table")), 9);
+        }
+
+        [SkippableTheory]
         [InlineData(S3Ingester.S3FastReadParquetOptions)]
         [InlineData(S3Ingester.S3ReadParquetOptions)]
         public void Load_MixesReleasesWithDifferentBboxFieldOrder(string readOptions)

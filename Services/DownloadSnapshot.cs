@@ -10,11 +10,16 @@ namespace DuckDBGeoparquet.Services
 {
     public sealed record SnapshotManifest
     {
+        /// <summary>Features that touch the area are kept whole.</summary>
+        public const string WholeFeatures = "whole_intersecting_features";
+        /// <summary>Lines and polygons are cut at the edge of the drawn or selected area.</summary>
+        public const string ClippedFeatures = "clipped_to_area";
+
         public int FormatVersion { get; init; } = 1;
         public string Release { get; init; }
         public DateTime CreatedUtc { get; init; } = DateTime.UtcNow;
         public ExtentBounds Area { get; init; }
-        public string GeometryPolicy { get; init; } = "whole_intersecting_features";
+        public string GeometryPolicy { get; set; } = WholeFeatures;
         public string EngineVersion { get; set; }
         public string Compression { get; init; }
         public List<DatasetLoadResult> Datasets { get; init; } = new();
