@@ -72,7 +72,7 @@ namespace DuckDBGeoparquet.Views
         private bool _hasSourceTraceResults;
         private string _sourceTraceSummaryText = string.Empty;
         private string _bridgeRoot = TraceSourcesOptions.DefaultBridgeRoot;
-        private string _bridgeRelease = GersifyOptions.DefaultReleaseVersion;
+        private string _bridgeRelease; // blank = newest published release
         private string _bridgeTheme = "places";
         private string _bridgeType = "place";
         private string _statusText = "Link, don't replace: choose your authoritative layer, then map fields to add GERS IDs without changing source geometry.";
@@ -992,7 +992,7 @@ namespace DuckDBGeoparquet.Views
                 Directory.CreateDirectory(OutputFolder);
                 StatusText = "Tracing upstream Overture source records...";
                 inputCsvPath = GersSourceTraceCsv.ExportGersIdsFromBridgeCsv(_lastBridgeCsvPath);
-                AddToLog($"Tracing {Path.GetFileName(_lastBridgeCsvPath)} against Overture bridge files ({BridgeRelease}, {BridgeTheme}/{BridgeType}).");
+                AddToLog($"Tracing {Path.GetFileName(_lastBridgeCsvPath)} against Overture bridge files ({BridgeTheme}/{BridgeType}).");
 
                 var progress = new Progress<string>(message =>
                 {
@@ -1006,7 +1006,7 @@ namespace DuckDBGeoparquet.Views
                     InputCsvPath = inputCsvPath,
                     OutputFolder = OutputFolder,
                     BridgeRoot = BridgeRoot,
-                    Release = string.IsNullOrWhiteSpace(_lastOvertureRelease) ? BridgeRelease : _lastOvertureRelease,
+                    Release = BridgeFileService.ChooseRelease(_lastOvertureRelease, BridgeRelease),
                     Theme = string.IsNullOrWhiteSpace(_lastTargetTheme) ? BridgeTheme : _lastTargetTheme,
                     Type = string.IsNullOrWhiteSpace(_lastTargetType) ? BridgeType : _lastTargetType
                 };
@@ -1050,7 +1050,7 @@ namespace DuckDBGeoparquet.Views
                     InputCsvPath = inputCsvPath,
                     OutputFolder = OutputFolder,
                     BridgeRoot = BridgeRoot,
-                    Release = string.IsNullOrWhiteSpace(_lastOvertureRelease) ? BridgeRelease : _lastOvertureRelease,
+                    Release = BridgeFileService.ChooseRelease(_lastOvertureRelease, BridgeRelease),
                     Theme = string.IsNullOrWhiteSpace(_lastTargetTheme) ? BridgeTheme : _lastTargetTheme,
                     Type = string.IsNullOrWhiteSpace(_lastTargetType) ? BridgeType : _lastTargetType,
                     MaxRows = 500
@@ -1076,7 +1076,7 @@ namespace DuckDBGeoparquet.Views
         {
             _lastSourceLookupCsvPath = result.OutputCsvPath;
             SourceTraceSummaryText =
-                $"Upstream sources: {result.DatasetSummaryText}. " +
+                $"Upstream sources (Overture {result.Release}): {result.DatasetSummaryText}. " +
                 "Open a provider link to fix the source record so the next Overture release can conflate the correction.";
             SourceTraceSamples.Clear();
             foreach (GersSourceTraceRecord record in result.SampleRecords)
@@ -1436,10 +1436,7 @@ namespace DuckDBGeoparquet.Views
             _lastAcceptScoreThreshold = ParseDouble(AcceptScoreThreshold, 72);
             _lastTargetTheme = result.TargetTheme;
             _lastTargetType = result.TargetDatasetType;
-            if (!string.IsNullOrWhiteSpace(_lastOvertureRelease))
-            {
-                BridgeRelease = _lastOvertureRelease;
-            }
+            BridgeRelease = BridgeFileService.ChooseRelease(_lastOvertureRelease, BridgeRelease);
 
             BridgeTheme = result.TargetTheme;
             BridgeType = result.TargetDatasetType;
@@ -1700,8 +1697,7 @@ namespace DuckDBGeoparquet.Views
                    SelectedTraceLayer?.Layer != null &&
                    !string.IsNullOrWhiteSpace(SelectedTraceGersIdField) &&
                    !string.IsNullOrWhiteSpace(OutputFolder) &&
-                   !string.IsNullOrWhiteSpace(BridgeRoot) &&
-                   !string.IsNullOrWhiteSpace(BridgeRelease);
+                   !string.IsNullOrWhiteSpace(BridgeRoot);
         }
 
         private void BrowseReleaseFolder()
