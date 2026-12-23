@@ -1,3 +1,4 @@
+using ArcGIS.Core.Data;
 using ArcGIS.Desktop.Catalog;
 using ArcGIS.Desktop.Core;
 using ArcGIS.Desktop.Core.Geoprocessing;
@@ -115,15 +116,30 @@ namespace DuckDBGeoparquet.Services
                 progress?.Report("Building the locator. A county takes a few minutes...");
                 string locatorPath = Path.Combine(locatorRoot, $"OvertureLocator_{buildStamp}.loc");
                 string note = string.Empty;
-                var result = await CreateLocatorAsync(LocatorInput.BuildArguments(addressPoints, placePoints, input.Countries), locatorPath);
-                if (result.IsFailed)
+                var fields = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                await AddFieldNamesAsync(fields, addressPoints);
+                if (placePoints != null) await AddFieldNamesAsync(fields, placePoints);
+                LocatorToolArguments Arguments(bool basic, bool quoteTables) => LocatorInput.BuildArguments(
+                    addressPoints, basic ? null : placePoints, input.Countries, basic, quoteTables, (table, field) => fields.Contains($"{table}.{field}"));
+
+                // Never fall back to a street-name-only locator: it finds streets, not addresses.
+                IGPResult firstFailure = null;
+                bool built = false;
+                foreach (var (basic, quoteTables) in new[] { (false, false), (false, true), (true, false), (true, true) })
                 {
-                    // Never fall back to a street-name-only locator: it finds streets, not addresses.
-                    AddinLog.Write($"Create Locator failed with all fields: {GpMessages(result)}");
-                    var basicResult = await CreateLocatorAsync(LocatorInput.BuildArguments(addressPoints, null, input.Countries, basic: true), locatorPath);
-                    if (basicResult.IsFailed) return Fail("ArcGIS could not build the locator.", result);
-                    note = " It has addresses only, without units or places, because ArcGIS did not accept the full set of fields. The log has the details.";
+                    var arguments = Arguments(basic, quoteTables);
+                    var result = await CreateLocatorAsync(arguments, locatorPath);
+                    if (!result.IsFailed)
+                    {
+                        built = true;
+                        if (basic)
+                            note = " It has addresses only, without units or places, because ArcGIS did not accept the full set of fields. The log has the details.";
+                        break;
+                    }
+                    firstFailure ??= result;
+                    AddinLog.Write($"Create Locator failed with field mapping {arguments.FieldMapping}: {GpMessages(result)}");
                 }
+                if (!built) return Fail("ArcGIS could not build the locator.", firstFailure);
 
                 await UnregisterProjectLocatorsAsync(locatorRoot);
                 CleanupOldLocators(locatorRoot, locatorPath);
@@ -149,6 +165,14 @@ namespace DuckDBGeoparquet.Services
         private static Task<IGPResult> CreateLocatorAsync(LocatorToolArguments arguments, string locatorPath) =>
             RunGpToolAsync("geocoding.CreateLocator",
                 [arguments.Country, arguments.PrimaryTables, arguments.FieldMapping, locatorPath, arguments.Language]);
+
+        private static Task AddFieldNamesAsync(HashSet<string> names, string featureClassPath) => QueuedTask.Run(() =>
+        {
+            string table = Path.GetFileName(featureClassPath);
+            using var geodatabase = new Geodatabase(new FileGeodatabaseConnectionPath(new Uri(Path.GetDirectoryName(featureClassPath))));
+            using var definition = geodatabase.GetDefinition<FeatureClassDefinition>(table);
+            foreach (var field in definition.GetFields()) names.Add($"{table}.{field.Name}");
+        });
 
         private static async Task<bool> RegisterAsync(string locatorPath)
         {

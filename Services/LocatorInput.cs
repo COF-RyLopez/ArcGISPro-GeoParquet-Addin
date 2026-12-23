@@ -43,15 +43,26 @@ namespace DuckDBGeoparquet.Services
         /// <param name="addressPath">Feature class whose name is <see cref="AddressTable"/>.</param>
         /// <param name="placePath">Feature class whose name is <see cref="PlaceTable"/>, or null for addresses only.</param>
         /// <param name="basic">Map only the core address fields, with the whole street in one field.</param>
-        public static LocatorToolArguments BuildArguments(string addressPath, string placePath, IReadOnlyList<string> countries, bool basic = false)
+        /// <param name="quoteTables">
+        /// Each mapping is one quoted "role field, table.field" pair, as in Esri's string samples. Newer samples
+        /// also quote the table name inside the pair; this follows those.
+        /// </param>
+        /// <param name="exists">Whether a table has a field; fields that are missing are left out. Null maps all.</param>
+        public static LocatorToolArguments BuildArguments(string addressPath, string placePath, IReadOnlyList<string> countries, bool basic = false,
+            bool quoteTables = false, Func<string, string, bool> exists = null)
         {
+            string Pair(string role, string table, string column) =>
+                quoteTables ? $"'{role} '{table}'.{column}'" : $"'{role} {table}.{column}'";
+            bool Exists(string table, string column) => exists == null || exists(table, column);
             var tables = new List<string> { $"'{addressPath}' PointAddress" };
             var mapping = AddressFields.Where(f => !basic || BasicAddressRoles.Contains(f.Role))
-                .Select(f => $"PointAddress.{f.Role} '{AddressTable}'.{(basic && f.Role == "STREET_NAME" ? "full_street" : f.Column)}").ToList();
+                .Select(f => basic && f.Role == "STREET_NAME" ? (f.Role, Column: "full_street") : f)
+                .Where(f => Exists(AddressTable, f.Column))
+                .Select(f => Pair("PointAddress." + f.Role, AddressTable, f.Column)).ToList();
             if (placePath != null)
             {
                 tables.Add($"'{placePath}' POI");
-                mapping.AddRange(PlaceFields.Select(f => $"POI.{f.Role} '{PlaceTable}'.{f.Column}"));
+                mapping.AddRange(PlaceFields.Where(f => Exists(PlaceTable, f.Column)).Select(f => Pair("POI." + f.Role, PlaceTable, f.Column)));
             }
             string country = countries.Count == 1 ? countries[0] : "AS_DEFINED_IN_DATA";
             return new(country, string.Join(";", tables), string.Join(";", mapping), "ENG");

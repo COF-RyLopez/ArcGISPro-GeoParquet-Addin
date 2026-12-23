@@ -246,10 +246,17 @@ namespace DuckDBGeoparquet.Tests
             Assert.StartsWith(@"'C:\x y\in.gdb\address_points' PointAddress;", arguments.PrimaryTables);
             var basic = LocatorInput.BuildArguments("a", null, input.Countries, basic: true);
             Assert.DoesNotContain("POI", basic.FieldMapping + basic.PrimaryTables);
+            // Esri's string samples quote each pair as a whole: without that, Pro reports ERROR 002691.
+            Assert.StartsWith("'PointAddress.HOUSE_NUMBER address_points.house_number';", arguments.FieldMapping);
+            Assert.EndsWith("'POI.COUNTRY_CODE place_points.country_code'", arguments.FieldMapping);
+            Assert.StartsWith("'PointAddress.HOUSE_NUMBER 'address_points'.house_number';",
+                LocatorInput.BuildArguments("a", null, input.Countries, quoteTables: true).FieldMapping);
+            Assert.DoesNotContain("country_code",
+                LocatorInput.BuildArguments("a", "p", input.Countries, exists: (table, field) => field != "country_code").FieldMapping);
             foreach (string mapping in (arguments.FieldMapping + ";" + basic.FieldMapping).Split(';'))
             {
-                var parts = mapping.Split(' ')[1].Split('.');
-                string file = parts[0] == "'address_points'" ? input.AddressFile : input.PlaceFile;
+                var parts = mapping.Trim('\'').Split(' ')[1].Split('.');
+                string file = parts[0] == "address_points" ? input.AddressFile : input.PlaceFile;
                 Assert.Contains(parts[1], Column($"SELECT column_name FROM (DESCRIBE SELECT * FROM '{file}')"));
             }
         }
