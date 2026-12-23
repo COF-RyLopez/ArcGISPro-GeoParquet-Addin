@@ -8,6 +8,7 @@ using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -160,7 +161,10 @@ namespace DuckDBGeoparquet.Tests
             connection.Open();
             TestSpatialExtension.Load(connection);
 
-            var result = await new NenaRecipeRunner(connection, Reader(new FakeArcGis())).RunAsync(recipe, "00001", dir.Path);
+            // a state with only some of its counties worked out (California) names them in the list the user picks from
+            string county = Regex.Match(recipe.Areas.Where, @"IN \('(\d+)'") is { Success: true } m ? m.Groups[1].Value : "00001";
+
+            var result = await new NenaRecipeRunner(connection, Reader(new FakeArcGis { County = county })).RunAsync(recipe, county, dir.Path);
 
             Assert.Equal(1, result.LayerCounts["A2Polygon"]);
             Assert.Equal(0, result.LayerCounts["SiteStructureAddressPoint"]);
@@ -209,6 +213,7 @@ namespace DuckDBGeoparquet.Tests
             public int Features { get; init; }
             public int MaxRecordCount { get; init; } = 1000;
             public int FailFirst { get; init; }
+            public string County { get; init; } = "00001";
             public ConcurrentQueue<Uri> Requests { get; } = new();
             private int _failed;
 
@@ -238,7 +243,7 @@ namespace DuckDBGeoparquet.Tests
                     .Select(i => points
                         ? $@"{{""properties"": {{""NAME"": ""Pt {i}""}}, ""geometry"": {(i == 4 ? "null" : @"{""type"": ""Point"", ""coordinates"": [1, 2]}")}}}"
                         : @"{""properties"": {""GEOID"": ""00001"", ""NAME"": ""Beta County"", ""BASENAME"": ""Beta"", ""FUNCSTAT"": ""A"", ""CDUID"": ""00001"", ""CDNAME"": ""Beta"", ""CSDUID"": ""0000101"", ""CSDNAME"": ""Beta"", ""CSDTYPE"": ""CY""},
-                             ""geometry"": {""type"": ""Polygon"", ""coordinates"": [[[-73.2, 44.0], [-73.0, 44.0], [-73.0, 44.2], [-73.2, 44.2], [-73.2, 44.0]]]}}");
+                             ""geometry"": {""type"": ""Polygon"", ""coordinates"": [[[-73.2, 44.0], [-73.0, 44.0], [-73.0, 44.2], [-73.2, 44.2], [-73.2, 44.0]]]}}".Replace("00001", County));
                 return Answer($@"{{""features"": [{string.Join(",", features)}]}}");
             }
 
