@@ -33,7 +33,7 @@ Mark each row PASS, FAIL or BLOCKED.
 |---|---|---|
 | Ribbon: provider buttons | Click Overture Maps, OpenStreetMap, Source Cooperative, Custom Sources one at a time. | Data Loader opens focused on that provider ("Showing … only" banner; "Show all providers" restores all). Clicking again doesn't open a second pane. |
 | Ribbon: Add Data Source | Add a valid GeoParquet URL, then a bad one (`https://example.com/x.txt`). | Valid one shows under Custom Sources; bad one gets a clear error. |
-| Ribbon: Overture tools | Open Overture Geocoder, GERSify Your Data, Create MFC, NENA File GDB. | Each opens docked with the Data Loader (or its dialog) with no error. |
+| Ribbon: Overture tools | Open Overture Geocoder, GERSify Your Data, Create MFC, Build NENA Data, NENA File GDB. | Each opens docked with the Data Loader (or its dialog) with no error. |
 | Release | Refresh releases; type `bad` into manual release and Apply; then a real release. | List refreshes; bad release rejected with a message. |
 | Select Data | Select All, check/uncheck a theme group and single types. | Parent and child checkboxes stay in sync. Add to map is enabled only with a selection. |
 | Custom Sources in the Data Loader | Expand Custom Sources; click Add Data Source…, add a URL; select it and Remove Selected. | Opens the same dialog as the ribbon; the new source appears in the tree when the dialog closes; Remove deletes it. |
@@ -49,6 +49,7 @@ Mark each row PASS, FAIL or BLOCKED.
 | GERSify run | Pick layer and fields; Run; Show Weak Links; Show Unmatched; Clear Review; Open Folder; Bridge CSV / Candidates CSV links; GERS Bridge Docs. | About 359 links on RESTAURANTS (1,308 points), as in the 2026-11-28 run. Review filters work and clear (check definition queries with MCP). |
 | GERSify Trace Sources | Trace Selection; Trace Linked Sources; Open Source Lookup; Open upstream editor. | Trace table fills; links open in the browser. With the Release box blank, Trace Sources uses the newest published release and the summary names it. |
 | MFC | Use previously loaded data; Create MFC; Open Folder; Copy Path; Add to Project. | MFC file is created and adds to the project. |
+| Build NENA Data | Pick Vermont, then Grand Isle County; Build. Then start another county and click Cancel. | County list fills after the state is picked, with a licence line per source. The .gdb has address points, roads, A2/A3 and service boundary polygons; ServiceURI is empty, not made up. Cancel stops within a few seconds and leaves no .gdb. |
 | NENA File GDB | Run with a sample NENA GeoPackage if one is on this PC. | .gdb is created; otherwise mark BLOCKED (no sample). |
 
 ## Report

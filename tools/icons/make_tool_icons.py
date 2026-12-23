@@ -93,7 +93,26 @@ def nena(size, c):
     return im
 
 
-GLYPHS = {"OvertureGeocoder": geocoder, "Gersify": gersify, "CreateMfc": mfc, "NenaGdb": nena}
+def nena_build(size, c):
+    im = canvas(size); d = ImageDraw.Draw(im); w = max(1, round(s(1.8, size)))
+    # A county outline ...
+    outline = [(3, 5), (15, 5), (15, 8), (24, 8), (24, 18), (20, 26), (8, 26), (8, 20), (3, 20)]
+    points = [(s(x, size), s(y, size)) for x, y in outline]
+    d.polygon(points, fill=c["fill"])
+    d.line(points + [points[0]], fill=c["line"], width=w, joint="curve")
+    # ... with an address point
+    px, py, r = s(11.5, size), s(13, size), s(2.8, size)
+    d.ellipse([px - r, py - r, px + r, py + r], fill=c["blue"])
+    # Emergency telephone handset, as on the NENA geodatabase button
+    hx, hy = s(23, size), s(22, size)
+    d.ellipse([hx - s(8, size), hy - s(8, size), hx + s(8, size), hy + s(8, size)], fill=c["red"])
+    hw = max(1, round(s(2.6, size)))
+    d.arc([hx - s(4.5, size), hy - s(4.5, size), hx + s(4.5, size), hy + s(4.5, size)], 120, 330, fill=c["fill"], width=hw)
+    return im
+
+
+GLYPHS = {"OvertureGeocoder": geocoder, "Gersify": gersify, "CreateMfc": mfc, "NenaGdb": nena,
+          "NenaBuild": nena_build}
 
 if __name__ == "__main__":
     for folder, colors in THEMES.items():

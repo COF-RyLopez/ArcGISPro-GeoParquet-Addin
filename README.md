@@ -124,7 +124,8 @@ You can also type an attribute filter, for example `basic_category = 'restaurant
 
 - **Overture Geocoder**: search the Overture addresses and places you downloaded, or geocode a file of addresses (first 500 rows)
 - **GERSify Your Data**: link your own point layer to Overture GERS IDs and review the matches. Your source layer is not changed
-- **NENA File GDB**: load a statewide NENA GeoPackage into NENA's NG9-1-1 file geodatabase template
+- **Build NENA Data**: pick a state and county, and the add-in builds its NENA NG9-1-1 file geodatabase from the agencies' own web services (address points, roads, and PSAP, police, fire and EMS boundaries where they are published). It covers the states and provinces the [open-ng911-addresses](https://github.com/COF-RyLopez/open-ng911-addresses) pipeline has worked out; each one is a recipe file in `Nena/recipes` that holds the services and cleanup rules, not data. Fields only the agency can fill stay empty and are listed in the report beside the geodatabase, and unique IDs use a placeholder domain (`.unclaimed.invalid`) until the agency supplies its own. Check each source's licence, shown in the dialog, before sharing the result
+- **NENA File GDB**: load a statewide NENA GeoPackage you already have into NENA's NG9-1-1 file geodatabase template. The GeoPackage and the `.report.json` beside it come from the same pipeline's export (`python -m open_ng911.export`)
 
 ### Advanced Features
 

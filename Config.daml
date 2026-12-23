@@ -41,6 +41,7 @@
 					<button refID="DuckDBGeoparquet_AddSourceButton" size="large" />
 				</group>
 				<group id="DuckDBGeoparquet_Group_Nena" caption="NG9-1-1" appearsOnAddInTab="false" keytip="Q">
+					<button refID="DuckDBGeoparquet_NenaBuildButton" size="large" />
 					<button refID="DuckDBGeoparquet_NenaGdbButton" size="large" />
 				</group>
 				<group id="DuckDBGeoparquet_Group2" caption="Settings" appearsOnAddInTab="false" keytip="M">
@@ -94,9 +95,14 @@
                         Proxy and DuckDB memory settings for GeoParquet downloads. Changes apply when you click OK.
 						<disabledText>Unable to open GeoParquet Settings at this time</disabledText></tooltip>
 				</button>
+				<button id="DuckDBGeoparquet_NenaBuildButton" caption="Build NENA Data" className="DuckDBGeoparquet.Views.NenaBuildButton" loadOnClick="true" smallImage="Images\NenaBuild16.png" largeImage="Images\NenaBuild32.png" keytip="B" extendedCaption="Build a county's NENA NG9-1-1 File Geodatabase from its agencies' own services">
+					<tooltip heading="Build NENA Data">
+                        Pick a state and county. The add-in reads the address points, roads and service boundaries straight from the agencies that publish them, cleans them up with the open-ng911-addresses rules, and fills NENA's v3.0 file geodatabase template.
+						<disabledText>Unable to open Build NENA Data at this time</disabledText></tooltip>
+				</button>
 				<button id="DuckDBGeoparquet_NenaGdbButton" caption="NENA File GDB" className="DuckDBGeoparquet.Views.NenaGdbButton" loadOnClick="true" smallImage="Images\NenaGdb16.png" largeImage="Images\NenaGdb32.png" keytip="W" extendedCaption="Build a NENA NG9-1-1 File Geodatabase from a NENA GeoPackage">
 					<tooltip heading="NENA File Geodatabase">
-                        Load a statewide NENA GeoPackage into NENA's v3.0 file geodatabase template. Fields the export report lists as empty (agency-owned or missing in the source) are allowed empty, never filled in.
+                        Load a statewide NENA GeoPackage you already have (the export of the open-ng911-addresses pipeline, with its .report.json beside it) into NENA's v3.0 file geodatabase template. No GeoPackage? Use Build NENA Data. Fields the export report lists as empty (agency-owned or missing in the source) are allowed empty, never filled in.
 						<disabledText>A NENA file geodatabase is being built</disabledText></tooltip>
 				</button>
 				<!-- Custom Extent Tool -->

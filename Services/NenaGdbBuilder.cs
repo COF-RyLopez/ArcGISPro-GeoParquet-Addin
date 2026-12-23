@@ -117,6 +117,31 @@ namespace DuckDBGeoparquet.Services
             IProgress<string> progress = null,
             CancellationToken cancellationToken = default)
         {
+            if (!File.Exists(geoPackagePath))
+                return Failed($"GeoPackage not found: {geoPackagePath}", geodatabasePath, progress);
+            return await BuildAsync(ReportPath(geoPackagePath), layer => GeoPackageTable(geoPackagePath, layer),
+                geodatabasePath, templateZipPath, overwriteExisting, progress, cancellationToken);
+        }
+
+        private static NenaGdbResult Failed(string message, string geodatabasePath, IProgress<string> progress)
+        {
+            progress?.Report(message);
+            return new NenaGdbResult { Succeeded = false, GeodatabasePath = geodatabasePath, Messages = new[] { message } };
+        }
+
+        /// <summary>
+        /// The same from a report and any source per layer: <paramref name="layerSource"/> gives the dataset Append
+        /// reads for a NENA layer (a recipe run writes one GeoPackage per layer).
+        /// </summary>
+        public async Task<NenaGdbResult> BuildAsync(
+            string reportPath,
+            Func<string, string> layerSource,
+            string geodatabasePath,
+            string templateZipPath,
+            bool overwriteExisting,
+            IProgress<string> progress = null,
+            CancellationToken cancellationToken = default)
+        {
             var messages = new List<string>();
             void Say(string m) { messages.Add(m); progress?.Report(m); }
             NenaGdbResult Fail(string m, int loaded = 0)
@@ -125,9 +150,6 @@ namespace DuckDBGeoparquet.Services
                 return new NenaGdbResult { Succeeded = false, GeodatabasePath = geodatabasePath, LoadedLayers = loaded, Messages = messages };
             }
 
-            if (!File.Exists(geoPackagePath))
-                return Fail($"GeoPackage not found: {geoPackagePath}");
-            string reportPath = ReportPath(geoPackagePath);
             if (!File.Exists(reportPath))
                 return Fail($"Export report not found: {reportPath}. It is written next to the GeoPackage by the export and says which fields may be empty.");
             if (!File.Exists(templateZipPath))
@@ -172,7 +194,7 @@ namespace DuckDBGeoparquet.Services
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var r = await _geoprocessing.ExecuteAsync(AppendTool,
-                    new object[] { GeoPackageTable(geoPackagePath, layer), Path.Combine(geodatabasePath, layer), "NO_TEST" },
+                    new object[] { layerSource(layer), Path.Combine(geodatabasePath, layer), "NO_TEST" },
                     overwriteOutput: false, cancellationToken);
                 if (!r.Succeeded)
                     return Fail($"Append into {layer} failed: {r.Messages}", loaded);
