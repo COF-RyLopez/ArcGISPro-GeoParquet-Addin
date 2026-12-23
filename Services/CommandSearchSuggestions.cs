@@ -11,18 +11,19 @@ namespace DuckDBGeoparquet.Services
     {
         public const string TabId = "DuckDBGeoparquet_Tab";
 
-        /// <summary>Suggested command ids for the tab, or null when it isn't the add-in's.</summary>
+        /// <summary>
+        /// Suggested command ids for the tab, or null when it isn't the add-in's.
+        /// ArcGIS Pro 3.8 showed only the first five of a longer list, so keep to five.
+        /// </summary>
         public static string[] ForTab(string activeTabId) =>
             string.Equals(activeTabId, TabId, StringComparison.OrdinalIgnoreCase)
                 ?
                 [
                     "DuckDBGeoparquet_DownloadOvertureButton",
-                    "DuckDBGeoparquet_DownloadOsmButton",
-                    "DuckDBGeoparquet_DownloadSourceCoopButton",
-                    "DuckDBGeoparquet_AddSourceButton",
                     "DuckDBGeoparquet_Views_OvertureGeocoderDockpane_ShowButton",
                     "DuckDBGeoparquet_Views_GersifyDockpane_ShowButton",
                     "DuckDBGeoparquet_Views_MfcDockpane_ShowButton",
+                    "DuckDBGeoparquet_AddSourceButton",
                 ]
                 : null;
     }

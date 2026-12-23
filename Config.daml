@@ -96,7 +96,7 @@
 				</button>
 				<button id="DuckDBGeoparquet_NenaGdbButton" caption="NENA File GDB" className="DuckDBGeoparquet.Views.NenaGdbButton" loadOnClick="true" smallImage="Images\NenaGdb16.png" largeImage="Images\NenaGdb32.png" keytip="W" extendedCaption="Build a NENA NG9-1-1 File Geodatabase from a NENA GeoPackage">
 					<tooltip heading="NENA File Geodatabase">
-                        Load a statewide NENA GeoPackage into NENA's v3.0 file geodatabase template. Fields the export report lists as empty (agency-owned or missing in the source) are allowed empty, never filled in.
+                        Build a 911 (NG911, NG9-1-1) geodatabase: load a statewide NENA GeoPackage into NENA's v3.0 file geodatabase template. Fields the export report lists as empty (agency-owned or missing in the source) are allowed empty, never filled in.
 						<disabledText>A NENA file geodatabase is being built</disabledText></tooltip>
 				</button>
 				<!-- The Data Loader starts these two and uses what they draw, so Command Search doesn't list them. -->

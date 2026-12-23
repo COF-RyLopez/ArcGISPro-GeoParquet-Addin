@@ -37,7 +37,7 @@ namespace DuckDBGeoparquet.Tests
 
             string[] suggested = CommandSearchSuggestions.ForTab(CommandSearchSuggestions.TabId);
 
-            Assert.NotEmpty(suggested);
+            Assert.InRange(suggested.Length, 1, 5); // Pro shows no more than five
             Assert.Equal(suggested.Length, suggested.Distinct().Count());
             Assert.All(suggested, id =>
             {
@@ -51,6 +51,15 @@ namespace DuckDBGeoparquet.Tests
         [InlineData(null)]
         public void OtherTabsKeepProsSuggestions(string tabId) =>
             Assert.Null(CommandSearchSuggestions.ForTab(tabId));
+
+        [Theory]
+        [InlineData("DuckDBGeoparquet_DownloadOvertureButton", "buildings")]
+        [InlineData("DuckDBGeoparquet_Views_OvertureGeocoderDockpane_ShowButton", "geocode")]
+        [InlineData("DuckDBGeoparquet_Views_MfcDockpane_ShowButton", "multifile")]
+        [InlineData("DuckDBGeoparquet_NenaGdbButton", "911")]
+        public void TipsContainTheWordsPeopleSearchFor(string id, string word) =>
+            Assert.Contains(word, Config.Descendants(Daml + "button").Single(b => (string)b.Attribute("id") == id)
+                .Element(Daml + "tooltip").Value, StringComparison.OrdinalIgnoreCase);
 
         [Fact]
         public void OnlyTheDrawingToolsAreHiddenFromSearch() =>
