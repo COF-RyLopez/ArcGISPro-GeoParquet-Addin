@@ -18,8 +18,21 @@ namespace DuckDBGeoparquet.Tests
             try { Directory.Delete(_root, true); } catch (IOException) { }
         }
 
-        [SkippableFact]
-        public async Task TraceSources_ReadsPartitionedBridgeFilesFromALocalRoot()
+        [Theory]
+        [InlineData("2026-11-18.0", "2026-12-16.0", "2026-11-18.0")]
+        [InlineData("My Overture folder", "2026-12-16.0", "2026-12-16.0")]
+        [InlineData("My Overture folder", "", "")]
+        [InlineData(null, null, null)]
+        public void ChooseRelease_PrefersTheReleaseTheDataCameFrom(string matched, string typed, string expected)
+        {
+            Assert.Equal(expected, BridgeFileService.ChooseRelease(matched, typed));
+        }
+
+        [SkippableTheory]
+        [InlineData("2026-11-18.0", 0)]
+        [InlineData(null, 1)]
+        [InlineData(" ", 1)]
+        public async Task TraceSources_LooksUpTheNewestReleaseOnlyWhenNoneIsGiven(string release, int expectedLookups)
         {
             // Same layout as Overture's bridge files: release/dataset=*/theme=*/type=*/*.parquet.
             string bridgeRoot = Path.Combine(_root, "bridgefiles");
@@ -39,7 +52,12 @@ namespace DuckDBGeoparquet.Tests
             string input = Path.Combine(_root, "ids.csv");
             File.WriteAllText(input, "gers_id\ng1\ng2\n");
 
-            using var service = new BridgeFileService();
+            int lookups = 0;
+            using var service = new BridgeFileService(new OvertureReleaseDiscovery((_, _) =>
+            {
+                lookups++;
+                return Task.FromResult("{\"latest\":\"2026-11-18.0\"}");
+            }));
             TraceSourcesResult result;
             try
             {
@@ -48,7 +66,7 @@ namespace DuckDBGeoparquet.Tests
                     InputCsvPath = input,
                     OutputFolder = Path.Combine(_root, "out"),
                     BridgeRoot = bridgeRoot.Replace('\\', '/'),
-                    Release = "2026-11-18.0",
+                    Release = release,
                     Theme = "places",
                     Type = "place"
                 });
@@ -58,6 +76,8 @@ namespace DuckDBGeoparquet.Tests
                 throw new SkipException($"DuckDB extensions are blocked on this machine: {ex.Message}");
             }
 
+            Assert.Equal(expectedLookups, lookups);
+            Assert.Equal("2026-11-18.0", result.Release);
             Assert.Equal(2, result.InputCount);
             Assert.Equal(1, result.OutputCount); // only the places partition is read
             Assert.True(File.Exists(result.OutputCsvPath));

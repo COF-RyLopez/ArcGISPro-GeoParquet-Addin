@@ -564,9 +564,9 @@
                             <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding BridgeRoot, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,6"
                                      ToolTipService.ToolTip="Default: https://overturemapswestus2.blob.core.windows.net/bridgefiles"/>
                             <TextBlock Grid.Row="1" Grid.Column="0" Text="Release" VerticalAlignment="Center" Margin="0,0,8,6"
-                                       ToolTipService.ToolTip="Overture release containing the bridge files to query."/>
+                                       ToolTipService.ToolTip="Overture release containing the bridge files to query. Leave blank to use the newest published release."/>
                             <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding BridgeRelease, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,6"
-                                     ToolTipService.ToolTip="Use the same release as the Overture data you matched against when possible."/>
+                                     ToolTipService.ToolTip="Leave blank to use the newest published release. Use the same release as the Overture data you matched against when possible; Overture deletes older releases."/>
                             <TextBlock Grid.Row="2" Grid.Column="0" Text="Theme" VerticalAlignment="Center" Margin="0,0,8,6"
                                        ToolTipService.ToolTip="Bridge theme to query. Use addresses for address validation outputs or places for Places enrichment outputs."/>
                             <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding BridgeTheme, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,6"

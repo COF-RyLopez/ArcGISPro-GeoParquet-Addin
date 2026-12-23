@@ -42,8 +42,6 @@ namespace DuckDBGeoparquet.Models
         public string TargetDatasetType => TargetType == GersifyTargetType.Addresses ? "address" : "place";
         public string TargetLabel => TargetType == GersifyTargetType.Addresses ? "Overture Addresses" : "Overture Places";
 
-        public static string DefaultReleaseVersion => "2026-10-21.0";
-
         public static string BuildTimestampSuffix() => DuckDBGeoparquet.Services.Timestamps.UtcSuffix();
     }
 
@@ -61,7 +59,11 @@ namespace DuckDBGeoparquet.Models
         public string InputCsvPath { get; set; }
         public string OutputFolder { get; set; }
         public string BridgeRoot { get; set; } = DefaultBridgeRoot;
-        public string Release { get; set; } = GersifyOptions.DefaultReleaseVersion;
+        /// <summary>
+        /// Release whose bridge files to read. Leave blank for the newest published release;
+        /// there is no built-in date because Overture deletes releases after about two months.
+        /// </summary>
+        public string Release { get; set; }
         public string Theme { get; set; } = "places";
         public string Type { get; set; } = "place";
         public int MaxRows { get; set; } = 250000;

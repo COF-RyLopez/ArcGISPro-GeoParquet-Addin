@@ -11,7 +11,19 @@ namespace DuckDBGeoparquet.Services
     public sealed class BridgeFileService : IDisposable
     {
         private readonly DuckDBManager _duckDb = new();
+        private readonly OvertureReleaseDiscovery _discovery;
         private bool _isDisposed;
+
+        public BridgeFileService(OvertureReleaseDiscovery discovery = null)
+            => _discovery = discovery ?? new OvertureReleaseDiscovery();
+
+        /// <summary>
+        /// The release the data was matched against when that is a real release, otherwise the
+        /// typed one. A folder that is not an Overture download reads back as its own folder
+        /// name, which is not a release. Blank means the newest published release.
+        /// </summary>
+        public static string ChooseRelease(string matchedRelease, string typedRelease)
+            => OvertureReleaseId.TryNormalize(matchedRelease, out string release) ? release : typedRelease;
 
         public async Task<TraceSourcesResult> TraceSourcesAsync(
             TraceSourcesOptions options,
@@ -26,6 +38,14 @@ namespace DuckDBGeoparquet.Services
                 throw new ArgumentException("Output folder is required.", nameof(options));
 
             Directory.CreateDirectory(options.OutputFolder);
+            string release = options.Release?.Trim();
+            if (string.IsNullOrEmpty(release))
+            {
+                progress?.Report("Looking up the newest Overture release...");
+                release = (await _discovery.GetLatestAsync(token: cancellationToken)).Release;
+            }
+            progress?.Report($"Using Overture release {release}.");
+
             string suffix = GersifyOptions.BuildTimestampSuffix();
             string outputCsvPath = Path.Combine(options.OutputFolder, $"gers_source_lookup_{suffix}.csv");
 
@@ -33,11 +53,12 @@ namespace DuckDBGeoparquet.Services
             // RunAsync moves the queries off the caller's thread (DuckDB.NET runs them
             // synchronously) and lets cancellation interrupt a long bridge-file scan.
             return await _duckDb.RunAsync(
-                () => TraceSourcesCoreAsync(options, outputCsvPath, progress, cancellationToken), cancellationToken);
+                () => TraceSourcesCoreAsync(options, release, outputCsvPath, progress, cancellationToken), cancellationToken);
         }
 
         private async Task<TraceSourcesResult> TraceSourcesCoreAsync(
             TraceSourcesOptions options,
+            string release,
             string outputCsvPath,
             IProgress<string> progress,
             CancellationToken cancellationToken)
@@ -53,7 +74,7 @@ namespace DuckDBGeoparquet.Services
             }
 
             progress?.Report("Querying Overture bridge files...");
-            await ExecuteNonQueryAsync(GersSql.BuildTraceSourcesCommand(options, outputCsvPath), cancellationToken);
+            await ExecuteNonQueryAsync(GersSql.BuildTraceSourcesCommand(options, release, outputCsvPath), cancellationToken);
             int outputCount = await ExecuteCountAsync(GersSql.TraceOutputTable, cancellationToken);
 
             GersSourceTraceCsv.EnrichTraceOutputCsv(outputCsvPath);
@@ -65,6 +86,7 @@ namespace DuckDBGeoparquet.Services
                 InputCount = inputCount,
                 OutputCount = outputCount,
                 OutputCsvPath = outputCsvPath,
+                Release = release,
                 DatasetCounts = datasetCounts,
                 SampleRecords = sampleRecords,
                 DatasetSummaryText = GersSourceTraceCsv.FormatDatasetSummary(datasetCounts)

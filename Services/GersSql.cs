@@ -705,12 +705,12 @@ namespace DuckDBGeoparquet.Services
                   AND trim(CAST(gers_id AS VARCHAR)) <> '';";
         }
 
-        public static string BuildTraceSourcesCommand(TraceSourcesOptions options, string outputCsvPath)
+        public static string BuildTraceSourcesCommand(TraceSourcesOptions options, string release, string outputCsvPath)
         {
             if (options == null)
                 throw new ArgumentNullException(nameof(options));
 
-            string bridgeGlob = Escape(BuildBridgeGlob(options.BridgeRoot, options.Release, options.Theme, options.Type));
+            string bridgeGlob = Escape(BuildBridgeGlob(options.BridgeRoot, release, options.Theme, options.Type));
             string outputPath = Escape(outputCsvPath);
             string theme = Escape(options.Theme);
             string type = Escape(options.Type);
@@ -766,9 +766,9 @@ namespace DuckDBGeoparquet.Services
                 throw new ArgumentException(
                     $"Bridge files must be read from s3:// (for example {TraceSourcesOptions.DefaultBridgeRoot}) or a local folder; DuckDB cannot list files over plain HTTP.",
                     nameof(bridgeRoot));
-            string safeRelease = string.IsNullOrWhiteSpace(release)
-                ? GersifyOptions.DefaultReleaseVersion
-                : release.Trim();
+            if (string.IsNullOrWhiteSpace(release))
+                throw new ArgumentException("An Overture release is required to read bridge files.", nameof(release));
+            string safeRelease = release.Trim();
 
             return IsPartitionValue(theme) && IsPartitionValue(type)
                 ? $"{root}/{safeRelease}/*/theme={theme.Trim()}/type={type.Trim()}/*.parquet"
