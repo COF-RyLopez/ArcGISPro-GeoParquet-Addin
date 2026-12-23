@@ -28,7 +28,7 @@ namespace DuckDBGeoparquet.Services
     /// </summary>
     public sealed class NenaRecipeRunner
     {
-        private const string WorkToken = "@@WORK@@", GeoidToken = "@@GEOID@@", UpdatedToken = "@@UPDATED@@", YearToken = "@@YEAR@@";
+        private const string WorkToken = "@@WORK@@", GeoidToken = "@@GEOID@@", UpdatedToken = "@@UPDATED@@", YearToken = "@@YEAR@@", EachToken = "@@EACH@@";
 
         private readonly DbConnection _connection;
         private readonly ArcGisFeatureReader _reader;
@@ -52,7 +52,15 @@ namespace DuckDBGeoparquet.Services
 
             public string Text(string s) => Tokens.Aggregate(s, (t, kv) => t.Replace(kv.Key, kv.Value));
             public string Sql(string s) => Tokens.Aggregate(s, (t, kv) => t.Replace(kv.Key, GeoParquetSql.EscapeSqlLiteral(kv.Value)));
-            public void Warn(string message) { Warnings.Add(message); Progress?.Report("Warning: " + message); }
+            
+            /// <summary>Said once, however many of an "each" step's rows it applies to.</summary>
+            public void Warn(string message)
+            {
+                if (Warnings.Contains(message))
+                    return;
+                Warnings.Add(message);
+                Progress?.Report("Warning: " + message);
+            }
         }
 
         public async Task<NenaRecipeResult> RunAsync(NenaRecipe recipe, string geoid, string workFolder,
@@ -91,6 +99,14 @@ namespace DuckDBGeoparquet.Services
                 {
                     if (await ScalarAsync(run.Sql(step.When), run.Token).ConfigureAwait(false) is true)
                         await RunStepsAsync(recipe, step.Steps, run).ConfigureAwait(false);
+                }
+                else if (step.Each != null)
+                {
+                    foreach (var row in await RowsAsync(run.Sql(step.Each), run.Token).ConfigureAwait(false))
+                    {
+                        run.Tokens[EachToken] = Convert.ToString(row[0], CultureInfo.InvariantCulture);
+                        await RunStepsAsync(recipe, step.Steps, run).ConfigureAwait(false);
+                    }
                 }
                 else if (step.Download != null)
                 {

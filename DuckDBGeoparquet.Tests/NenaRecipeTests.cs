@@ -35,8 +35,9 @@ namespace DuckDBGeoparquet.Tests
             {""sql"": ""INSERT INTO seen SELECT p->>'NAME' FROM read_json('@@WORK@@/pts.ndjson', columns = {p: 'JSON', g: 'VARCHAR'})""},
             {""sql"": ""INSERT INTO seen SELECT 'psap' FROM read_json('@@WORK@@/psap.ndjson', columns = {p: 'JSON', g: 'VARCHAR'})""},
             {""when"": ""SELECT count(*) > 0 FROM seen"", ""steps"": [
-              {""download"": {""url"": ""https://example.test/zip/@@YEAR@@/@@GEOID@@.zip"", ""path"": ""@@WORK@@/@@YEAR@@.zip"", ""years"": 3, ""note"": ""Census roads used.""}},
-              {""sql"": ""INSERT INTO seen VALUES ('zip @@YEAR@@')""}]},
+              {""each"": ""SELECT unnest(['@@GEOID@@', '00002'])"", ""steps"": [
+                {""download"": {""url"": ""https://example.test/zip/@@YEAR@@/@@EACH@@.zip"", ""path"": ""@@WORK@@/@@YEAR@@_@@EACH@@.zip"", ""years"": 3, ""note"": ""Census roads used.""}},
+                {""sql"": ""INSERT INTO seen VALUES ('zip @@YEAR@@ @@EACH@@')""}]}]},
             {""when"": ""SELECT false"", ""steps"": [{""sql"": ""not sql""}]}],
           ""dropped"": ""SELECT 'SiteStructureAddressPoint', 'no_street', 2::BIGINT"",
           ""layers"": [{""layer"": ""SiteStructureAddressPoint"", ""table"": ""ssap"", ""geometry"": ""Point Z"", ""select"": ""SELECT 1 AS x WHERE false"", ""checks"": ""SELECT 1"", ""agency_fields"": []}]
@@ -93,7 +94,7 @@ namespace DuckDBGeoparquet.Tests
 
             using var command = connection.CreateCommand();
             command.CommandText = "SELECT string_agg(what, ',') FROM seen";
-            Assert.Equal("Pt 0,Pt 1,Pt 2,zip 2025", command.ExecuteScalar()); // 2026 is a 404
+            Assert.Equal("Pt 0,Pt 1,Pt 2,zip 2025 00001,zip 2025 00002", command.ExecuteScalar()); // 2026 is a 404
             Assert.Equal(2, result.Warnings.Count);
             Assert.Contains("PsapPolygon", result.Warnings[0]);
             Assert.Equal("Census roads used.", result.Warnings[1]);

@@ -93,13 +93,15 @@ namespace DuckDBGeoparquet.Services
             => Covers.ValueKind != JsonValueKind.Array || Covers.EnumerateArray().Any(e => e.GetString() == geoid);
     }
 
-    /// <summary>One step: exactly one of its kinds is set (<see cref="Steps"/> goes with <see cref="When"/>).</summary>
+    /// <summary>One step: exactly one of its kinds is set (<see cref="Steps"/> goes with <see cref="When"/> and <see cref="Each"/>).</summary>
     public sealed class NenaRecipeStep
     {
         [JsonPropertyName("sql")] public string Sql { get; set; }
         [JsonPropertyName("fetch")] public NenaRecipeFetch Fetch { get; set; }
         [JsonPropertyName("extent")] public string ExtentSql { get; set; }
         [JsonPropertyName("when")] public string When { get; set; }
+        /// <summary>A query: <see cref="Steps"/> run once per row, with its value as @@EACH@@.</summary>
+        [JsonPropertyName("each")] public string Each { get; set; }
         [JsonPropertyName("steps")] public List<NenaRecipeStep> Steps { get; set; }
         [JsonPropertyName("download")] public NenaRecipeDownload Download { get; set; }
     }

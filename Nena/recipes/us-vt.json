@@ -338,6 +338,57 @@
    "sql": "CREATE OR REPLACE TABLE a3_polygon AS\n        WITH piece AS (\n            SELECT p.geoid, p.name AS a2, m.geoid AS mgeoid, m.name AS a3, m.geom AS whole,\n                   ST_CollectionExtract(ST_Intersection(m.geom, p.geom), 3) AS geom\n            FROM municipality m JOIN package_area p ON m.incorporated AND ST_Intersects(m.geom, p.geom)),\n        used AS (SELECT DISTINCT geoid, a3 FROM ssap WHERE a3 <> 'Unincorporated')\n        SELECT d.domain AS discrpagid, '@@UPDATED@@' AS dateupdate, NULL::VARCHAR AS effective,\n               NULL::VARCHAR AS expire,\n               build_nguid('A3', boundary_uid('us-a3', x.mgeoid), d.domain) AS nguid,\n               'US' AS country, 'VT' AS a1, x.a2, x.a3,\n               x.mgeoid AS source_code, x.geoid, x.geom\n        FROM piece x JOIN package_domain d USING (geoid)\n        WHERE NOT ST_IsEmpty(x.geom)\n          AND (ST_Area(x.geom) >= 0.001 * ST_Area(x.whole)\n               OR EXISTS (SELECT 1 FROM used u WHERE u.geoid = x.geoid AND u.a3 = x.a3))"
   },
   {
+   "sql": "ALTER TABLE a2_polygon ADD COLUMN IF NOT EXISTS discrpagid VARCHAR"
+  },
+  {
+   "sql": "ALTER TABLE a2_polygon ADD COLUMN IF NOT EXISTS dateupdate VARCHAR"
+  },
+  {
+   "sql": "ALTER TABLE a2_polygon ADD COLUMN IF NOT EXISTS effective VARCHAR"
+  },
+  {
+   "sql": "ALTER TABLE a2_polygon ADD COLUMN IF NOT EXISTS expire VARCHAR"
+  },
+  {
+   "sql": "ALTER TABLE a2_polygon ADD COLUMN IF NOT EXISTS nguid VARCHAR"
+  },
+  {
+   "sql": "ALTER TABLE a2_polygon ADD COLUMN IF NOT EXISTS country VARCHAR"
+  },
+  {
+   "sql": "ALTER TABLE a2_polygon ADD COLUMN IF NOT EXISTS a1 VARCHAR"
+  },
+  {
+   "sql": "ALTER TABLE a2_polygon ADD COLUMN IF NOT EXISTS a2 VARCHAR"
+  },
+  {
+   "sql": "ALTER TABLE a3_polygon ADD COLUMN IF NOT EXISTS discrpagid VARCHAR"
+  },
+  {
+   "sql": "ALTER TABLE a3_polygon ADD COLUMN IF NOT EXISTS dateupdate VARCHAR"
+  },
+  {
+   "sql": "ALTER TABLE a3_polygon ADD COLUMN IF NOT EXISTS effective VARCHAR"
+  },
+  {
+   "sql": "ALTER TABLE a3_polygon ADD COLUMN IF NOT EXISTS expire VARCHAR"
+  },
+  {
+   "sql": "ALTER TABLE a3_polygon ADD COLUMN IF NOT EXISTS nguid VARCHAR"
+  },
+  {
+   "sql": "ALTER TABLE a3_polygon ADD COLUMN IF NOT EXISTS country VARCHAR"
+  },
+  {
+   "sql": "ALTER TABLE a3_polygon ADD COLUMN IF NOT EXISTS a1 VARCHAR"
+  },
+  {
+   "sql": "ALTER TABLE a3_polygon ADD COLUMN IF NOT EXISTS a2 VARCHAR"
+  },
+  {
+   "sql": "ALTER TABLE a3_polygon ADD COLUMN IF NOT EXISTS a3 VARCHAR"
+  },
+  {
    "sql": "CREATE OR REPLACE MACRO road_midpoint(g) AS CASE WHEN ST_GeometryType(g) = 'LINESTRING'\n                 THEN ST_LineInterpolatePoint(g, 0.5) ELSE ST_PointOnSurface(g) END"
   },
   {
@@ -417,30 +468,38 @@
    "when": "SELECT count(*) > 0 FROM road_fallback WHERE geoid = '@@GEOID@@'",
    "steps": [
     {
-     "download": {
-      "url": "https://www2.census.gov/geo/tiger/TIGER@@YEAR@@/ADDRFEAT/tl_@@YEAR@@_@@GEOID@@_addrfeat.zip",
-      "path": "@@WORK@@/tl_@@YEAR@@_@@GEOID@@_addrfeat.zip",
-      "years": 3,
-      "note": "No agency road centerlines cover this area, so its roads are the Census Bureau's TIGER address-range roads."
-     }
-    },
-    {
-     "sql": "CREATE OR REPLACE MACRO _uuid5_text(h) AS\n                     h[1:8] || '-' || h[9:12] || '-5' || h[14:16] || '-'\n                     || substr('89ab89ab89ab89ab', strpos('0123456789abcdef', h[17]), 1) || h[18:20] || '-' || h[21:32]"
-    },
-    {
-     "sql": "CREATE OR REPLACE MACRO agency_uid(source_key, source_id) AS\n                     _uuid5_text(sha1(from_hex('6f1d7a3e9b0c5d2a8e4f0a6b1c2d3e4f') || encode('record:' || source_key || ':' || source_id)))"
-    },
-    {
-     "sql": "CREATE OR REPLACE MACRO minted_uid(gers_id) AS _uuid5_text(sha1(from_hex('6f1d7a3e9b0c5d2a8e4f0a6b1c2d3e4f') || encode('gers:' || gers_id)))"
-    },
-    {
-     "sql": "CREATE OR REPLACE MACRO build_nguid(layer, address_uid, domain) AS\n                     'urn:emergency:uid:gis:' || layer || ':' || address_uid || ':' || domain"
-    },
-    {
-     "sql": "INSERT INTO road_seg (source_key, road_source, source_id, uid, street, from_l, to_l, from_r, to_r, zip_l, zip_r, road_class, oneway, speed_mph, geom)\n        SELECT 'tiger-addrfeat-@@YEAR@@', 'tiger', concat_ws(':', TLID, ARIDL, ARIDR),\n               -- TLID (the edge) plus the address-range IDs on each side: one ADDRFEAT row each\n               agency_uid('tiger-addrfeat', concat_ws(':', TLID, ARIDL, ARIDR)),\n               nullif(trim(FULLNAME), ''),\n               nullif(try_cast(regexp_extract(LFROMHN, '^[0-9]+') AS INTEGER), 0), nullif(try_cast(regexp_extract(LTOHN, '^[0-9]+') AS INTEGER), 0), nullif(try_cast(regexp_extract(RFROMHN, '^[0-9]+') AS INTEGER), 0), nullif(try_cast(regexp_extract(RTOHN, '^[0-9]+') AS INTEGER), 0),\n               nullif(ZIPL, ''), nullif(ZIPR, ''),\n               CASE coalesce(nullif(ROAD_MTFCC, ''), EDGE_MTFCC) WHEN 'S1100' THEN 'Primary' WHEN 'S1200' THEN 'Secondary' WHEN 'S1400' THEN 'Local' WHEN 'S1500' THEN 'Vehicular Trail' WHEN 'S1630' THEN 'Ramp' WHEN 'S1640' THEN 'Service Drive' WHEN 'S1710' THEN 'Walkway/Pedestrian Trail' WHEN 'S1720' THEN 'Stairway' WHEN 'S1730' THEN 'Local' WHEN 'S1740' THEN 'Local' WHEN 'S1750' THEN 'Local' WHEN 'S1780' THEN 'Local' WHEN 'S1820' THEN 'Walkway/Pedestrian Trail' WHEN 'S1830' THEN 'Walkway/Pedestrian Trail' ELSE 'Local' END, NULL, NULL,\n               ST_Force2D(geom)\n        FROM ST_Read('/vsizip/@@WORK@@/tl_@@YEAR@@_@@GEOID@@_addrfeat.zip/tl_@@YEAR@@_@@GEOID@@_addrfeat.shp')\n        WHERE coalesce(nullif(ROAD_MTFCC, ''), EDGE_MTFCC) LIKE 'S%'"
-    },
-    {
-     "sql": "INSERT INTO road_source_meta VALUES ('tiger-addrfeat-@@YEAR@@', 'tiger', 'U.S. Census Bureau (TIGER/Line address range features)', 'open', NULL, NULL, NULL, NULL, NULL)"
+     "each": "SELECT b.geoid FROM package_area a JOIN package_area b ON ST_DWithin(a.geom, b.geom, 0.0001) WHERE a.geoid = '@@GEOID@@' AND b.geoid IN (SELECT geoid FROM road_fallback) ORDER BY b.geoid <> a.geoid, b.geoid",
+     "steps": [
+      {
+       "download": {
+        "url": "https://www2.census.gov/geo/tiger/TIGER@@YEAR@@/ADDRFEAT/tl_@@YEAR@@_@@EACH@@_addrfeat.zip",
+        "path": "@@WORK@@/tl_@@YEAR@@_@@EACH@@_addrfeat.zip",
+        "years": 3,
+        "note": "No agency road centerlines cover this area, so its roads are the Census Bureau's TIGER address-range roads."
+       }
+      },
+      {
+       "sql": "CREATE OR REPLACE MACRO _uuid5_text(h) AS\n                     h[1:8] || '-' || h[9:12] || '-5' || h[14:16] || '-'\n                     || substr('89ab89ab89ab89ab', strpos('0123456789abcdef', h[17]), 1) || h[18:20] || '-' || h[21:32]"
+      },
+      {
+       "sql": "CREATE OR REPLACE MACRO agency_uid(source_key, source_id) AS\n                     _uuid5_text(sha1(from_hex('6f1d7a3e9b0c5d2a8e4f0a6b1c2d3e4f') || encode('record:' || source_key || ':' || source_id)))"
+      },
+      {
+       "sql": "CREATE OR REPLACE MACRO minted_uid(gers_id) AS _uuid5_text(sha1(from_hex('6f1d7a3e9b0c5d2a8e4f0a6b1c2d3e4f') || encode('gers:' || gers_id)))"
+      },
+      {
+       "sql": "CREATE OR REPLACE MACRO build_nguid(layer, address_uid, domain) AS\n                     'urn:emergency:uid:gis:' || layer || ':' || address_uid || ':' || domain"
+      },
+      {
+       "sql": "INSERT INTO road_seg (source_key, road_source, source_id, uid, street, from_l, to_l, from_r, to_r, zip_l, zip_r, road_class, oneway, speed_mph, geom)\n        SELECT 'tiger-addrfeat-@@YEAR@@', 'tiger', concat_ws(':', TLID, ARIDL, ARIDR),\n               -- TLID (the edge) plus the address-range IDs on each side: one ADDRFEAT row each\n               agency_uid('tiger-addrfeat', concat_ws(':', TLID, ARIDL, ARIDR)),\n               nullif(trim(FULLNAME), ''),\n               nullif(try_cast(regexp_extract(LFROMHN, '^[0-9]+') AS INTEGER), 0), nullif(try_cast(regexp_extract(LTOHN, '^[0-9]+') AS INTEGER), 0), nullif(try_cast(regexp_extract(RFROMHN, '^[0-9]+') AS INTEGER), 0), nullif(try_cast(regexp_extract(RTOHN, '^[0-9]+') AS INTEGER), 0),\n               nullif(ZIPL, ''), nullif(ZIPR, ''),\n               CASE coalesce(nullif(ROAD_MTFCC, ''), EDGE_MTFCC) WHEN 'S1100' THEN 'Primary' WHEN 'S1200' THEN 'Secondary' WHEN 'S1400' THEN 'Local' WHEN 'S1500' THEN 'Vehicular Trail' WHEN 'S1630' THEN 'Ramp' WHEN 'S1640' THEN 'Service Drive' WHEN 'S1710' THEN 'Walkway/Pedestrian Trail' WHEN 'S1720' THEN 'Stairway' WHEN 'S1730' THEN 'Local' WHEN 'S1740' THEN 'Local' WHEN 'S1750' THEN 'Local' WHEN 'S1780' THEN 'Local' WHEN 'S1820' THEN 'Walkway/Pedestrian Trail' WHEN 'S1830' THEN 'Walkway/Pedestrian Trail' ELSE 'Local' END, NULL, NULL,\n               ST_Force2D(geom)\n        FROM ST_Read('/vsizip/@@WORK@@/tl_@@YEAR@@_@@EACH@@_addrfeat.zip/tl_@@YEAR@@_@@EACH@@_addrfeat.shp')\n        WHERE coalesce(nullif(ROAD_MTFCC, ''), EDGE_MTFCC) LIKE 'S%'"
+      },
+      {
+       "sql": "DELETE FROM road_source_meta WHERE source_key = 'tiger-addrfeat-@@YEAR@@'"
+      },
+      {
+       "sql": "INSERT INTO road_source_meta VALUES ('tiger-addrfeat-@@YEAR@@', 'tiger', 'U.S. Census Bureau (TIGER/Line address range features)', 'open', NULL, NULL, NULL, NULL, NULL)"
+      }
+     ]
     }
    ]
   },
