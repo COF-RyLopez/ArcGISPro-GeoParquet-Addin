@@ -229,7 +229,7 @@ namespace DuckDBGeoparquet.Tests
             };
 
             string glob = GersSql.BuildBridgeGlob(options.BridgeRoot, options.Release, options.Theme, options.Type);
-            string sql = GersSql.BuildTraceSourcesCommand(options, "/tmp/output.csv");
+            string sql = GersSql.BuildTraceSourcesCommand(options, options.Release, "/tmp/output.csv");
 
             Assert.Equal("s3://overturemaps-us-west-2/bridgefiles/2026-10-21.0/*/theme=places/type=place/*.parquet", glob);
             Assert.Contains(glob, sql);
@@ -257,6 +257,12 @@ namespace DuckDBGeoparquet.Tests
         public void BuildBridgeGlob_RejectsOtherHttpRoots()
         {
             Assert.Throws<ArgumentException>(() => GersSql.BuildBridgeGlob("https://example.com/bridgefiles", "2026-10-21.0"));
+        }
+
+        [Fact]
+        public void BuildBridgeGlob_RequiresARelease()
+        {
+            Assert.Throws<ArgumentException>(() => GersSql.BuildBridgeGlob("s3://overturemaps-us-west-2/bridgefiles", " "));
         }
 
         [Theory]

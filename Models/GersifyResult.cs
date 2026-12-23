@@ -29,6 +29,8 @@ namespace DuckDBGeoparquet.Models
         public int InputCount { get; set; }
         public int OutputCount { get; set; }
         public string OutputCsvPath { get; set; }
+        /// <summary>Overture release whose bridge files were read.</summary>
+        public string Release { get; set; }
         public IReadOnlyDictionary<string, int> DatasetCounts { get; set; } = new Dictionary<string, int>();
         public IReadOnlyList<GersSourceTraceRecord> SampleRecords { get; set; } = [];
         public string DatasetSummaryText { get; set; } = string.Empty;
