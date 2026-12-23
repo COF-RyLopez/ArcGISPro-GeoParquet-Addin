@@ -348,6 +348,56 @@ namespace DuckDBGeoparquet.Tests
             Assert.Equal("∅ ; ∅ ; ∅ ; ∅ ; ∅ ; 0 ; ∅ ; ∅ ; ∅ ; ∅ ; ∅ ; Unknown source", Row(4));
         }
 
+        // Overture reordered the bbox struct in 2026-12-16.0: xmin, xmax, ymin, ymax became
+        // xmin, ymin, xmax, ymax (GeoParquet 1.1). Users keep snapshots from both sides of the change.
+        private const string BboxBeforeDecember2026 = "xmin := ST_XMin(g), xmax := ST_XMax(g), ymin := ST_YMin(g), ymax := ST_YMax(g)";
+        private const string BboxSinceDecember2026 = "xmin := ST_XMin(g), ymin := ST_YMin(g), xmax := ST_XMax(g), ymax := ST_YMax(g)";
+        private const string BboxMatchesGeometry = "bbox.xmin = ST_XMin(geometry) AND bbox.xmax = ST_XMax(geometry) AND bbox.ymin = ST_YMin(geometry) AND bbox.ymax = ST_YMax(geometry)";
+
+        private void WriteBboxFixture(string file, string bboxFields, string idPrefix) =>
+            Sql(GeoParquetSql.BuildCopyCommand($@"SELECT '{idPrefix}' || id AS id, g AS geometry, struct_pack({bboxFields}) AS bbox FROM (VALUES
+                ('inside', ST_GeomFromText('POLYGON((-119.8 36.7, -119.7 36.7, -119.7 36.75, -119.8 36.75, -119.8 36.7))')),
+                ('straddles', ST_GeomFromText('POLYGON((-120.0 36.7, -119.85 36.7, -119.85 36.8, -120.0 36.8, -120.0 36.7))')),
+                ('outside', ST_GeomFromText('POLYGON((-118.0 35.0, -117.9 35.0, -117.9 35.1, -118.0 35.1, -118.0 35.0))'))) AS t(id, g)", file));
+
+        [SkippableTheory]
+        [InlineData(BboxBeforeDecember2026, false)]
+        [InlineData(BboxBeforeDecember2026, true)]
+        [InlineData(BboxSinceDecember2026, false)]
+        [InlineData(BboxSinceDecember2026, true)]
+        public void Load_ReadsBboxByNameInEitherFieldOrder(string bboxFields, bool clip)
+        {
+            Spatial();
+            string file = Path.Combine(_folder, "building.parquet");
+            WriteBboxFixture(file, bboxFields, "");
+
+            Sql(S3Ingester.BuildLoadQuery(file, "building", new[] { "id", "geometry", "bbox" },
+                new ExtentBounds(-119.9, 36.6, -119.6, 36.9), clipGeometry: clip));
+
+            Assert.Equal("inside,straddles", Scalar("SELECT string_agg(id, ',' ORDER BY id) FROM current_table"));
+            Assert.Equal(2L, Convert.ToInt64(Scalar($"SELECT count(*) FROM current_table WHERE {BboxMatchesGeometry}")));
+
+            string export = Path.Combine(_folder, "export.parquet");
+            Sql(GeoParquetSql.BuildCopyCommand(GeoParquetSql.BuildGeometryExportSelect("POLYGON", true, true), export));
+            Assert.Equal(2L, Convert.ToInt64(Scalar($"SELECT count(*) FROM read_parquet('{GeoParquetSql.EscapeSqlLiteral(export)}') WHERE {BboxMatchesGeometry}")));
+        }
+
+        [SkippableTheory]
+        [InlineData(S3Ingester.S3FastReadParquetOptions)]
+        [InlineData(S3Ingester.S3ReadParquetOptions)]
+        public void Load_MixesReleasesWithDifferentBboxFieldOrder(string readOptions)
+        {
+            Spatial();
+            WriteBboxFixture(Path.Combine(_folder, "2026-11.parquet"), BboxBeforeDecember2026, "nov-");
+            WriteBboxFixture(Path.Combine(_folder, "2026-12.parquet"), BboxSinceDecember2026, "dec-");
+
+            Sql(S3Ingester.BuildLoadQuery(Path.Combine(_folder, "2026-*.parquet"), "building", new[] { "id", "geometry", "bbox" },
+                new ExtentBounds(-119.9, 36.6, -119.6, 36.9), readParquetOptions: readOptions));
+
+            Assert.Equal("dec-inside,dec-straddles,nov-inside,nov-straddles", Scalar("SELECT string_agg(id, ',' ORDER BY id) FROM current_table"));
+            Assert.Equal(4L, Convert.ToInt64(Scalar($"SELECT count(*) FROM current_table WHERE {BboxMatchesGeometry}")));
+        }
+
         public void Dispose() { _connection.Dispose(); Directory.Delete(_folder, true); }
     }
 }
