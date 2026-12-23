@@ -53,9 +53,9 @@ GERS candidate bounds now include the matching radius. Candidate generation hand
 
 Automatic address GERS assignment requires the complete normalized street address, including supplied unit, to agree. Fractional numbers, suffixes, and hyphenated numbers are no longer reduced to leading digits. Fuzzy candidates remain available for review; stricter acceptance can reduce automatic match rates.
 
-Local geocoding searches postal city and units and retains the full query. Batch geocoding does not successively remove locality until a weak hit appears. It accepts only one compatible complete-address candidate with a matching structured house number and valid coordinates. Scores remain heuristics, not probabilities. The candidate ceiling is 100; broad or ambiguous searches still need human review.
+Local geocoding searches postal city and units and retains the full query. File geocoding (`AddressMatcher`) reads the address data once for all rows. It assigns a location only when the house number and street agree, any supplied city, ZIP, state and unit don't contradict the data, and one location is left. A missing street direction or type is accepted with a lower score when only one street fits; a different one never is. Scores remain heuristics, not probabilities. The candidate ceiling is 100; broad or ambiguous searches still need human review.
 
-Every processed file record produces a JSON decision containing original source ID, starting line, raw record, matched/review/unmatched status, and candidate alternatives. Blank-address records stay in the report. Quoted multiline CSV records retain their starting line. Separate unit fields are preserved even alongside a full-address field. Existing row limits are reported. Successful matches can still be added as a feature class. GERS input uses the selected layer's query scope, including its definition query.
+The result is one feature class with every input row and column, plus status, score, reason and the matched or suggested address. Only matched rows have a point. Blank-address rows stay in it. Separate unit fields are honored even alongside a full-address field. There is no row limit. GERS input uses the selected layer's query scope, including its definition query.
 
 ## Validation and release gate
 

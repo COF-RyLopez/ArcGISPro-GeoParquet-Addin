@@ -23,7 +23,7 @@ namespace DuckDBGeoparquet.Services
         public OvertureGeocoderService()
         {
             _dataProcessor = new DataProcessor();
-            _locatorBuildService = new OvertureLocatorBuildService();
+            _locatorBuildService = new OvertureLocatorBuildService(_dataProcessor);
         }
 
         public async Task InitializeAsync()
@@ -67,6 +67,11 @@ namespace DuckDBGeoparquet.Services
             int perSourceLimit = Math.Max(maxResults, 25);
             var merged = new List<GeocodeCandidate>();
 
+            // The text search below needs the words as Overture spells them. The matcher also knows
+            // "Avenue" from "Ave" and an address written with its city, state and ZIP.
+            var match = await MatchOneAsync(query, cancellationToken);
+            if (match != null) merged.Add(match);
+
             if (!string.IsNullOrWhiteSpace(addressParquetGlob))
             {
                 var addressCandidates = await _dataProcessor.SearchAddressCandidatesAsync(addressParquetGlob, normalizedQuery, searchExtent == null ? null : new ExtentBounds(searchExtent.XMin, searchExtent.YMin, searchExtent.XMax, searchExtent.YMax), perSourceLimit, cancellationToken);
@@ -82,26 +87,137 @@ namespace DuckDBGeoparquet.Services
             return merged
                 .OrderByDescending(c => c.Score)
                 .ThenBy(c => c.DisplayLabel, StringComparer.OrdinalIgnoreCase)
+                .DistinctBy(c => (c.SourceType, c.Longitude, c.Latitude, c.SourceType == "Address" ? "" : c.DisplayLabel))
                 .Take(Math.Clamp(maxResults, 1, 100))
                 .ToList();
         }
 
-        /// <summary>
-        /// Geocodes a single query and returns the best candidate (or null).
-        /// Used for file geocoding; goes through the same pipeline as
-        /// interactive search, so it honors PreferLocatorSearch.
-        /// </summary>
-        public async Task<GeocodeCandidate> GeocodeBestAsync(string query, CancellationToken cancellationToken = default)
+        private async Task<GeocodeCandidate> MatchOneAsync(string query, CancellationToken token)
         {
-            var decision = await GeocodeForReviewAsync(query, cancellationToken);
-            return decision.Match;
+            string file = FindNewestFile("address");
+            if (file == null) return null;
+            var matches = await _dataProcessor.RunWithConnectionAsync(async connection =>
+            {
+                string prepared = PreparedAddressPath(file);
+                string sql = File.Exists(prepared)
+                    ? OvertureAddressSource.BuildPreparedSelect(prepared)
+                    : OvertureAddressSource.BuildSelect(file, await OvertureAddressSource.ReadColumnsAsync(connection, file, token));
+                return await AddressMatcher.MatchAsync(connection, sql, [new AddressInput(query)], token);
+            }, token);
+            var match = matches[0];
+            if (match.Address == null) return null;
+            bool matched = match.Status == AddressMatchStatus.Matched;
+            return new GeocodeCandidate
+            {
+                DisplayLabel = match.Address.Label,
+                Longitude = match.Address.Longitude,
+                Latitude = match.Address.Latitude,
+                SourceType = "Address",
+                MatchTier = matched ? "exact" : "token",
+                ConfidenceTier = matched ? "High" : "Low",
+                Score = matched ? 400 : 165
+            };
         }
 
-        public async Task<GeocodeDecision> GeocodeForReviewAsync(string query, CancellationToken cancellationToken = default)
+        public Task<GeocodeInputTable> ReadInputTableAsync(string path, CancellationToken token = default)
+            => _dataProcessor.RunWithConnectionAsync(connection => GeocodeFileReader.ReadAsync(connection, path, token), token);
+
+        /// <summary>Matches every row of a table to the newest downloaded addresses.</summary>
+        public async Task<IReadOnlyList<AddressMatch>> MatchTableAsync(GeocodeInputTable table, IProgress<string> progress = null, CancellationToken token = default)
         {
-            var candidates = await SearchAsync(query, null, 100, cancellationToken);
-            return GeocodeAcceptance.Evaluate(query, candidates);
+            string prepared = await PrepareAddressesAsync(_dataProcessor, progress, token);
+            progress?.Report($"Matching {table.Rows.Count:N0} rows...");
+            var inputs = Enumerable.Range(0, table.Rows.Count).Select(table.GetAddress).ToList();
+            return await _dataProcessor.RunWithConnectionAsync(connection =>
+                AddressMatcher.MatchAsync(connection, OvertureAddressSource.BuildPreparedSelect(prepared), inputs, token), token);
         }
+
+        /// <summary>Writes a geocoded table to a new layer in the project. Returns the layer name.</summary>
+        public async Task<string> SaveTableAsync(GeocodeInputTable table, IReadOnlyList<AddressMatch> matches, string layerName)
+        {
+            string scratch = Path.Combine(Path.GetTempPath(), $"overture_geocode_{Guid.NewGuid():N}");
+            Directory.CreateDirectory(scratch);
+            try
+            {
+                string geodatabase = Path.Combine(scratch, "geocode.gdb");
+                await _dataProcessor.RunWithConnectionAsync(async connection =>
+                {
+                    await GeocodeOutput.WriteAsync(connection, table, matches, geodatabase);
+                    return true;
+                });
+                await GeocodeResultWriter.CopyToProjectAsync(geodatabase, layerName, matches.Count);
+                return layerName;
+            }
+            finally
+            {
+                try { Directory.Delete(scratch, true); }
+                catch (Exception ex) { AddinLog.Write($"Leaving {scratch}: {ex.Message}"); }
+            }
+        }
+
+        // One prepared file per downloaded file; the time stamp covers old folders that were overwritten in place.
+        private static string PreparedAddressPath(string addressFile)
+        {
+            string folder = Path.GetDirectoryName(Path.GetDirectoryName(addressFile));
+            string sample = addressFile.Contains('*') ? Path.GetDirectoryName(addressFile) : addressFile;
+            return Path.Combine(ProjectDataLocator.GetAddinDataBase(), "Geocoding",
+                $"addresses_{Path.GetFileName(folder)}_{File.GetLastWriteTimeUtc(sample).Ticks:x}.parquet");
+        }
+
+        /// <summary>
+        /// The newest downloaded addresses with missing cities filled in from Overture's city
+        /// boundaries. Done once per download, then reused. Without a connection to Overture the
+        /// cities stay empty and the next call tries again.
+        /// </summary>
+        internal static async Task<string> PrepareAddressesAsync(DataProcessor dataProcessor, IProgress<string> progress, CancellationToken token)
+        {
+            string source = FindNewestFile("address")
+                ?? throw new InvalidOperationException("This project has no downloaded addresses. Download Overture Addresses first.");
+            string prepared = PreparedAddressPath(source);
+            if (File.Exists(prepared)) return prepared;
+
+            string folder = Path.GetDirectoryName(prepared);
+            Directory.CreateDirectory(folder);
+            string temporary = Path.Combine(folder, $"preparing_{Guid.NewGuid():N}.parquet");
+            async Task<string> FindDivisionAreasAsync() =>
+                OvertureAddressSource.DivisionAreasPath((await new OvertureReleaseDiscovery().GetLatestAsync(token: token).ConfigureAwait(false)).Release);
+            Task Write(Func<Task<string>> boundaries) => dataProcessor.RunWithConnectionAsync(async connection =>
+            {
+                await OvertureAddressSource.PrepareAsync(connection, source, boundaries, temporary, token);
+                return true;
+            }, token);
+
+            progress?.Report("Preparing the downloaded addresses. This happens once per download...");
+            try
+            {
+                try
+                {
+                    await Write(FindDivisionAreasAsync);
+                }
+                catch (Exception ex) when (!token.IsCancellationRequested)
+                {
+                    AddinLog.Write($"City boundaries were not available, so missing cities stay empty: {ex.Message}");
+                    progress?.Report("Overture's city boundaries can't be reached. Continuing without them...");
+                    prepared = Path.Combine(folder, "addresses_without_boundaries.parquet");
+                    await Write(null);
+                }
+                File.Move(temporary, prepared, overwrite: true);
+            }
+            finally
+            {
+                if (File.Exists(temporary)) File.Delete(temporary);
+            }
+
+            foreach (string old in Directory.EnumerateFiles(folder, "addresses_*.parquet").Where(f => !f.Equals(prepared, StringComparison.OrdinalIgnoreCase)))
+            {
+                try { File.Delete(old); }
+                catch (IOException ex) { AddinLog.Write($"Leaving {old}: {ex.Message}"); }
+            }
+            return prepared;
+        }
+
+        /// <summary>Copies the built locator, or packages it when <paramref name="targetPath"/> ends in .gcpk.</summary>
+        public Task<string> SaveLocatorAsync(string targetPath) => _locatorBuildService.SaveLocatorAsync(targetPath);
 
         public bool IsLocatorReady()
         {
@@ -113,9 +229,10 @@ namespace DuckDBGeoparquet.Services
             return _locatorBuildService.ReadBuildMetadata();
         }
 
-        public async Task<LocatorBuildResult> BuildLocatorAsync(bool forceRebuild)
+        public async Task<LocatorBuildResult> BuildLocatorAsync(IProgress<string> progress = null)
         {
-            return await _locatorBuildService.BuildOrRebuildLocatorAsync(forceRebuild);
+            await InitializeAsync();
+            return await _locatorBuildService.BuildAsync(progress);
         }
 
         /// <summary>
@@ -190,23 +307,37 @@ namespace DuckDBGeoparquet.Services
         public static bool HasSearchableData() =>
             ResolveParquetGlobPath("address") != null || ResolveParquetGlobPath("place") != null;
 
-        private static string ResolveParquetGlobPath(string dataType)
+        /// <summary>
+        /// Newest download that has this type, so Addresses and Places can come from
+        /// different downloads and a later download without one doesn't hide it.
+        /// </summary>
+        private static string FindNewestFolder(string dataType)
         {
             string dataRoot = ResolveDataRootPath();
-            if (string.IsNullOrWhiteSpace(dataRoot) || !Directory.Exists(dataRoot))
+            if (string.IsNullOrWhiteSpace(dataRoot) || !Directory.Exists(dataRoot)) return null;
+            return OvertureDataPaths.FindNewestFolderContaining(dataRoot, folder =>
             {
-                return null;
-            }
-
-            // Newest download that has this type, so Addresses and Places can come from
-            // different downloads and a later download without one doesn't hide it.
-            static bool HasType(string folder, string type)
-            {
-                string dir = Path.Combine(folder, type);
+                string dir = Path.Combine(folder, dataType);
                 return Directory.Exists(dir) && Directory.EnumerateFiles(dir, "*.parquet").Any();
-            }
-            string folder = OvertureDataPaths.FindNewestFolderContaining(
-                dataRoot, f => HasType(f, dataType), allowPlainRoot: false);
+            }, allowPlainRoot: false);
+        }
+
+        /// <summary>The newest downloaded file of a type, preferring the original over the display copy.</summary>
+        internal static string FindNewestFile(string dataType)
+        {
+            string folder = FindNewestFolder(dataType);
+            return folder == null ? null : OvertureAddressSource.FindFile(folder, dataType);
+        }
+
+        internal static string FindNewestRelease(string dataType)
+        {
+            string folder = FindNewestFolder(dataType);
+            return folder == null ? null : DownloadSnapshot.ReadRelease(folder);
+        }
+
+        private static string ResolveParquetGlobPath(string dataType)
+        {
+            string folder = FindNewestFolder(dataType);
             return folder == null ? null : Path.Combine(folder, dataType, "*.parquet");
         }
 

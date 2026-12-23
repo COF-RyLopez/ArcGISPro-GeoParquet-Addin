@@ -105,30 +105,30 @@
                     HorizontalAlignment="Left"
                     Margin="0,0,0,8"
                     Command="{Binding GeocodeFileCommand}"
-                    ToolTip="Finds every address in a CSV, TXT or TSV file (first 500 rows) and adds the matches to the map. Common column names such as address, city, state and ZIP are recognized."
+                    ToolTip="Finds every address in a CSV or text file, an Excel sheet (.xlsx) or a geodatabase table, and adds the whole table to the map. Uses columns named address, city, state and ZIP."
                     Style="{DynamicResource Esri_Button}" />
-            <Expander Header="Faster search (locator)" IsExpanded="False" Style="{DynamicResource Esri_Expander}">
+            <Expander Header="ArcGIS locator" IsExpanded="False" Style="{DynamicResource Esri_Expander}">
                 <StackPanel Margin="4,8,4,4">
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
                         <CheckBox Content="Use the locator when it is ready"
                                   IsChecked="{Binding UseLocatorSearch}"
                                   VerticalAlignment="Center"/>
                         <ui:InfoButton Header="Locator"
-                                       Description="An ArcGIS locator built from your downloaded addresses and places. Build it once, then rebuild it after you download new data. Without it, search still works on the downloaded files."
+                                       Description="An ArcGIS locator built from your downloaded addresses and places. Use it here, in Pro's Locate pane and in Pro's geocoding tools, or save a copy for other projects. Build it again after you download new data. Without it, search still works on the downloaded files."
                                        VerticalAlignment="Center"
                                        Margin="6,0,0,0"/>
                     </StackPanel>
                     <WrapPanel>
-                        <Button Content="Build"
+                        <Button Content="Build locator"
                                 Margin="0,0,6,6"
                                 Command="{Binding BuildLocatorCommand}"
                                 Style="{DynamicResource Esri_Button}"
-                                ToolTip="Builds the locator from your newest download."/>
-                        <Button Content="Rebuild"
+                                ToolTip="Builds the locator from your newest downloads, replacing the one built before."/>
+                        <Button Content="Save locator…"
                                 Margin="0,0,6,6"
-                                Command="{Binding RebuildLocatorCommand}"
+                                Command="{Binding SaveLocatorCommand}"
                                 Style="{DynamicResource Esri_Button}"
-                                ToolTip="Builds the locator again, even if one exists."/>
+                                ToolTip="Saves a copy (.loc) to use in any project, or a package (.gcpk) to share."/>
                         <Button Content="Refresh status"
                                 Margin="0,0,0,6"
                                 Command="{Binding RefreshLocatorStatusCommand}"

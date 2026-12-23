@@ -243,9 +243,28 @@ namespace DuckDBGeoparquet.Services
         private static string AppendDownloadDerivedColumns(string projection, string actualS3Type, IReadOnlyList<string> columnNames, bool includeSourceProvenance)
         {
             projection = AppendPlaceDerivedColumns(projection, actualS3Type, columnNames);
+            projection = AppendAddressDerivedColumns(projection, actualS3Type, columnNames);
             return includeSourceProvenance
                 ? AppendSourceProvenanceColumns(projection, columnNames)
                 : projection;
+        }
+
+        /// <summary>
+        /// City and state from address_levels, a nested list ArcGIS can't show. The names match the
+        /// ones derived for places.
+        /// </summary>
+        private static string AppendAddressDerivedColumns(string projection, string actualS3Type, IReadOnlyList<string> columnNames)
+        {
+            if (!string.Equals(actualS3Type, "address", StringComparison.OrdinalIgnoreCase) || columnNames == null ||
+                !columnNames.Any(c => c.Equals("address_levels", StringComparison.OrdinalIgnoreCase)))
+            {
+                return projection;
+            }
+
+            var derivedColumns = new List<string>();
+            AddDerivedAddressColumn(derivedColumns, columnNames, "address_locality", OvertureAddressSource.CityFromLevels);
+            AddDerivedAddressColumn(derivedColumns, columnNames, "address_region", OvertureAddressSource.RegionFromLevels);
+            return derivedColumns.Count == 0 ? projection : $"{projection}, {string.Join(", ", derivedColumns)}";
         }
 
         private static string AppendPlaceDerivedColumns(string projection, string actualS3Type, IReadOnlyList<string> columnNames)

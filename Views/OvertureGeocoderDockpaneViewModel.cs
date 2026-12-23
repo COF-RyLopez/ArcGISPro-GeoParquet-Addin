@@ -186,7 +186,7 @@ namespace DuckDBGeoparquet.Views
         public ICommand AddResultsToMapCommand { get; private set; }
         public ICommand GeocodeFileCommand { get; private set; }
         public ICommand BuildLocatorCommand { get; private set; }
-        public ICommand RebuildLocatorCommand { get; private set; }
+        public ICommand SaveLocatorCommand { get; private set; }
         public ICommand RefreshLocatorStatusCommand { get; private set; }
 
         private void InitializeRuntime()
@@ -199,8 +199,8 @@ namespace DuckDBGeoparquet.Views
             ClearResultsCommand = new RelayCommand(ClearResults);
             AddResultsToMapCommand = new RelayCommand(async () => await AddResultsToMapAsync(), () => !_isSearching && !_isAddingToMap && !_isGeocodingFile && Results.Count > 0);
             GeocodeFileCommand = new RelayCommand(async () => await GeocodeFileAsync(), () => !_isSearching && !_isAddingToMap && !_isGeocodingFile);
-            BuildLocatorCommand = new RelayCommand(async () => await BuildLocatorAsync(false), () => !_isBuildingLocator);
-            RebuildLocatorCommand = new RelayCommand(async () => await BuildLocatorAsync(true), () => !_isBuildingLocator);
+            BuildLocatorCommand = new RelayCommand(async () => await BuildLocatorAsync(), () => !_isBuildingLocator);
+            SaveLocatorCommand = new RelayCommand(async () => await SaveLocatorAsync(), () => !_isBuildingLocator && _geocoderService?.IsLocatorReady() == true);
             RefreshLocatorStatusCommand = new RelayCommand(RefreshLocatorStatus);
         }
 
@@ -289,16 +289,12 @@ namespace DuckDBGeoparquet.Views
         }
 
         /// <summary>
-        /// Geocodes a delimited file of addresses (like the Geocode File tool)
-        /// using the same search pipeline as single queries — the ArcGIS
-        /// locator when preferred and ready, the local DuckDB search otherwise
-        /// — and adds the matches to the map as a feature class.
+        /// Matches every row of a table to the downloaded Overture addresses and adds the
+        /// whole table to the map: all rows, all columns, and what was found for each.
         /// </summary>
         private async Task GeocodeFileAsync()
         {
-            string addressFile = UiActions.BrowseForFile(
-                "Select a file of addresses to geocode",
-                "Delimited text (*.csv;*.txt;*.tsv)|*.csv;*.txt;*.tsv|All files (*.*)|*.*");
+            string addressFile = UiActions.BrowseForTable("Select a table of addresses to geocode");
             if (addressFile == null)
             {
                 return;
@@ -308,63 +304,21 @@ namespace DuckDBGeoparquet.Views
             RaiseFileWorkflowCommandStatesChanged();
             try
             {
-                string[] lines = await Task.Run(() => File.ReadAllLines(addressFile));
-                if (lines.Length == 0)
+                StatusText = "Reading the table...";
+                var table = await _geocoderService.ReadInputTableAsync(addressFile);
+                if (table.Rows.Count == 0)
                 {
-                    StatusText = "The selected file is empty.";
+                    StatusText = "The table has no rows.";
                     return;
                 }
 
-                const int MaxRows = 500;
-                var parseResult = GeocodeFileParser.Parse(lines, MaxRows);
-                var queries = parseResult.Queries;
-                AddinLog.Write($"Geocode file: parsed {queries.Count} query row(s) from '{addressFile}'.");
-
-                if (queries.Count == 0)
-                {
-                    StatusText = "No addresses found in the file.";
-                    return;
-                }
-
-                var matched = new List<GeocodeCandidate>();
-                var matchedQueries = new List<string>();
-                var decisions = new List<GeocodeDecision>();
-                int done = 0;
-                foreach (var q in queries)
-                {
-                    // Keep locality and the complete supplied address; fuzzy candidates go to review.
-                    var decision = await _geocoderService.GeocodeForReviewAsync(q.SourceQuery);
-                    decisions.Add(decision);
-                    if (decision.Match != null)
-                    {
-                        matched.Add(decision.Match);
-                        matchedQueries.Add(q.SourceQuery);
-                    }
-                    done++;
-                    if (done % 20 == 0)
-                    {
-                        StatusText = $"Geocoding file... {done}/{queries.Count}";
-                    }
-                }
-
-                string reviewDirectory = Path.Combine(ProjectDataLocator.GetAddinDataBase(), "Geocoding");
-                Directory.CreateDirectory(reviewDirectory);
-                string reviewFile = Path.Combine(reviewDirectory, $"geocode_review_{Timestamps.UtcStamp()}_{Guid.NewGuid():N}.json");
-                await File.WriteAllTextAsync(reviewFile, System.Text.Json.JsonSerializer.Serialize(
-                    decisions.Select((decision, index) => new { SourceLine = queries[index].SourceLine, SourceId = queries[index].SourceId, RawInput = queries[index].RawInput, Decision = decision }),
-                    new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
-
-                if (matched.Count == 0)
-                {
-                    StatusText = $"No automatic matches. Review all {queries.Count} inputs in {reviewFile}";
-                    return;
-                }
-
-                string name = $"OvertureGeocodeFile_{Timestamps.LocalSuffix()}";
-                await GeocodeResultWriter.WriteToFeatureClassAsync(matched, name, matchedQueries);
-                StatusText = $"Geocoded {matched.Count} of {queries.Count} address(es)" +
-                             (parseResult.WasTruncated ? $" (first {MaxRows} rows)" : string.Empty) +
-                             $"; added layer '{name}'. Review report: {reviewFile}";
+                var matches = await _geocoderService.MatchTableAsync(table, new Progress<string>(text => StatusText = text));
+                StatusText = "Adding the results to the map...";
+                string name = await _geocoderService.SaveTableAsync(table, matches, $"OvertureGeocodeFile_{Timestamps.LocalSuffix()}");
+                int Count(AddressMatchStatus status) => matches.Count(m => m.Status == status);
+                StatusText = $"Matched {Count(AddressMatchStatus.Matched):N0} of {matches.Count:N0} rows. " +
+                             $"{Count(AddressMatchStatus.Review):N0} to review, {Count(AddressMatchStatus.Unmatched):N0} not found. " +
+                             $"Every row is in the layer '{name}'; see geocode_status and geocode_note in its table.";
             }
             catch (Exception ex)
             {
@@ -438,58 +392,72 @@ namespace DuckDBGeoparquet.Views
             }
         }
 
-        private async Task BuildLocatorAsync(bool forceRebuild)
+        private async Task BuildLocatorAsync()
         {
             _isBuildingLocator = true;
-            (BuildLocatorCommand as RelayCommand)?.RaiseCanExecuteChanged();
-            (RebuildLocatorCommand as RelayCommand)?.RaiseCanExecuteChanged();
-            LocatorStatusText = forceRebuild ? "Rebuilding hybrid locator..." : "Building hybrid locator...";
-
+            RaiseLocatorCommandStatesChanged();
+            LocatorStatusText = "Building the locator...";
             try
             {
-                var result = await _geocoderService.BuildLocatorAsync(forceRebuild);
+                var result = await _geocoderService.BuildLocatorAsync(new Progress<string>(text => LocatorStatusText = text));
+                LocatorStatusText = result.Message;
                 if (result.Succeeded)
-                {
-                    StatusText = "Hybrid locator build completed.";
-                    RefreshLocatorStatus();
-                }
-                else
-                {
-                    // Keep the failure message visible — RefreshLocatorStatus
-                    // would replace it with the generic "not built yet" text.
-                    LocatorStatusText = result.Message;
-                    StatusText = "Hybrid locator build failed. See locator status for details.";
-                }
+                    LocatorStatusText += " " + DescribeLocator();
             }
             catch (Exception ex)
             {
-                LocatorStatusText = $"Locator build error: {ex.Message}";
-                StatusText = "Locator build encountered an error.";
+                LocatorStatusText = $"Locator build failed: {ex.Message}";
             }
             finally
             {
                 _isBuildingLocator = false;
-                (BuildLocatorCommand as RelayCommand)?.RaiseCanExecuteChanged();
-                (RebuildLocatorCommand as RelayCommand)?.RaiseCanExecuteChanged();
+                RaiseLocatorCommandStatesChanged();
             }
+        }
+
+        private async Task SaveLocatorAsync()
+        {
+            string target = UiActions.BrowseToSaveFile("Save locator",
+                "Locator (*.loc)|*.loc|Locator package to share (*.gcpk)|*.gcpk", "OvertureLocator.loc");
+            if (target == null)
+            {
+                return;
+            }
+
+            _isBuildingLocator = true;
+            RaiseLocatorCommandStatesChanged();
+            LocatorStatusText = "Saving the locator...";
+            try
+            {
+                LocatorStatusText = $"Saved to {await _geocoderService.SaveLocatorAsync(target)}.";
+            }
+            catch (Exception ex)
+            {
+                LocatorStatusText = $"Could not save the locator: {ex.Message}";
+            }
+            finally
+            {
+                _isBuildingLocator = false;
+                RaiseLocatorCommandStatesChanged();
+            }
+        }
+
+        private void RaiseLocatorCommandStatesChanged()
+        {
+            (BuildLocatorCommand as RelayCommand)?.RaiseCanExecuteChanged();
+            (SaveLocatorCommand as RelayCommand)?.RaiseCanExecuteChanged();
         }
 
         private void RefreshLocatorStatus()
         {
-            if (_geocoderService == null)
-            {
-                LocatorStatusText = "Locator service unavailable.";
-                return;
-            }
+            LocatorStatusText = _geocoderService?.IsLocatorReady() == true ? DescribeLocator() : "Locator not built yet.";
+            RaiseLocatorCommandStatesChanged();
+        }
 
+        private string DescribeLocator()
+        {
             var metadata = _geocoderService.GetLocatorMetadata();
-            if (metadata == null || !_geocoderService.IsLocatorReady())
-            {
-                LocatorStatusText = "Hybrid locator not built yet.";
-                return;
-            }
-
-            LocatorStatusText = $"Locator ready ({metadata.ReleaseFolderName}), built {metadata.LastBuiltUtc:u}.";
+            return $"Built {metadata.LastBuiltUtc.ToLocalTime():g} from the {metadata.ReleaseFolderName} download.";
         }
 
         private async Task ZoomToSelectedAsync()
