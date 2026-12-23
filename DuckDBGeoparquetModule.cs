@@ -54,6 +54,12 @@ namespace DuckDBGeoparquet
         }
 
         /// <summary>
+        /// Commands that Command Search suggests while the GeoParquet tab is active.
+        /// </summary>
+        public override string[] GetSuggestedCMDIDs(string activeTabID) =>
+            CommandSearchSuggestions.ForTab(activeTabID) ?? base.GetSuggestedCMDIDs(activeTabID);
+
+        /// <summary>
         /// Cleanup when unloading the module
         /// </summary>
         protected override bool CanUnload()

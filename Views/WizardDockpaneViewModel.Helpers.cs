@@ -592,8 +592,8 @@ namespace DuckDBGeoparquet.Views
 
         private void BrowseFileGeodatabase()
         {
-            string folder = UiActions.BrowseForFolder(
-                "Select a file geodatabase (.gdb) or a folder that should contain Overture.gdb",
+            string folder = UiActions.BrowseForGeodatabaseOrFolder(
+                "Select a file geodatabase, or a folder for Overture.gdb",
                 ResolveFileGeodatabaseBrowseStart());
             if (folder != null)
             {

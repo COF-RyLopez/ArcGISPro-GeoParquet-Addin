@@ -81,7 +81,7 @@ The add-in is not digitally signed. If your organization only allows signed add-
 3. Click a provider: **Overture Maps**, **OpenStreetMap**, **Source Cooperative** or **Custom Sources**. The GeoParquet Data Loader opens and shows that provider's data
 4. Choose the data and the area, then click **Add to map**
 
-To add your own GeoParquet URL, click **Add Data Source**. For proxy and memory limits, click **Settings**.
+To add your own GeoParquet URL, click **Add Data Source**. For proxy and memory limits, click **Settings**. You can also find every tool by typing its name in Pro's Command Search box.
 
 The tools open as tabs in the same group as Pro's Catalog pane. Pro remembers where you move a pane, so if you used an earlier version, a tool may still open in its old place. Drag its title onto the Catalog pane's tabs once to move it.
 

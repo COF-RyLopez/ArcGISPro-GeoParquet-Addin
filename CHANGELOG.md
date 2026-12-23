@@ -40,6 +40,10 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 - **Explanations moved into Pro's info buttons**, and each pane has Pro's **?** button (and F1), which opens that tool's section in the README.
 - Messages that still said "Overture Maps Data Loader" now say GeoParquet Data Loader.
 
+### Changed (works like the rest of ArcGIS Pro)
+- **Pro's own browse window for folders and geodatabases.** Every folder Browse button (Data Loader, GERSify, Create MFC) opens ArcGIS Pro's browse window, with the project's folders and databases, instead of the Windows folder picker. The file geodatabase one lists file geodatabases first and folders under its type list. Single files (addresses to geocode, a NENA GeoPackage) still use the Windows window.
+- **Command Search.** Clicking Pro's search box while the GeoParquet tab is active suggests the add-in's main tools. Button tips now say what each one downloads, so searches such as "buildings", "geocode" or "multifile" find them. The two area drawing tools, which only work from the Data Loader, are no longer listed.
+
 ### Added (developer tooling)
 - **Static ribbon and pane checks** (`AddinContractTests`, any OS): every DAML `className` has a class, every `refID` resolves, every button or tool is reachable, ribbon buttons have distinct captions and icons (current shared Overture icons are listed as known debt), keytips are unique, ribbon images ship in light and dark themes, and every XAML `Command` binding exists on its view model.
 - Esri developer documentation MCP server in `.mcp.json`, `.github/copilot-instructions.md`, the `daml-contract-check` and `pro-addin-ui-test` skills, and the full Windows click-through in `docs/testing/windows-ui-test.md`.
