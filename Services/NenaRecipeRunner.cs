@@ -30,6 +30,12 @@ namespace DuckDBGeoparquet.Services
     {
         private const string WorkToken = "@@WORK@@", GeoidToken = "@@GEOID@@", UpdatedToken = "@@UPDATED@@", YearToken = "@@YEAR@@", EachToken = "@@EACH@@";
 
+        /// <summary>
+        /// DuckDB needs memory for each thread, so one per core runs out in a large county at the add-in's default
+        /// limit. The pipeline's CI runs every recipe with this many threads and that limit.
+        /// </summary>
+        private const int MaxThreads = 4;
+
         private readonly DbConnection _connection;
         private readonly ArcGisFeatureReader _reader;
         private readonly int _thisYear;
@@ -80,8 +86,20 @@ namespace DuckDBGeoparquet.Services
                     [UpdatedToken] = DateTime.UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture),
                 },
             };
+            await UseWorkDatabaseAsync(workFolder, token).ConfigureAwait(false);
             await RunStepsAsync(recipe, recipe.Steps, run).ConfigureAwait(false);
             return await WriteAsync(recipe, geoid, workFolder, run).ConfigureAwait(false);
+        }
+
+        /// <summary>Keeps the run's tables in a file in the work folder instead of in memory, and limits the threads.</summary>
+        private async Task UseWorkDatabaseAsync(string workFolder, CancellationToken token)
+        {
+            string name = "recipe_" + Guid.NewGuid().ToString("N"); // a connection may run more than one recipe
+            string path = GeoParquetSql.EscapeSqlLiteral(Path.Combine(Path.GetFullPath(workFolder), name + ".duckdb").Replace('\\', '/'));
+            long threads = Convert.ToInt64(await ScalarAsync("SELECT current_setting('threads')", token).ConfigureAwait(false), CultureInfo.InvariantCulture);
+            await ExecuteAsync($"SET threads = {Math.Min(threads, MaxThreads)}", token).ConfigureAwait(false);
+            await ExecuteAsync($"ATTACH '{path}' AS {name} (STORAGE_VERSION 'latest')", token).ConfigureAwait(false);
+            await ExecuteAsync($"USE {name}", token).ConfigureAwait(false);
         }
 
         private async Task RunStepsAsync(NenaRecipe recipe, IEnumerable<NenaRecipeStep> steps, Run run)

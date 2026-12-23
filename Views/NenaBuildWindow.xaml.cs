@@ -134,7 +134,9 @@ namespace DuckDBGeoparquet.Views
             catch (Exception ex)
             {
                 AddinLog.Write($"NENA {recipe.Job} {area.Geoid} failed: {ex}");
-                StatusBlock.Text = $"The build failed: {ex.Message}" + DiscardPartial(gdb, overwrite);
+                string hint = ex.Message.Contains("Out of Memory", StringComparison.OrdinalIgnoreCase)
+                    ? " Raise Memory limit and Max memory in the add-in's settings, then build again." : "";
+                StatusBlock.Text = $"The build failed: {ex.Message}{hint}" + DiscardPartial(gdb, overwrite);
             }
             finally
             {

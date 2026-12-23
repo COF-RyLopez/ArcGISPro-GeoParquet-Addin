@@ -52,7 +52,7 @@ namespace DuckDBGeoparquet.Services
                             ? $"{toolName} failed with no messages."
                             : messages);
 
-                return GeoprocessingToolResult.Success(messages);
+                return GeoprocessingToolResult.Success(messages, result.ReturnValue);
             }
             catch (OperationCanceledException)
             {
