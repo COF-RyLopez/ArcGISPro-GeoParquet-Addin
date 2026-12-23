@@ -34,35 +34,36 @@ try {
     $tampered = Join-Path $work 'tampered.esriAddInX'
     Copy-Item -LiteralPath $AddIn -Destination $unsigned
 
-    $zip = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path -LiteralPath $AddIn).ProviderPath)
+    # Add the content-type list that turns the add-in's zip into a package Windows
+    # can sign. Its files stay as they are: Windows PowerShell cannot write large
+    # package parts, because they need isolated storage that it does not have.
+    Copy-Item -LiteralPath $AddIn -Destination $signed
+    $zip = [System.IO.Compression.ZipFile]::Open($signed, [System.IO.Compression.ZipArchiveMode]::Update)
     try {
-        Write-Host "Add-in already has [Content_Types].xml: $([bool]($zip.Entries | Where-Object FullName -eq '[Content_Types].xml'))"
         $reader = New-Object System.IO.StreamReader(($zip.Entries | Where-Object FullName -eq 'Config.daml').Open())
         try { [xml]$daml = $reader.ReadToEnd() } finally { $reader.Dispose() }
+
+        $types = $zip.Entries | ForEach-Object { [System.IO.Path]::GetExtension($_.Name).TrimStart('.').ToLowerInvariant() } |
+            Where-Object { $_ } | Sort-Object -Unique |
+            ForEach-Object { "<Default Extension=`"$_`" ContentType=`"application/octet-stream`"/>" }
+        $writer = New-Object System.IO.StreamWriter($zip.CreateEntry('[Content_Types].xml').Open())
+        try { $writer.Write("<Types xmlns=`"http://schemas.openxmlformats.org/package/2006/content-types`">$(-join $types)</Types>") }
+        finally { $writer.Dispose() }
     }
     finally { $zip.Dispose() }
     $version = $daml.ArcGIS.AddInInfo.version
 
-    # Repackage the add-in's files as a package Windows can sign.
-    $package = [System.IO.Packaging.Package]::Open($signed, [System.IO.FileMode]::Create)
-    $zip = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path -LiteralPath $AddIn).ProviderPath)
+    $package = [System.IO.Packaging.Package]::Open($signed, [System.IO.FileMode]::Open)
     try {
         $parts = New-Object 'System.Collections.Generic.List[System.Uri]'
-        foreach ($entry in $zip.Entries | Where-Object { $_.Name -and $_.Name -ne '[Content_Types].xml' }) {
-            $uri = [System.IO.Packaging.PackUriHelper]::CreatePartUri(
-                (New-Object System.Uri([uri]::EscapeUriString($entry.FullName.Replace('\', '/')), [System.UriKind]::Relative)))
-            $part = $package.CreatePart($uri, 'application/octet-stream')
-            $from = $entry.Open(); $to = $part.GetStream()
-            try { $from.CopyTo($to) } finally { $from.Dispose(); $to.Dispose() }
-            $parts.Add($uri)
-        }
-        $package.Flush()
+        foreach ($part in $package.GetParts()) { $parts.Add($part.Uri) }
+        Write-Host "Signing $($parts.Count) files"
         $manager = New-Object System.IO.Packaging.PackageDigitalSignatureManager($package)
         $manager.CertificateOption = [System.IO.Packaging.CertificateEmbeddingOption]::InSignaturePart
         $manager.HashAlgorithm = 'http://www.w3.org/2001/04/xmlenc#sha256'
         [void]$manager.Sign($parts, $certificate)
     }
-    finally { $package.Close(); $zip.Dispose() }
+    finally { $package.Close() }
 
     Copy-Item -LiteralPath $signed -Destination $tampered
     $zip = [System.IO.Compression.ZipFile]::Open($tampered, [System.IO.Compression.ZipArchiveMode]::Update)
