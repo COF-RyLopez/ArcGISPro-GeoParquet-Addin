@@ -77,8 +77,9 @@ namespace DuckDBGeoparquet.Views
         /// </summary>
         internal static void ShowFocused(string themeKey)
         {
-            Show();
-            Instance?.FocusThemeGroup(themeKey);
+            Show(string.IsNullOrEmpty(themeKey) ? SelectableThemeItem.OvertureFilterKey : themeKey);
+            if (Instance is { IsWorking: false }) // a running download keeps its own list on screen
+                Instance.FocusThemeGroup(themeKey);
         }
 
         internal void FocusThemeGroup(string themeKey)
@@ -151,7 +152,7 @@ namespace DuckDBGeoparquet.Views
         }
 
         /// <summary>
-        /// The Choose Map Purpose styles are tuned to the Overture schema, so
+        /// The Map style list's styles are tuned to the Overture schema, so
         /// the section shows exactly when the Overture release header does.
         /// </summary>
         public bool IsMapPurposeVisible => _isOvertureReleaseVisible;

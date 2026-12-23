@@ -1,6 +1,6 @@
 # SQL attribute filter
 
-Optional SQL `WHERE` fragment the user types in the wizard's Select Area section; it narrows what gets ingested (and therefore both the display layers and the `_source` archive) and also narrows the preview sample. `GeoParquetSql.ValidateAttributeFilter` is a trust boundary: user-typed SQL is embedded in queries run by the real engine.
+Optional SQL `WHERE` fragment the user types in the Data Loader's Filter and clip section; it narrows what gets ingested (and therefore both the display layers and the `_source` archive) and also narrows the preview sample. `GeoParquetSql.ValidateAttributeFilter` is a trust boundary: user-typed SQL is embedded in queries run by the real engine.
 
 ## Sub-features
 
@@ -11,7 +11,7 @@ Optional SQL `WHERE` fragment the user types in the wizard's Select Area section
 
 ## How to get to it (user POV)
 
-In ArcGIS Pro: GeoParquet wizard → Select Area section → "Attribute filter (optional)" text box. Type e.g. `class = 'primary'`; invalid input shows the validation message and blocks the load.
+In ArcGIS Pro: GeoParquet Data Loader → Filter and clip → "Only features where" text box. Type e.g. `class = 'primary'`; invalid input shows the validation message and blocks the load.
 
 ## Driving it with the dotnet scratch-test harness
 

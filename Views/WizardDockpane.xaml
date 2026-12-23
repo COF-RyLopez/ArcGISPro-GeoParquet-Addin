@@ -18,7 +18,6 @@
             <ResourceDictionary.MergedDictionaries>
                 <extensions:DesignOnlyResourceDictionary Source="pack://application:,,,/ArcGIS.Desktop.Framework;component\Themes\Default.xaml"/>
             </ResourceDictionary.MergedDictionaries>
-            <BitmapImage x:Key="OvertureIcon" UriSource="../Images/Overture16.png" />
             <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
         </ResourceDictionary>
     </UserControl.Resources>
@@ -28,29 +27,30 @@
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
-        <!-- Header with title and version info (Overture-only: hidden while another provider has focus) -->
+        <!-- Overture release (hidden while another provider has focus) -->
         <StackPanel Grid.Row="0" Margin="16,12,16,0" Visibility="{Binding IsOvertureReleaseVisible, Converter={StaticResource BooleanToVisibilityConverter}}">
-            <TextBlock Text="{Binding LatestRelease, StringFormat='Overture Release: {0}'}" Style="{DynamicResource Esri_TextBlockH2}" Foreground="{DynamicResource Esri_TextCaptionActiveBrush}"/>
-            <TextBlock Text="{Binding ReleaseStatusText}" TextWrapping="Wrap" Margin="0,4,0,0"/>
-            <Button Content="Refresh releases" Command="{Binding RefreshReleaseCommand}" Style="{DynamicResource Esri_Button}" HorizontalAlignment="Left" Margin="0,4,0,0"/>
-            <!-- Manual release entry shown only if online fetch fails -->
-            <Border Visibility="{Binding IsManualReleaseEntryVisible, Converter={StaticResource BooleanToVisibilityConverter}}"
-                    BorderBrush="{DynamicResource Esri_BorderBrush}"
-                    BorderThickness="1"
-                    CornerRadius="2"
-                    Padding="8"
-                    Margin="0,8,0,0">
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="{Binding LatestRelease, StringFormat='Overture release {0}'}" VerticalAlignment="Center"
+                           Foreground="{DynamicResource Esri_TextStyleSubduedBrush}"/>
+                <ui:InfoButton Header="Overture release" Description="{Binding ReleaseStatusText}" VerticalAlignment="Center" Margin="6,0,0,0"/>
+            </StackPanel>
+            <!-- Shown only when the online release check fails -->
+            <StackPanel Visibility="{Binding IsManualReleaseEntryVisible, Converter={StaticResource BooleanToVisibilityConverter}}" Margin="0,6,0,0">
+                <TextBlock Text="{Binding ReleaseStatusText}" TextWrapping="Wrap" Margin="0,0,0,6" Foreground="{DynamicResource Esri_TextStyleDefaultBrush}"/>
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
-                    <TextBlock Grid.Column="0" Text="Release date:" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                    <TextBox Grid.Column="1" Text="{Binding ManualReleaseText, UpdateSourceTrigger=PropertyChanged}" />
+                    <TextBlock Grid.Column="0" Text="Release date:" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{DynamicResource Esri_TextStyleDefaultBrush}"/>
+                    <TextBox Grid.Column="1" Text="{Binding ManualReleaseText, UpdateSourceTrigger=PropertyChanged}" VerticalContentAlignment="Center"/>
                     <Button Grid.Column="2" Content="Apply" Command="{Binding ApplyManualReleaseCommand}" Style="{DynamicResource Esri_Button}" Margin="8,0,0,0"/>
+                    <Button Grid.Column="3" Content="Try again" Command="{Binding RefreshReleaseCommand}" Style="{DynamicResource Esri_Button}" Margin="6,0,0,0"
+                            ToolTip="Check for the newest Overture release again."/>
                 </Grid>
-            </Border>
+            </StackPanel>
         </StackPanel>
         <!-- Main content area with TabControl -->
         <TabControl Grid.Row="1" Margin="0,8,0,0" SelectedIndex="{Binding SelectedTabIndex, Mode=TwoWay}" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource Esri_TextStyleDefaultBrush}" TextElement.Foreground="{DynamicResource Esri_TextStyleDefaultBrush}">
@@ -62,27 +62,24 @@
                     <Setter Property="Foreground" Value="{DynamicResource Esri_TextStyleDefaultBrush}"/>
                 </Style>
             </TabControl.Resources>
-            <!-- Select Data Tab -->
+            <!-- Select Data Tab: three choices and one button; everything else sits in collapsed sections -->
             <TabItem Header="Select Data">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel Margin="16,12,16,12" Orientation="Vertical" >
-                        <!-- 1. Choose Themes -->
-                        <TextBlock Text="1. Choose Themes" Margin="0,4,0,4"/>
-                        <Border 
-                                BorderBrush="{DynamicResource Esri_BorderBrush}"
+                    <StackPanel Margin="16,12,16,12" Orientation="Vertical">
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                            <TextBlock Text="1. What do you want?" Style="{DynamicResource Esri_TextBlockH4}" VerticalAlignment="Center"/>
+                            <ui:InfoButton Header="Data to download" VerticalAlignment="Center" Margin="6,0,0,0"
+                                           Description="Tick a theme for all of its data, or expand it and tick single types. Rest the pointer on a theme to see what it holds."/>
+                        </StackPanel>
+                        <Border BorderBrush="{DynamicResource Esri_BorderBrush}"
                                 BorderThickness="1"
                                 CornerRadius="2"
                                 Padding="8"
                                 Margin="0,0,0,12">
                             <StackPanel>
-                                <StackPanel Orientation="Horizontal" Margin="0,0,0,8"
-                                            Visibility="{Binding IsProviderFiltered, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                    <TextBlock Text="{Binding ProviderFilterLabel}" VerticalAlignment="Center"
-                                               Style="{DynamicResource Esri_TextBlockH7}"
-                                               Foreground="{DynamicResource Esri_TextStyleSubduedBrush}"/>
-                                    <Button Content="Show all providers" Command="{Binding ShowAllProvidersCommand}"
-                                            Margin="8,0,0,0" Padding="6,1"/>
-                                </StackPanel>
+                                <TextBlock Text="{Binding ProviderFilterLabel}" Margin="0,0,0,6" TextWrapping="Wrap"
+                                           Visibility="{Binding IsProviderFiltered, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                           Style="{DynamicResource Esri_TextBlockH7}" Foreground="{DynamicResource Esri_TextStyleSubduedBrush}"/>
                                 <CheckBox Content="Select All Themes"
                                           IsChecked="{Binding IsSelectAllChecked, Mode=TwoWay}"
                                           Margin="0,0,0,8"
@@ -95,7 +92,8 @@
                                                       Visibility="{Binding IsVisible, Converter={StaticResource BooleanToVisibilityConverter}}">
                                                 <Expander.HeaderTemplate>
                                                     <DataTemplate>
-                                                        <StackPanel Orientation="Horizontal">
+                                                        <StackPanel Orientation="Horizontal"
+                                                                    ToolTip="{Binding DataContext.Description, RelativeSource={RelativeSource AncestorType=Expander}}">
                                                             <CheckBox IsChecked="{Binding DataContext.IsSelected, RelativeSource={RelativeSource AncestorType=Expander}, Mode=TwoWay, TargetNullValue={x:Null}}"
                                                                       IsThreeState="True" 
                                                                       Visibility="{Binding DataContext.IsExpandable, RelativeSource={RelativeSource AncestorType=Expander}, Converter={StaticResource BooleanToVisibilityConverter}}"
@@ -120,42 +118,158 @@
                                 </ItemsControl>
                             </StackPanel>
                         </Border>
-                        <!-- Custom GeoParquet sources (any URL) -->
-                        <Expander Style="{DynamicResource Esri_Expander}" Header="Custom Sources (any GeoParquet URL)" Margin="0,0,0,12">
-                            <StackPanel Margin="4,6,4,2">
-                                <TextBlock Text="Save any online GeoParquet file or partition (https:// or s3://). It is validated when added, and saved sources appear in the theme list above."
-                                           TextWrapping="Wrap" Margin="0,0,0,6" Opacity="0.8"/>
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                    <Button Content="Add Data Source…" Command="{Binding AddUserSourceCommand}" Style="{DynamicResource Esri_Button}" Margin="0,0,6,0"
-                                            ToolTip="Opens the same Add Data Source dialog as the ribbon button."/>
-                                    <Button Content="Remove Selected" Command="{Binding RemoveUserSourceCommand}" Style="{DynamicResource Esri_Button}"/>
-                                </StackPanel>
-                            </StackPanel>
-                        </Expander>
-                        <!-- 2. Select Area -->
-                        <TextBlock Text="2. Select Area" Margin="0,0,0,4"/>
-                        <Border 
-                                BorderBrush="{DynamicResource Esri_BorderBrush}"
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                            <TextBlock Text="2. Where?" Style="{DynamicResource Esri_TextBlockH4}" VerticalAlignment="Center"/>
+                            <ui:InfoButton Header="Download area" VerticalAlignment="Center" Margin="6,0,0,0"
+                                           Description="Start with a neighborhood or study area. Features that touch the area are downloaded whole, unless you choose to clip them under Filter and clip."/>
+                        </StackPanel>
+                        <Border BorderBrush="{DynamicResource Esri_BorderBrush}"
                                 BorderThickness="1"
                                 CornerRadius="2"
                                 Padding="8"
                                 Margin="0,0,0,12">
                             <StackPanel>
-                                <TextBlock Text="Data Extent:" Margin="0,0,0,4"/>
-                                <RadioButton Content="Current Map Extent" IsChecked="{Binding UseCurrentMapExtent}" Margin="0,2,0,0" />
-                                <RadioButton Content="Custom Extent (draw a rectangle)" IsChecked="{Binding UseCustomExtent}"  Margin="0,2,0,0"/>
-                                <Button Content="Set Custom Extent..." HorizontalAlignment="Left" Margin="16,4,0,0" Command="{Binding SetCustomExtentCommand}" Style="{DynamicResource Esri_Button}" IsEnabled="{Binding UseCustomExtent}"/>
-                                <Border  BorderBrush="{DynamicResource Esri_BorderBrush}" BorderThickness="1" Padding="6" Margin="16,4,0,0" Visibility="{Binding HasCustomExtent, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                    <StackPanel>
-                                        <TextBlock Text="Custom Extent Coordinates:"   FontWeight="SemiBold" Margin="0,0,0,2" Foreground="{DynamicResource Esri_TextStyleDefaultBrush}"/>
-                                        <TextBlock Text="{Binding CustomExtentDisplay}"  TextWrapping="Wrap" Foreground="{DynamicResource Esri_TextStyleDefaultBrush}"/>
-                                    </StackPanel>
-                                </Border>
-                                <RadioButton Content="Enter Coordinates (WGS84)" IsChecked="{Binding UseTypedExtent}" Margin="0,8,0,0"/>
-                                <Grid Margin="16,4,0,0" IsEnabled="{Binding UseTypedExtent}">
+                                <ComboBox ItemsSource="{Binding AreaOptions}" SelectedItem="{Binding SelectedAreaOption, Mode=TwoWay}"
+                                          DisplayMemberPath="Label" AutomationProperties.Name="Download area"/>
+                                <!-- Rectangle drawn on the map -->
+                                <StackPanel Margin="0,8,0,0" Visibility="{Binding UseCustomExtent, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                    <Button Content="Draw rectangle…" HorizontalAlignment="Left" Command="{Binding SetCustomExtentCommand}" Style="{DynamicResource Esri_Button}"
+                                            ToolTip="Draw a rectangle on the map to set the download area."/>
+                                    <TextBlock Text="{Binding CustomExtentDisplay}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                                </StackPanel>
+                                <!-- Typed coordinates -->
+                                <StackPanel Margin="0,8,0,0" Visibility="{Binding UseTypedExtent, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition/>
+                                            <RowDefinition/>
+                                        </Grid.RowDefinitions>
+                                        <TextBlock Text="West" VerticalAlignment="Center" Margin="0,0,6,4"/>
+                                        <TextBox Grid.Column="1" Margin="0,0,8,4" Text="{Binding TypedExtentWest, UpdateSourceTrigger=PropertyChanged}" ToolTip="Minimum longitude in decimal degrees, -180 to 180"/>
+                                        <TextBlock Grid.Column="2" Text="East" VerticalAlignment="Center" Margin="0,0,6,4"/>
+                                        <TextBox Grid.Column="3" Margin="0,0,0,4" Text="{Binding TypedExtentEast, UpdateSourceTrigger=PropertyChanged}" ToolTip="Maximum longitude in decimal degrees, -180 to 180"/>
+                                        <TextBlock Grid.Row="1" Text="South" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                        <TextBox Grid.Row="1" Grid.Column="1" Margin="0,0,8,0" Text="{Binding TypedExtentSouth, UpdateSourceTrigger=PropertyChanged}" ToolTip="Minimum latitude in decimal degrees, -90 to 90"/>
+                                        <TextBlock Grid.Row="1" Grid.Column="2" Text="North" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                        <TextBox Grid.Row="1" Grid.Column="3" Text="{Binding TypedExtentNorth, UpdateSourceTrigger=PropertyChanged}" ToolTip="Maximum latitude in decimal degrees, -90 to 90"/>
+                                    </Grid>
+                                    <TextBlock Text="{Binding TypedExtentStatus}" TextWrapping="Wrap" Margin="0,4,0,0"
+                                               Style="{DynamicResource Esri_TextBlockH7}" Foreground="{DynamicResource Esri_TextStyleSubduedBrush}"/>
+                                </StackPanel>
+                                <!-- Extent of a layer -->
+                                <Grid Margin="0,8,0,0" Visibility="{Binding UseLayerExtent, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <ComboBox ItemsSource="{Binding AvailableExtentLayers}" SelectedItem="{Binding SelectedExtentLayer}"
+                                              DisplayMemberPath="Name" VerticalAlignment="Center" Margin="0,0,4,0"
+                                              ToolTip="The download area is this layer's full extent."/>
+                                    <Button Grid.Column="1" Content="Refresh" Command="{Binding RefreshExtentLayersCommand}" Style="{DynamicResource Esri_Button}" Width="70"
+                                            ToolTip="List the map's layers again after you add or remove one."/>
+                                </Grid>
+                                <!-- Polygon drawn on the map -->
+                                <StackPanel Margin="0,8,0,0" Visibility="{Binding UsePolygonExtent, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                    <Button Content="Draw polygon…" HorizontalAlignment="Left" Command="{Binding DrawPolygonCommand}" Style="{DynamicResource Esri_Button}"
+                                            ToolTip="Draw a polygon on the map (double-click to finish). Only features that touch the polygon are downloaded."/>
+                                    <TextBlock Text="{Binding AoiPolygonDisplay}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                                </StackPanel>
+                                <!-- Selected polygon features -->
+                                <StackPanel Margin="0,8,0,0" Visibility="{Binding UseSelectedFeatureExtent, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                    <Button Content="Use selected features" HorizontalAlignment="Left" Command="{Binding UseSelectedFeaturesCommand}" Style="{DynamicResource Esri_Button}"
+                                            ToolTip="First select one or more polygons on the map, such as a county, city or parcel. Their combined boundary becomes the download area. Very detailed boundaries are lightly simplified."/>
+                                    <TextBlock Text="{Binding SelectedFeatureAoiDisplay}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                        <!-- The styles are tuned to the Overture schema, so this step hides with the
+                             release line when no Overture data is in play. -->
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,4"
+                                    Visibility="{Binding IsMapPurposeVisible, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <TextBlock Text="3. Map style" Style="{DynamicResource Esri_TextBlockH4}" VerticalAlignment="Center"/>
+                            <ui:InfoButton Header="Map style" VerticalAlignment="Center" Margin="6,0,0,0"
+                                           Description="Each style sets colors, layer order, labels, symbol sizes and the scales where layers show. Rest the pointer on a style to see it. ArcGIS Pro default leaves the layers with Pro's own symbols."/>
+                        </StackPanel>
+                        <Border BorderBrush="{DynamicResource Esri_BorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="2"
+                                Padding="8"
+                                Margin="0,0,0,12"
+                                Visibility="{Binding IsMapPurposeVisible, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <StackPanel>
+                                <ComboBox ItemsSource="{Binding MapStyleOptions}" SelectedItem="{Binding SelectedMapStyleOption, Mode=TwoWay}"
+                                          AutomationProperties.Name="Map style" TextSearch.TextPath="DisplayName">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid Background="Transparent">
+                                                <Grid.ToolTip>
+                                                    <StackPanel MaxWidth="260">
+                                                        <Image Source="{Binding ThumbnailUri}" MaxWidth="168" MaxHeight="112" HorizontalAlignment="Left"/>
+                                                        <TextBlock Text="{Binding Description}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                                    </StackPanel>
+                                                </Grid.ToolTip>
+                                                <TextBlock Text="{Binding DisplayName}"/>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+                                <Button Content="Apply to layers already in the map" HorizontalAlignment="Left" Margin="0,8,0,0"
+                                        Command="{Binding ApplyMapStyleCommand}" Style="{DynamicResource Esri_Button}"
+                                        Visibility="{Binding IsMapStyleSelected, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                        ToolTip="Restyles the layers this add-in added. Other layers are not changed."/>
+                            </StackPanel>
+                        </Border>
+                        <Button Content="Add to map" Command="{Binding LoadDataCommand}" Style="{DynamicResource Esri_Button}" MinHeight="32"
+                                ToolTip="Downloads the ticked data for your area and adds it to the map. Tick at least one dataset first."
+                                ToolTipService.ShowOnDisabled="True"/>
+                        <TextBlock HorizontalAlignment="Center" Margin="0,8,0,16">
+                            <Hyperlink Command="{Binding NextCommand}" ToolTip="Look at a small sample on a preview map before you download everything.">Preview a sample first</Hyperlink>
+                        </TextBlock>
+                        <!-- Optional sections -->
+                        <Expander Style="{DynamicResource Esri_Expander}" Header="{Binding FilterSectionHeader}" IsExpanded="False" Margin="0,0,0,8">
+                            <StackPanel Margin="4,8,4,4">
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,2">
+                                    <TextBlock Text="Only features where" VerticalAlignment="Center"/>
+                                    <ui:InfoButton Header="Attribute filter" VerticalAlignment="Center" Margin="6,0,0,0"
+                                                   Description="A SQL condition on the data's columns, for example subtype = 'road' AND class IN ('motorway', 'primary'). It applies to every ticked type, to downloads and previews. A type that doesn't have the column fails to download. Statements, subqueries and functions that read files are rejected."/>
+                                </StackPanel>
+                                <TextBox Text="{Binding AttributeFilter, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Attribute filter"
+                                         ToolTip="For example: subtype = 'road'"/>
+                                <CheckBox Content="Clip features to the area" IsChecked="{Binding ClipToAoiPolygon, Mode=TwoWay}" Margin="0,10,0,0" IsEnabled="{Binding IsPolygonAoiMode}"
+                                          ToolTipService.ShowOnDisabled="True"
+                                          ToolTip="Cuts features at the edge of a drawn polygon or the selected features. Works only with those two area choices. When off, features that touch the area are kept whole."/>
+                            </StackPanel>
+                        </Expander>
+                        <Expander Style="{DynamicResource Esri_Expander}" Header="Save options" IsExpanded="False" Margin="0,0,0,8">
+                        <Border 
+                                BorderBrush="{DynamicResource Esri_BorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="2"
+                                Padding="8"
+                                Margin="0,8,0,4">
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,2">
+                                    <TextBlock Text="Save downloads in" VerticalAlignment="Center"/>
+                                    <ui:InfoButton Header="Saved downloads" VerticalAlignment="Center" Margin="6,0,0,0"
+                                                   Description="Each download gets its own folder with whole features for your area. The original attributes and geometry stay in its _source folder. Your choices here are remembered for next time."/>
+                                </StackPanel>
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox Text="{Binding DataOutputPath}" VerticalAlignment="Center" IsReadOnly="True" Margin="0,0,4,0" ToolTip="{Binding DataOutputPath}" AutomationProperties.Name="Download folder"/>
+                                    <Button Grid.Column="1" Content="Browse..." Style="{DynamicResource Esri_Button}" Command="{Binding BrowseDataLocationCommand}" Width="70"/>
+                                </Grid>
+                                <Grid Margin="0,0,0,8">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="Auto"/>
                                         <ColumnDefinition Width="*"/>
                                     </Grid.ColumnDefinitions>
@@ -163,137 +277,37 @@
                                         <RowDefinition/>
                                         <RowDefinition/>
                                     </Grid.RowDefinitions>
-                                    <TextBlock Text="West" VerticalAlignment="Center" Margin="0,0,6,4"/>
-                                    <TextBox Grid.Column="1" Margin="0,0,8,4" Text="{Binding TypedExtentWest, UpdateSourceTrigger=PropertyChanged}" ToolTip="Minimum longitude in decimal degrees, -180 to 180"/>
-                                    <TextBlock Grid.Column="2" Text="East" VerticalAlignment="Center" Margin="0,0,6,4"/>
-                                    <TextBox Grid.Column="3" Margin="0,0,0,4" Text="{Binding TypedExtentEast, UpdateSourceTrigger=PropertyChanged}" ToolTip="Maximum longitude in decimal degrees, -180 to 180"/>
-                                    <TextBlock Grid.Row="1" Text="South" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                                    <TextBox Grid.Row="1" Grid.Column="1" Margin="0,0,8,0" Text="{Binding TypedExtentSouth, UpdateSourceTrigger=PropertyChanged}" ToolTip="Minimum latitude in decimal degrees, -90 to 90"/>
-                                    <TextBlock Grid.Row="1" Grid.Column="2" Text="North" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                                    <TextBox Grid.Row="1" Grid.Column="3" Text="{Binding TypedExtentNorth, UpdateSourceTrigger=PropertyChanged}" ToolTip="Maximum latitude in decimal degrees, -90 to 90"/>
+                                    <TextBlock Text="Compression" VerticalAlignment="Center"/>
+                                    <ui:InfoButton Grid.Column="1" Header="Compression" VerticalAlignment="Center" Margin="6,0,8,0"
+                                                   Description="ZSTD makes the smallest files and is recommended. SNAPPY is faster but larger. GZIP is in between."/>
+                                    <ComboBox Grid.Column="2" ItemsSource="{Binding CompressionOptions}" SelectedItem="{Binding SelectedCompression}" VerticalAlignment="Center" AutomationProperties.Name="Compression"/>
+                                    <TextBlock Grid.Row="1" Text="GeoParquet version" VerticalAlignment="Center" Margin="0,6,0,0"/>
+                                    <ui:InfoButton Grid.Row="1" Grid.Column="1" Header="GeoParquet version" VerticalAlignment="Center" Margin="6,6,8,0"
+                                                   Description="Keep 1.x unless you need 2.0. ArcGIS Pro may not read GeoParquet 2.0 files yet."/>
+                                    <ComboBox Grid.Row="1" Grid.Column="2" ItemsSource="{Binding GeoParquetVersionOptions}" SelectedItem="{Binding SelectedGeoParquetVersion}" VerticalAlignment="Center" Margin="0,6,0,0" AutomationProperties.Name="GeoParquet version"/>
                                 </Grid>
-                                <TextBlock Text="{Binding TypedExtentStatus}" TextWrapping="Wrap" Margin="16,2,0,0"
-                                           Visibility="{Binding UseTypedExtent, Converter={StaticResource BooleanToVisibilityConverter}}"
-                                           Style="{DynamicResource Esri_TextBlockH7}" Foreground="{DynamicResource Esri_TextStyleSubduedBrush}"/>
-                                <RadioButton Content="Layer Extent" IsChecked="{Binding UseLayerExtent}" Margin="0,8,0,0"/>
-                                <Grid Margin="16,4,0,0" IsEnabled="{Binding UseLayerExtent}">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <ComboBox ItemsSource="{Binding AvailableExtentLayers}" SelectedItem="{Binding SelectedExtentLayer}"
-                                              DisplayMemberPath="Name" VerticalAlignment="Center" Margin="0,0,4,0"
-                                              ToolTip="The download area is this layer's full extent, projected to WGS84"/>
-                                    <Button Grid.Column="1" Content="Refresh" Command="{Binding RefreshExtentLayersCommand}" Style="{DynamicResource Esri_Button}" Width="70"/>
-                                </Grid>
-                                <RadioButton Content="Drawn Polygon" IsChecked="{Binding UsePolygonExtent}" Margin="0,8,0,0"/>
-                                <Button Content="Draw Polygon..." HorizontalAlignment="Left" Margin="16,4,0,0" Command="{Binding DrawPolygonCommand}" Style="{DynamicResource Esri_Button}" IsEnabled="{Binding UsePolygonExtent}"
-                                        ToolTip="Draw a polygon on the map (double-click to finish). Only features intersecting the polygon are downloaded."/>
-                                <Border BorderBrush="{DynamicResource Esri_BorderBrush}" BorderThickness="1" Padding="6" Margin="16,4,0,0" Visibility="{Binding HasAoiPolygon, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                    <StackPanel>
-                                        <TextBlock Text="Polygon Area:" FontWeight="SemiBold" Margin="0,0,0,2" Foreground="{DynamicResource Esri_TextStyleDefaultBrush}"/>
-                                        <TextBlock Text="{Binding AoiPolygonDisplay}" TextWrapping="Wrap" Foreground="{DynamicResource Esri_TextStyleDefaultBrush}"/>
-                                    </StackPanel>
-                                </Border>
-                                <RadioButton Content="Selected Feature(s)" IsChecked="{Binding UseSelectedFeatureExtent}" Margin="0,8,0,0"/>
-                                <Button Content="Use Selected Features" HorizontalAlignment="Left" Margin="16,4,0,0" Command="{Binding UseSelectedFeaturesCommand}" Style="{DynamicResource Esri_Button}" IsEnabled="{Binding UseSelectedFeatureExtent}"
-                                        ToolTip="Select one or more polygon features on the map first (a county, city, or parcel boundary), then click to use their combined boundary as the download area. Very detailed boundaries are lightly generalized."/>
-                                <Border BorderBrush="{DynamicResource Esri_BorderBrush}" BorderThickness="1" Padding="6" Margin="16,4,0,0" Visibility="{Binding HasSelectedFeatureAoi, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                    <StackPanel>
-                                        <TextBlock Text="Selected Area:" FontWeight="SemiBold" Margin="0,0,0,2" Foreground="{DynamicResource Esri_TextStyleDefaultBrush}"/>
-                                        <TextBlock Text="{Binding SelectedFeatureAoiDisplay}" TextWrapping="Wrap" Foreground="{DynamicResource Esri_TextStyleDefaultBrush}"/>
-                                    </StackPanel>
-                                </Border>
-                                <CheckBox Content="Clip features to the area" IsChecked="{Binding ClipToAoiPolygon, Mode=TwoWay}" Margin="0,8,0,0" IsEnabled="{Binding IsPolygonAoiMode}"
-                                          ToolTip="Clip downloaded geometries to the drawn polygon or selected-feature boundary (ST_Intersection). Applies to the snapshot's _source files and display layers. When off, whole intersecting features are kept."/>
-                                <TextBlock Text="Attribute filter (optional):" Margin="0,10,0,2"/>
-                                <TextBox Text="{Binding AttributeFilter, UpdateSourceTrigger=PropertyChanged}"
-                                         ToolTip="SQL WHERE condition applied to downloads and previews, e.g. subtype = 'road' AND class IN ('motorway', 'primary'). Statements, subqueries, and file-reading functions are rejected."/>
-                                <TextBlock TextWrapping="Wrap" Margin="0,2,0,0" Style="{DynamicResource Esri_TextBlockH7}" Foreground="{DynamicResource Esri_TextStyleSubduedBrush}">
-                                    SQL condition on the data's columns, e.g. subtype = 'road'. Applies to every selected type; a column missing from a type fails that type's download.
-                                </TextBlock>
-                            </StackPanel>
-                        </Border>
-                        <!-- 3. Output Settings -->
-                        <Expander Header="3. Save options" IsExpanded="False" Margin="0,0,0,12">
-                        <Border 
-                                BorderBrush="{DynamicResource Esri_BorderBrush}"
-                                BorderThickness="1"
-                                CornerRadius="2"
-                                Padding="8"
-                                Margin="0,0,0,12">
-                            <StackPanel>
-                                <TextBlock TextWrapping="Wrap" Margin="0,4,0,4">
-                                    Each download creates a saved snapshot with whole features for your area. Display layers open in your map; original attributes and geometry remain in the snapshot’s _source folder. Optionally export the downloaded files into a file geodatabase below.
-                                </TextBlock>
-                                <Grid Margin="0,4,0,4">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="Data Output Location:" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                                    <TextBox Grid.Column="1" Text="{Binding DataOutputPath}" VerticalAlignment="Center" IsReadOnly="True" Margin="0,0,4,0" />
-                                    <Button Grid.Column="2" Content="Browse..." Style="{DynamicResource Esri_Button}" Command="{Binding BrowseDataLocationCommand}" Width="70"/>
-                                </Grid>
-                                <Grid Margin="0,4,0,4">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="*"/>
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="Compression:" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                                    <ComboBox Grid.Column="1" ItemsSource="{Binding CompressionOptions}" SelectedItem="{Binding SelectedCompression}"  VerticalAlignment="Center"/>
-                                </Grid>
-                                <TextBlock TextWrapping="Wrap" Margin="0,2,0,0" Style="{DynamicResource Esri_TextBlockH7}" Foreground="{DynamicResource Esri_TextStyleSubduedBrush}">
-                                    <Run Text="ZSTD: Best compression ratio (recommended). "/>
-                                    <Run Text="SNAPPY: Fast compression, larger files. "/>
-                                    <Run Text="GZIP: Good balance of speed and size."/>
-                                </TextBlock>
-                                <Grid Margin="0,8,0,0">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="*"/>
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="GeoParquet version:" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                                    <ComboBox Grid.Column="1"
-                                              ItemsSource="{Binding GeoParquetVersionOptions}"
-                                              SelectedItem="{Binding SelectedGeoParquetVersion}"
-                                              VerticalAlignment="Center"
-                                              ToolTip="GeoParquet 1.x is the default. ArcGIS Pro may not read GeoParquet 2.0 files yet."/>
-                                </Grid>
-                                <TextBlock TextWrapping="Wrap" Margin="0,2,0,0" Style="{DynamicResource Esri_TextBlockH7}" Foreground="{DynamicResource Esri_TextStyleSubduedBrush}">
-                                    1.x stays the default for Pro compatibility. 2.0 writes native Parquet geometry types; Pro may not read those files yet.
-                                </TextBlock>
-                                <CheckBox Content="Save to file geodatabase"
-                                          IsChecked="{Binding SaveToFileGeodatabase, Mode=TwoWay}"
-                                          Margin="0,8,0,0"
-                                          ToolTip="After writing local GeoParquet files, run ArcGIS Pro's Export Features tool into a file geodatabase and add those feature classes to the map instead of Parquet layers. GeoParquet remains the default when this is off."/>
-                                <TextBlock TextWrapping="Wrap" Margin="18,2,0,0" Style="{DynamicResource Esri_TextBlockH7}" Foreground="{DynamicResource Esri_TextStyleSubduedBrush}">
-                                    Optional. GeoParquet files are still written first. Feature classes are named from the theme and type. If Export Features fails, the GeoParquet files are kept.
-                                </TextBlock>
+                                <StackPanel Orientation="Horizontal">
+                                    <CheckBox Content="Save to file geodatabase" IsChecked="{Binding SaveToFileGeodatabase, Mode=TwoWay}" VerticalAlignment="Center"/>
+                                    <ui:InfoButton Header="Save to file geodatabase" VerticalAlignment="Center" Margin="6,0,0,0"
+                                                   Description="Also exports the download to a file geodatabase with Pro's Export Features tool and adds those feature classes to the map. The GeoParquet files are written first and are kept if the export fails."/>
+                                </StackPanel>
                                 <Grid Margin="18,4,0,0" Visibility="{Binding SaveToFileGeodatabase, Converter={StaticResource BooleanToVisibilityConverter}}">
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto"/>
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="File geodatabase:" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                                    <TextBox Grid.Column="1" Text="{Binding FileGeodatabasePath, UpdateSourceTrigger=PropertyChanged}" VerticalAlignment="Center" Margin="0,0,4,0"
-                                             ToolTip="Choose an existing .gdb, or leave blank to create Overture.gdb under the data output folder."/>
-                                    <Button Grid.Column="2" Content="Browse..." Style="{DynamicResource Esri_Button}" Command="{Binding BrowseFileGeodatabaseCommand}" Width="70"/>
+                                    <TextBox Text="{Binding FileGeodatabasePath, UpdateSourceTrigger=PropertyChanged}" VerticalAlignment="Center" Margin="0,0,4,0" AutomationProperties.Name="File geodatabase"
+                                             ToolTip="Choose an existing .gdb, or leave blank to create Overture.gdb in the download folder."/>
+                                    <Button Grid.Column="1" Content="Browse..." Style="{DynamicResource Esri_Button}" Command="{Binding BrowseFileGeodatabaseCommand}" Width="70"/>
                                 </Grid>
-                                <TextBlock TextWrapping="Wrap" Margin="18,2,0,0"
-                                           Visibility="{Binding SaveToFileGeodatabase, Converter={StaticResource BooleanToVisibilityConverter}}"
-                                           Style="{DynamicResource Esri_TextBlockH7}" Foreground="{DynamicResource Esri_TextStyleSubduedBrush}">
-                                    Leave blank to create Overture.gdb under the data output folder.
-                                </TextBlock>
                                 <CheckBox Content="Show source and edit links in the map layer"
                                           IsChecked="{Binding AddSourceProvenanceFields, Mode=TwoWay}"
                                           Margin="0,8,0,0"
-                                          ToolTip="Adds convenient source dataset, record ID, update time, and provider links to the display layer. The complete source records are always preserved in the snapshot."/>
-                                <TextBlock TextWrapping="Wrap" Margin="18,2,0,0" Style="{DynamicResource Esri_TextBlockH7}" Foreground="{DynamicResource Esri_TextStyleSubduedBrush}">
-                                    Optional display fields for inspecting where a feature came from and reviewing it with its source provider.
-                                </TextBlock>
+                                          ToolTip="Adds each feature's source dataset, record ID, update time and provider link to the map layer. The saved download always keeps the full source records."/>
+                                <Button Content="Check for a newer Overture release" HorizontalAlignment="Left" Margin="0,10,0,0"
+                                        Command="{Binding RefreshReleaseCommand}" Style="{DynamicResource Esri_Button}"
+                                        Visibility="{Binding IsOvertureReleaseVisible, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                        ToolTip="The add-in checks when Pro starts it. Use this if Pro has been open for a while."/>
                                 <Expander Header="Storage" IsExpanded="{Binding IsStorageExpanded, Mode=TwoWay}" Margin="0,12,0,0" Style="{DynamicResource Esri_Expander}">
                                     <StackPanel Margin="0,8,0,0">
                                         <TextBlock Text="{Binding DownloadsStorageText}" TextWrapping="Wrap" Margin="0,0,0,6"/>
@@ -313,168 +327,25 @@
                             </StackPanel>
                         </Border>
                         </Expander>
-                        <!-- 4. Choose Map Purpose: the purpose styles are tuned to the
-                             Overture schema, so the section hides with the release header
-                             when no Overture data is in play. -->
-                        <TextBlock Text="4. Choose Map Purpose" Margin="0,0,0,4"
-                                   Visibility="{Binding IsMapPurposeVisible, Converter={StaticResource BooleanToVisibilityConverter}}"/>
-                        <Border
-                                BorderBrush="{DynamicResource Esri_BorderBrush}"
-                                BorderThickness="1"
-                                CornerRadius="2"
-                                Padding="8"
-                                Margin="0,0,0,12"
-                                Visibility="{Binding IsMapPurposeVisible, Converter={StaticResource BooleanToVisibilityConverter}}">
-                            <StackPanel>
-                                <TextBlock TextWrapping="Wrap" Margin="0,0,0,8" Foreground="{DynamicResource Esri_TextStyleSubduedBrush}"
-                                           Style="{DynamicResource Esri_TextBlockH7}">
-                                    Choose what the map should emphasize. Each purpose applies tuned colors, layer order, labels, symbol sizes, and scale visibility. Clear the selection to use default ArcGIS Pro symbology.
-                                </TextBlock>
-                                <ListBox ItemsSource="{Binding AvailableCartographicProfiles}"
-                                         SelectedItem="{Binding SelectedCartographicProfile, Mode=TwoWay}"
-                                         BorderThickness="0"
-                                         Background="Transparent"
-                                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                                         ScrollViewer.VerticalScrollBarVisibility="Auto">
-                                    <ListBox.ItemsPanel>
-                                        <ItemsPanelTemplate>
-                                            <WrapPanel Orientation="Horizontal"/>
-                                        </ItemsPanelTemplate>
-                                    </ListBox.ItemsPanel>
-                                    <ListBox.ItemTemplate>
-                                        <DataTemplate>
-                                            <Border x:Name="StyleCard"
-                                                    BorderBrush="{DynamicResource Esri_BorderBrush}"
-                                                    BorderThickness="1"
-                                                    CornerRadius="3"
-                                                    Padding="6"
-                                                    Margin="0,0,6,0"
-                                                    Width="112"
-                                                    Background="{DynamicResource Esri_DialogClientAreaBackgroundBrush}"
-                                                    Cursor="Hand">
-                                                <Border.ToolTip>
-                                                    <TextBlock Text="{Binding Description}" TextWrapping="Wrap" MaxWidth="260"/>
-                                                </Border.ToolTip>
-                                                <StackPanel HorizontalAlignment="Center">
-                                                    <Border CornerRadius="2"
-                                                            Height="56" Width="84"
-                                                            Margin="0,0,0,4"
-                                                            HorizontalAlignment="Center"
-                                                            ClipToBounds="True">
-                                                        <Image Source="{Binding ThumbnailUri}"
-                                                               Stretch="UniformToFill"
-                                                               HorizontalAlignment="Center"
-                                                               VerticalAlignment="Center"/>
-                                                    </Border>
-                                                    <TextBlock Text="{Binding DisplayName}"
-                                                               HorizontalAlignment="Center"
-                                                               FontSize="11"
-                                                               FontWeight="SemiBold"
-                                                               TextTrimming="CharacterEllipsis"
-                                                               Foreground="{DynamicResource Esri_TextStyleDefaultBrush}"/>
-                                                    <TextBlock Text="{Binding Category}"
-                                                               HorizontalAlignment="Center"
-                                                               FontSize="10"
-                                                               TextTrimming="CharacterEllipsis"
-                                                               Foreground="{DynamicResource Esri_TextStyleSubduedBrush}"/>
-                                                </StackPanel>
-                                            </Border>
-                                        </DataTemplate>
-                                    </ListBox.ItemTemplate>
-                                    <ListBox.ItemContainerStyle>
-                                        <Style TargetType="ListBoxItem">
-                                            <Setter Property="Padding" Value="0"/>
-                                            <Setter Property="Margin" Value="0"/>
-                                            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-                                            <Setter Property="Template">
-                                                <Setter.Value>
-                                                    <ControlTemplate TargetType="ListBoxItem">
-                                                        <Border x:Name="ItemBorder"
-                                                                BorderBrush="Transparent"
-                                                                BorderThickness="2"
-                                                                CornerRadius="4"
-                                                                Margin="0,0,2,0">
-                                                            <ContentPresenter/>
-                                                        </Border>
-                                                        <ControlTemplate.Triggers>
-                                                            <Trigger Property="IsSelected" Value="True">
-                                                                <Setter TargetName="ItemBorder" Property="BorderBrush" Value="{DynamicResource Esri_TextCaptionActiveBrush}"/>
-                                                            </Trigger>
-                                                            <Trigger Property="IsMouseOver" Value="True">
-                                                                <Setter TargetName="ItemBorder" Property="BorderBrush" Value="{DynamicResource Esri_BorderHoverBrush}"/>
-                                                            </Trigger>
-                                                        </ControlTemplate.Triggers>
-                                                    </ControlTemplate>
-                                                </Setter.Value>
-                                            </Setter>
-                                        </Style>
-                                    </ListBox.ItemContainerStyle>
-                                </ListBox>
-                                <StackPanel Margin="0,8,0,0">
-                                    <StackPanel Orientation="Horizontal">
-                                        <Button Content="Clear Selection"
-                                                Command="{Binding ClearMapStyleCommand}"
-                                                Style="{DynamicResource Esri_Button}"
-                                                Width="120"/>
-                                        <Button Content="Apply to Map"
-                                                Command="{Binding ApplyMapStyleCommand}"
-                                                Style="{DynamicResource Esri_Button}"
-                                                Margin="6,0,0,0"
-                                                Width="120"
-                                                ToolTip="Apply the selected map purpose to layers already on the map"/>
-                                        <Button Content="Repair Symbology"
-                                                Command="{Binding RepairMapSymbologyCommand}"
-                                                Style="{DynamicResource Esri_Button}"
-                                                Margin="6,0,0,0"
-                                                Width="120"
-                                                ToolTip="Re-apply profile cartography to existing Overture layers; uses Analyst Canvas as fallback"/>
-                                    </StackPanel>
-                                    <TextBlock Text="{Binding SelectedMapStyleDescription}"
-                                               TextWrapping="Wrap"
-                                               Margin="0,6,0,0"
-                                               Style="{DynamicResource Esri_TextBlockH7}"
-                                               Foreground="{DynamicResource Esri_TextStyleSubduedBrush}"/>
-                                    <TextBlock Text="{Binding SelectedMapStyleCaption}"
-                                               TextWrapping="Wrap"
-                                               Margin="0,2,0,0"
-                                               Style="{DynamicResource Esri_TextBlockH7}"
-                                               Foreground="{DynamicResource Esri_TextStyleSubduedBrush}"/>
+                        <Expander Style="{DynamicResource Esri_Expander}" Header="More data sources" IsExpanded="False" Margin="0,0,0,4">
+                            <StackPanel Margin="4,8,4,4">
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                    <TextBlock Text="Your own GeoParquet links" VerticalAlignment="Center"/>
+                                    <ui:InfoButton Header="Custom sources" VerticalAlignment="Center" Margin="6,0,0,0"
+                                                   Description="Save any online GeoParquet file or partition (https:// or s3://). It is checked when you add it, then appears in the list in step 1."/>
                                 </StackPanel>
+                                <WrapPanel>
+                                    <Button Content="Add Data Source…" Command="{Binding AddUserSourceCommand}" Style="{DynamicResource Esri_Button}" Margin="0,0,6,6"
+                                            ToolTip="Opens the same Add Data Source dialog as the ribbon button."/>
+                                    <Button Content="Remove Selected" Command="{Binding RemoveUserSourceCommand}" Style="{DynamicResource Esri_Button}" Margin="0,0,6,6"
+                                            ToolTipService.ShowOnDisabled="True"
+                                            ToolTip="Tick one of your own sources in step 1 first. Built-in sources can't be removed."/>
+                                    <Button Content="Show all providers" Command="{Binding ShowAllProvidersCommand}" Style="{DynamicResource Esri_Button}" Margin="0,0,0,6"
+                                            Visibility="{Binding IsProviderFiltered, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                            ToolTip="Lists every provider's data in step 1, not only the one you opened."/>
+                                </WrapPanel>
                             </StackPanel>
-                        </Border>
-                        <!-- Selected Themes Preview -->
-                        <TextBlock Text="Selected Themes Preview" Margin="0,0,0,4"/>
-                        <Border 
-                                BorderBrush="{DynamicResource Esri_BorderBrush}"
-                                BorderThickness="1"
-                                CornerRadius="2"
-                                Padding="8"
-                                Margin="0,0,0,12">
-                            <StackPanel>
-                                <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                                    <Image Width="24" Height="24" Margin="0,0,8,0" VerticalAlignment="Center" Source="{StaticResource OvertureIcon}"/>
-                                    <TextBlock Text="Selected Data Types:"  VerticalAlignment="Center" Margin="0,0,4,0"/>
-                                    <TextBlock Text="{Binding SelectedLeafItemCount}" Style="{DynamicResource Esri_TextBlockH4}" Foreground="{DynamicResource Esri_TextCaptionActiveBrush}" VerticalAlignment="Center"/>
-                                </StackPanel>
-                                <Border Background="{DynamicResource Esri_DialogClientAreaBackgroundBrush}" BorderBrush="{DynamicResource Esri_BorderBrush}" BorderThickness="1" Padding="8" Margin="0,0,0,8" Visibility="{Binding SelectedLeafItemCount, Converter={StaticResource BooleanToVisibilityConverter}, FallbackValue=Collapsed}">
-                                    <StackPanel>
-                                        <TextBlock Text="Selected Data Types:"  Foreground="{DynamicResource Esri_TextStyleSubduedBrush}" Margin="0,0,0,4"/>
-                                        <ItemsControl ItemsSource="{Binding AllSelectedLeafItemsForPreview}">
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate>
-                                                    <TextBlock Text="{Binding DisplayName}" Style="{DynamicResource Esri_TextBlockRegular}" Foreground="{DynamicResource Esri_TextStyleDefaultBrush}" Margin="8,0,0,2"/>
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
-                                    </StackPanel>
-                                </Border>
-                                <Border  BorderBrush="{DynamicResource Esri_BorderBrush}" BorderThickness="1" Padding="8" Margin="0,0,0,8">
-                                    <TextBlock Text="{Binding ThemeDescription}" TextWrapping="Wrap"/>
-                                </Border>
-                                <TextBlock Text="Start with a neighborhood or study area. Add to map downloads your selection; Preview lets you inspect a small sample first." TextWrapping="Wrap"/>
-                            </StackPanel>
-                        </Border>
-                        
+                        </Expander>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
@@ -541,13 +412,14 @@
         <Grid Grid.Row="1" Background="{DynamicResource Esri_DockPaneClientAreaBackgroundBrush}" Visibility="{Binding IsLoading, Converter={StaticResource BooleanToVisibilityConverter}}">
             <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
                 <ProgressBar  IsIndeterminate="True" Width="200" Height="10" Margin="0,0,0,8"/>
-                <TextBlock Text="Initializing Overture Maps Data Loader..." Style="{DynamicResource Esri_TextBlockRegular}" Foreground="{DynamicResource Esri_TextStyleEmphasisBrush}" HorizontalAlignment="Center"/>
+                <TextBlock Text="Starting the GeoParquet Data Loader..." Style="{DynamicResource Esri_TextBlockRegular}" Foreground="{DynamicResource Esri_TextStyleEmphasisBrush}" HorizontalAlignment="Center"/>
                 <TextBlock Text="Please wait while we set things up" Style="{DynamicResource Esri_TextBlockH7}" Foreground="{DynamicResource Esri_TextStyleSubduedBrush}" Opacity="0.7" Margin="0,4,0,0" HorizontalAlignment="Center"/>
             </StackPanel>
         </Grid>
 
-        <!-- Bottom Navigation Bar -->
-        <Border Grid.Row="2" BorderBrush="{DynamicResource Esri_BorderBrush}" BorderThickness="0,1,0,0" Padding="16,12">
+        <!-- Bottom navigation: Preview and Status only; Select Data has its own Add to map button -->
+        <Border Grid.Row="2" BorderBrush="{DynamicResource Esri_BorderBrush}" BorderThickness="0,1,0,0" Padding="16,12"
+                Visibility="{Binding IsFooterVisible, Converter={StaticResource BooleanToVisibilityConverter}}">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
@@ -556,9 +428,8 @@
                 </Grid.ColumnDefinitions>
                 <Button Grid.Column="0" Content="Back" Command="{Binding BackCommand}" Style="{DynamicResource Esri_Button}" Width="100" Visibility="{Binding IsBackButtonVisible, Converter={StaticResource BooleanToVisibilityConverter}}"/>
                 <StackPanel Grid.Column="2" Orientation="Horizontal">
-                    <Button Content="Cancel" Command="{Binding CancelCommand}" Style="{DynamicResource Esri_Button}" Margin="0,0,8,0" Width="100"/>
-                    <Button Content="Add to map" Command="{Binding LoadDataCommand}" Style="{DynamicResource Esri_Button}" Margin="0,0,8,0" Width="100" Visibility="{Binding IsSelectDataTab, Converter={StaticResource BooleanToVisibilityConverter}}"/>
-                    <Button Content="{Binding NextButtonText}" Command="{Binding NextCommand}" Style="{DynamicResource Esri_Button}" Width="100" Visibility="{Binding IsNextButtonVisible, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                    <Button Content="Cancel" Command="{Binding CancelCommand}" Style="{DynamicResource Esri_Button}" Width="100" Visibility="{Binding IsWorking, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                    <Button Content="{Binding NextButtonText}" Command="{Binding NextCommand}" Style="{DynamicResource Esri_Button}" Margin="8,0,0,0" Width="100" Visibility="{Binding IsNextButtonVisible, Converter={StaticResource BooleanToVisibilityConverter}}"/>
                 </StackPanel>
             </Grid>
         </Border>

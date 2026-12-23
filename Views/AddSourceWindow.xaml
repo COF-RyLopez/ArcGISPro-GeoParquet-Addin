@@ -17,7 +17,7 @@
         </Grid.RowDefinitions>
 
         <TextBlock Grid.Row="0" Style="{DynamicResource Esri_TextBlockRegular}" TextWrapping="Wrap"
-                   Text="Save any GeoParquet URL (http(s):// or s3://, wildcards allowed) as a reusable data source. It is validated now and appears under Custom Sources in the Overture Maps Data Loader." />
+                   Text="Save any GeoParquet URL (http(s):// or s3://, wildcards allowed) as a reusable data source. It is validated now and appears under Custom Sources in the GeoParquet Data Loader." />
 
         <TextBlock Grid.Row="1" Margin="0,10,0,2" Style="{DynamicResource Esri_TextBlockRegular}" Text="Name" />
         <TextBox Grid.Row="2" x:Name="NameBox" />

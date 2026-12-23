@@ -30,6 +30,16 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 - **One add-source form.** The Data Loader's Custom Sources section opens the ribbon's Add Data Source dialog instead of its own inline name and URL fields.
 - The Create MFC pane caption is now "Create MFC", matching its ribbon button.
 
+### Changed (simpler panes)
+- **Panes open beside Catalog.** The Data Loader, Overture Geocoder, GERSify Your Data and Create MFC now first appear as tabs in the same group as Pro's Catalog pane (`dockWith="esri_core_projectDockPane"`). The Data Loader used to dock on its own at the right edge, and the other three joined it there, which made a second column. Each tab has an icon. DAML ids are unchanged, so Pro keeps the saved position of a pane you have already opened; drag it onto the Catalog tabs once.
+- **Clicking a provider's button again keeps your choices.** It brings the Data Loader forward instead of clearing it. A different provider, or a finished download, still starts over.
+- **Data Loader: three questions and one button.** What do you want, where, and map style, then **Add to map**. One **Where?** list replaces six radio buttons, and only the chosen option's controls show. The filter, save options and custom sources sit in closed sections below; a filter that is still set shows as "(on)". A problem with the selected features now shows under the button, not only in the log.
+- **Map style is a list** starting with ArcGIS Pro default. Clear Selection is gone (pick the default), and so is Repair Symbology, which did the same as **Apply to layers already in the map**.
+- **Overture Geocoder** uses Pro's search box, says when the project has nothing to search and opens the Data Loader for you, and shows result buttons only when there are results. The locator controls are in a closed section.
+- **Create MFC** shows Add to Project, Open Folder and Copy Path once there is an MFC, and opens the log by itself only when something fails.
+- **Explanations moved into Pro's info buttons**, and each pane has Pro's **?** button (and F1), which opens that tool's section in the README.
+- Messages that still said "Overture Maps Data Loader" now say GeoParquet Data Loader.
+
 ### Added (developer tooling)
 - **Static ribbon and pane checks** (`AddinContractTests`, any OS): every DAML `className` has a class, every `refID` resolves, every button or tool is reachable, ribbon buttons have distinct captions and icons (current shared Overture icons are listed as known debt), keytips are unique, ribbon images ship in light and dark themes, and every XAML `Command` binding exists on its view model.
 - Esri developer documentation MCP server in `.mcp.json`, `.github/copilot-instructions.md`, the `daml-contract-check` and `pro-addin-ui-test` skills, and the full Windows click-through in `docs/testing/windows-ui-test.md`.

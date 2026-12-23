@@ -25,6 +25,9 @@ namespace DuckDBGeoparquet.Views
         /// <summary>Set when this leaf is a user-saved custom GeoParquet source.</summary>
         public Models.UserDataSource UserSource { get; set; }
 
+        /// <summary>One line on what the theme holds, shown when the pointer rests on it.</summary>
+        public string Description { get; set; }
+
         public string DisplayName
         {
             get => _displayName;

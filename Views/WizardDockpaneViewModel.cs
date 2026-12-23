@@ -149,11 +149,6 @@ namespace DuckDBGeoparquet.Views
             }
         }
 
-        // Properties for TreeView Preview
-        public int SelectedLeafItemCount => GetSelectedLeafItems().Count;
-        
-        public List<SelectableThemeItem> AllSelectedLeafItemsForPreview => GetSelectedLeafItems();
-
         // Public parameterless constructor for XAML Designer
         public WizardDockpaneViewModel()
         {
@@ -180,7 +175,6 @@ namespace DuckDBGeoparquet.Views
                 IsLoading = false;
                 DataOutputPath = "C:\\Design\\Path\\Data";
                 CustomExtentDisplay = "No custom extent set (Design)";
-                ThemeDescription = "Select a theme (Design)";
                 EstimatedFeatures = "-- (Design)";
                 EstimatedSize = "-- (Design)";
                 LogOutput = new StringBuilder("Design mode log output.\nReady.");
@@ -251,9 +245,7 @@ namespace DuckDBGeoparquet.Views
                 () => IsSelectAllChecked = !IsSelectAllChecked,
                 () => Themes != null && Themes.Any(t => t.IsSelectable || t.SubItems.Any())
             );
-            ClearMapStyleCommand = new RelayCommand(() => SelectedCartographicProfile = null, () => SelectedCartographicProfile != null);
             ApplyMapStyleCommand = new RelayCommand(async () => await ApplyMapStyleToExistingLayersAsync(), () => SelectedCartographicProfile != null);
-            RepairMapSymbologyCommand = new RelayCommand(async () => await RepairMapSymbologyAsync());
             InitializePreviewCommands();
             InitializeUserSourceCommands();
 
@@ -566,6 +558,7 @@ namespace DuckDBGeoparquet.Views
             {
                 _isWorking = value;
                 NotifyPropertyChanged(nameof(IsWorking));
+                NotifyPropertyChanged(nameof(IsFooterVisible));
                 (LoadDataCommand as RelayCommand)?.RaiseCanExecuteChanged();
                 (NextCommand as RelayCommand)?.RaiseCanExecuteChanged();
                 (BackCommand as RelayCommand)?.RaiseCanExecuteChanged();
@@ -600,7 +593,7 @@ namespace DuckDBGeoparquet.Views
                 if (UseLayerExtent && SelectedExtentLayer == null)
                     throw new InvalidOperationException("Pick a layer for the download area, or refresh the layer list.");
                 if (UseSelectedFeatureExtent && _selectedFeatureWkt == null)
-                    throw new InvalidOperationException("Select polygon features on the map and click Use Selected Features before downloading.");
+                    throw new InvalidOperationException("Select polygon features on the map and click Use selected features before downloading.");
                 if (UsePolygonExtent && _aoiPolygonWkt == null)
                     throw new InvalidOperationException("Draw a polygon on the map before downloading.");
                 string aoiPolygonWkt = UsePolygonExtent ? _aoiPolygonWkt
@@ -747,18 +740,23 @@ namespace DuckDBGeoparquet.Views
         }
 
         /// <summary>
-        /// Show the DockPane.
+        /// Show the DockPane. Clicking a provider's button again just brings the pane
+        /// forward with its choices intact, as Pro's own pane buttons do. A different
+        /// provider, or a finished download, starts over.
         /// </summary>
-        internal static void Show()
+        internal static void Show(string filterKey)
         {
-            var pane = FrameworkApplication.DockPaneManager.Find(_dockPaneID) as WizardDockpaneViewModel;
-            if (pane == null)
+            var pane = DockPaneHelper.Activate<WizardDockpaneViewModel>(_dockPaneID);
+            if (pane == null || pane.IsWorking)
                 return;
 
-            if (!pane.IsWorking && !pane._isPreviewSampling) pane.ResetState();
-            if (!pane.IsWorking) pane.SelectedTabIndex = (int)WizardTab.SelectData;
-            pane.Activate();
+            bool finished = pane.SelectedTabIndex == (int)WizardTab.Status;
+            if (finished || pane._providerFilterKey != filterKey)
+                pane.ResetState();
         }
+
+        /// <summary>Pro calls this for the pane's ? button and F1.</summary>
+        protected override void OnHelpRequested() => PaneHelp.Open(PaneHelp.DataLoader);
 
         // Cleanup method that will be called when the add-in is unloaded
         // No override needed - this will be called by the framework
@@ -882,7 +880,10 @@ namespace DuckDBGeoparquet.Views
                 bool parentIsLeaf = s3SubTypes.Length == 1 && s3SubTypes[0] == s3ParentThemeKey;
                 // or s3SubTypes.Length == 0 (though current data always has types)
 
-                var parentItem = new SelectableThemeItem(parentDisplayName, s3ParentThemeKey, s3ParentThemeKey, parentIsLeaf);
+                var parentItem = new SelectableThemeItem(parentDisplayName, s3ParentThemeKey, s3ParentThemeKey, parentIsLeaf)
+                {
+                    Description = ThemeDescriptions.GetValueOrDefault(s3ParentThemeKey)
+                };
 
                 if (!parentIsLeaf && s3SubTypes.Length > 0)
                 {
@@ -969,8 +970,6 @@ namespace DuckDBGeoparquet.Views
             // Update combined estimates and other UI elements that depend on the full selection set
             UpdateThemePreview(); // This eventually calls UpdateIsSelectAllCheckedStatus
             (LoadDataCommand as RelayCommand)?.RaiseCanExecuteChanged();
-            NotifyPropertyChanged(nameof(SelectedLeafItemCount));
-            NotifyPropertyChanged(nameof(AllSelectedLeafItemsForPreview));
             UpdateOvertureReleaseVisibility();
             // UpdateIsSelectAllCheckedStatus(); // Explicitly call to ensure status is current
         }
@@ -1013,8 +1012,6 @@ namespace DuckDBGeoparquet.Views
             // We need to manually trigger updates for dependent properties and the overall "Select All" state.
             UpdateThemePreview(); // Refreshes previews, and calls UpdateIsSelectAllCheckedStatus
             (LoadDataCommand as RelayCommand)?.RaiseCanExecuteChanged();
-            NotifyPropertyChanged(nameof(SelectedLeafItemCount));
-            NotifyPropertyChanged(nameof(AllSelectedLeafItemsForPreview));
             UpdateOvertureReleaseVisibility();
             // UpdateIsSelectAllCheckedStatus(); // Called by UpdateThemePreview indirectly, but call directly for safety
         }

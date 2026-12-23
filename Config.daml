@@ -112,17 +112,18 @@
 						<disabledText>A map must be open to use this tool</disabledText></tooltip>
 				</tool>
 			</controls>
+			<!-- First shown as tabs beside Pro's Catalog pane, not in a column of their own. Pro remembers where the user moves a pane after that. -->
 			<dockPanes>
-				<dockPane id="DuckDBGeoparquet_Views_WizardDockpane_V2" caption="GeoParquet Data Loader" className="DuckDBGeoparquet.Views.WizardDockpaneViewModel" dock="right">
+				<dockPane id="DuckDBGeoparquet_Views_WizardDockpane_V2" caption="GeoParquet Data Loader" className="DuckDBGeoparquet.Views.WizardDockpaneViewModel" smallImage="Images\AddInDesktop16.png" dock="group" dockWith="esri_core_projectDockPane" hasHelp="true">
 					<content className="DuckDBGeoparquet.Views.WizardDockpaneView" />
 				</dockPane>
-				<dockPane id="DuckDBGeoparquet_Views_OvertureGeocoderDockpane_V2" caption="Overture Geocoder" className="DuckDBGeoparquet.Views.OvertureGeocoderDockpaneViewModel" dock="group" dockWith="DuckDBGeoparquet_Views_WizardDockpane_V2">
+				<dockPane id="DuckDBGeoparquet_Views_OvertureGeocoderDockpane_V2" caption="Overture Geocoder" className="DuckDBGeoparquet.Views.OvertureGeocoderDockpaneViewModel" smallImage="Images\OvertureGeocoder16.png" dock="group" dockWith="esri_core_projectDockPane" hasHelp="true">
 					<content className="DuckDBGeoparquet.Views.OvertureGeocoderDockpaneView" />
 				</dockPane>
-				<dockPane id="DuckDBGeoparquet_Views_GersifyDockpane_V2" caption="GERSify Your Data" className="DuckDBGeoparquet.Views.GersifyDockpaneViewModel" dock="group" dockWith="DuckDBGeoparquet_Views_WizardDockpane_V2">
+				<dockPane id="DuckDBGeoparquet_Views_GersifyDockpane_V2" caption="GERSify Your Data" className="DuckDBGeoparquet.Views.GersifyDockpaneViewModel" smallImage="Images\Gersify16.png" dock="group" dockWith="esri_core_projectDockPane" hasHelp="true">
 					<content className="DuckDBGeoparquet.Views.GersifyDockpaneView" />
 				</dockPane>
-				<dockPane id="DuckDBGeoparquet_Views_MfcDockpane_V2" caption="Create MFC" className="DuckDBGeoparquet.Views.MfcDockpaneViewModel" dock="group" dockWith="DuckDBGeoparquet_Views_WizardDockpane_V2">
+				<dockPane id="DuckDBGeoparquet_Views_MfcDockpane_V2" caption="Create MFC" className="DuckDBGeoparquet.Views.MfcDockpaneViewModel" smallImage="Images\CreateMfc16.png" dock="group" dockWith="esri_core_projectDockPane" hasHelp="true">
 					<content className="DuckDBGeoparquet.Views.MfcDockpaneView" />
 				</dockPane>
 			</dockPanes>
