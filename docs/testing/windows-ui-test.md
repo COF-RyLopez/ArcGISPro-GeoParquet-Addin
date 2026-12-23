@@ -47,7 +47,7 @@ Mark each row PASS, FAIL or BLOCKED.
 | Status tab and Storage | Watch the log. Open Save options → Storage; Remove old downloads…; Clear Pro's Parquet cache… (Pro 3.6+). | Log shows progress. Storage shows a size and count. Remove lists only older repeats and asks first; current and in-use downloads stay. Clear asks first. There is no Cache tab. |
 | Geocoder | Search a known Fresno address; Zoom To Selected; Add Results to Map; Clear Results; Geocode File with a 10-row CSV; Build or Rebuild Locator; Refresh Status. | Results, zoom and map layer agree. Locator status is correct after a rebuild. |
 | GERSify run | Pick layer and fields; Run; Show Weak Links; Show Unmatched; Clear Review; Open Folder; Bridge CSV / Candidates CSV links; GERS Bridge Docs. | About 359 links on RESTAURANTS (1,308 points), as in the 2026-11-28 run. Review filters work and clear (check definition queries with MCP). |
-| GERSify Trace Sources | Trace Selection; Trace Linked Sources; Open Source Lookup; Open upstream editor. | Trace table fills; links open in the browser. With the Release box blank, Trace Sources uses the newest published release and the summary names it. |
+| GERSify Trace Sources | Trace Selection; Trace Linked Sources; Open Source Lookup; Open upstream editor. | Trace table fills; links open in the browser. With the Release box blank, Trace Sources uses the newest published release and the summary on the Trace Sources tab names it, even before any GERSify run. |
 | MFC | Use previously loaded data; Create MFC; Open Folder; Copy Path; Add to Project. | MFC file is created and adds to the project. |
 | NENA File GDB | Run with a sample NENA GeoPackage if one is on this PC. | .gdb is created; otherwise mark BLOCKED (no sample). |
 

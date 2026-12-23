@@ -1072,6 +1072,14 @@ namespace DuckDBGeoparquet.Views
             }
         }
 
+        private void ClearSourceTraceResults()
+        {
+            HasSourceTraceResults = false;
+            SourceTraceSamples.Clear();
+            SourceTraceSummaryText = string.Empty;
+            _lastSourceLookupCsvPath = null;
+        }
+
         private void ApplySourceTraceResults(TraceSourcesResult result)
         {
             _lastSourceLookupCsvPath = result.OutputCsvPath;
@@ -1188,6 +1196,7 @@ namespace DuckDBGeoparquet.Views
         {
             IsRunning = true;
             ClearLog();
+            ClearSourceTraceResults(); // a failed trace must not leave the last release on screen
             string inputCsvPath = null;
             try
             {
@@ -1440,10 +1449,7 @@ namespace DuckDBGeoparquet.Views
 
             BridgeTheme = result.TargetTheme;
             BridgeType = result.TargetDatasetType;
-            HasSourceTraceResults = false;
-            SourceTraceSamples.Clear();
-            SourceTraceSummaryText = string.Empty;
-            _lastSourceLookupCsvPath = null;
+            ClearSourceTraceResults();
             int unmatchedCount = Math.Max(0, result.InputCount - result.AcceptedCount - result.HeldForReviewCount);
             double weakCeiling = _lastAcceptScoreThreshold + GersifyMapReviewSql.WeakLinkScoreBuffer;
             int weakCount = result.AcceptedMatches?.Count(match =>

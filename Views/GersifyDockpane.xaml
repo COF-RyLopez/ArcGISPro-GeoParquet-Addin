@@ -15,6 +15,38 @@
                 <extensions:DesignOnlyResourceDictionary Source="pack://application:,,,/ArcGIS.Desktop.Framework;component\Themes\Default.xaml"/>
             </ResourceDictionary.MergedDictionaries>
             <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+            <!-- Summary and upstream links from the last trace; shown on both tabs. -->
+            <DataTemplate x:Key="SourceTraceResultsTemplate">
+                <StackPanel>
+                    <TextBlock Text="{Binding SourceTraceSummaryText}"
+                               TextWrapping="Wrap"
+                               Foreground="{DynamicResource Esri_TextStyleSubduedBrush}"
+                               Margin="0,0,0,8"
+                               Visibility="{Binding HasSourceTraceResults, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                    <ListBox ItemsSource="{Binding SourceTraceSamples}"
+                             MaxHeight="160"
+                             Margin="0,0,0,10"
+                             Visibility="{Binding HasSourceTraceResults, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Margin="0,4,0,4">
+                                    <TextBlock Text="{Binding DisplayLabel}" FontWeight="SemiBold"/>
+                                    <TextBlock Text="{Binding EditInstructions}"
+                                               TextWrapping="Wrap"
+                                               Foreground="{DynamicResource Esri_TextStyleSubduedBrush}"
+                                               Margin="0,2,0,4"/>
+                                    <Button Content="Open upstream editor"
+                                            Command="{Binding DataContext.OpenTraceEditUrlCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}"
+                                            Style="{DynamicResource Esri_Button}"
+                                            Width="150"
+                                            HorizontalAlignment="Left"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </StackPanel>
+            </DataTemplate>
         </ResourceDictionary>
     </UserControl.Resources>
 
@@ -428,35 +460,10 @@
                                             ToolTipService.ToolTip="Open Overture documentation on bridge files and source traceability."/>
                                 </WrapPanel>
                                 <!-- Trace results come from the view model, not the run summary this panel is bound to. -->
-                                <StackPanel DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}">
-                                    <TextBlock Text="{Binding SourceTraceSummaryText}"
-                                               TextWrapping="Wrap"
-                                               Foreground="{DynamicResource Esri_TextStyleSubduedBrush}"
-                                               Margin="0,0,0,8"
-                                               Visibility="{Binding HasSourceTraceResults, Converter={StaticResource BooleanToVisibilityConverter}}"/>
-                                    <ListBox ItemsSource="{Binding SourceTraceSamples}"
-                                             MaxHeight="160"
-                                             Margin="0,0,0,10"
-                                             Visibility="{Binding HasSourceTraceResults, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                        <ListBox.ItemTemplate>
-                                            <DataTemplate>
-                                                <StackPanel Margin="0,4,0,4">
-                                                    <TextBlock Text="{Binding DisplayLabel}" FontWeight="SemiBold"/>
-                                                    <TextBlock Text="{Binding EditInstructions}"
-                                                               TextWrapping="Wrap"
-                                                               Foreground="{DynamicResource Esri_TextStyleSubduedBrush}"
-                                                               Margin="0,2,0,4"/>
-                                                    <Button Content="Open upstream editor"
-                                                            Command="{Binding DataContext.OpenTraceEditUrlCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                            CommandParameter="{Binding}"
-                                                            Style="{DynamicResource Esri_Button}"
-                                                            Width="150"
-                                                            HorizontalAlignment="Left"/>
-                                                </StackPanel>
-                                            </DataTemplate>
-                                        </ListBox.ItemTemplate>
-                                    </ListBox>
-                                </StackPanel>
+                                <ContentControl DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                Content="{Binding}"
+                                                ContentTemplate="{StaticResource SourceTraceResultsTemplate}"
+                                                Focusable="False"/>
 
                                 <TextBlock Text="Review on the map"
                                            FontWeight="SemiBold"
@@ -597,6 +604,10 @@
                                     Style="{DynamicResource Esri_Button}"
                                     ToolTipService.ToolTip="Query bridge files for the selected GERS IDs and add the resulting source lookup CSV to the map."/>
                         </StackPanel>
+                        <ContentControl Content="{Binding}"
+                                        ContentTemplate="{StaticResource SourceTraceResultsTemplate}"
+                                        Focusable="False"
+                                        Margin="0,10,0,0"/>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
