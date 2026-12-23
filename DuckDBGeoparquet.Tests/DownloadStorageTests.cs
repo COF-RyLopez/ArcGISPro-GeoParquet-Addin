@@ -227,6 +227,68 @@ namespace DuckDBGeoparquet.Tests
         }
 
         [Fact]
+        public void Remove_WhenOnlyTheEmptyFoldersAreHeld_CountsAsRemoved_AndTheyGoLater()
+        {
+            string old = Commit(Release, "place", AreaA, T0);
+            string newest = Commit(Release, "place", AreaA, T0.AddDays(1));
+
+            var failed = DownloadStorage.Remove(Plan(), _ => throw new IOException("held by another process"));
+
+            Assert.Empty(failed); // the data is gone and the space is free
+            Assert.True(Directory.Exists(old));
+            Assert.Empty(Directory.GetFiles(old, "*", SearchOption.AllDirectories));
+
+            DownloadStorage.RemoveEmptyLeftovers(new[] { Path.Combine(_root, "Data"), null, "" });
+            Assert.False(Directory.Exists(old));
+            Assert.True(File.Exists(Path.Combine(newest, "place", "place.parquet")));
+        }
+
+        [Fact]
+        public void Remove_RetriesAFolderThatIsBrieflyHeld()
+        {
+            string old = Commit(Release, "place", AreaA, T0);
+            Commit(Release, "place", AreaA, T0.AddDays(1));
+            int calls = 0;
+
+            var failed = DownloadStorage.Remove(Plan(), d =>
+            {
+                if (++calls == 1) throw new UnauthorizedAccessException("briefly held");
+                Directory.Delete(d, false);
+            });
+
+            Assert.Empty(failed);
+            Assert.False(Directory.Exists(old));
+        }
+
+        [Fact]
+        public void Remove_DeletesReadOnlyFolders()
+        {
+            string old = Commit(Release, "place", AreaA, T0);
+            Commit(Release, "place", AreaA, T0.AddDays(1));
+            foreach (string dir in new[] { Path.Combine(old, "place"), old })
+                File.SetAttributes(dir, File.GetAttributes(dir) | FileAttributes.ReadOnly);
+
+            Assert.Empty(DownloadStorage.Remove(Plan()));
+            Assert.False(Directory.Exists(old));
+        }
+
+        [Fact]
+        public void RemoveEmptyLeftovers_LeavesOtherFoldersAlone()
+        {
+            string stagingChild = Path.Combine(Release, ".staging", "Overture_2026-11-18.0_20261201000000_0a1b2c3d", "place");
+            string userFolder = Path.Combine(Release, "my empty folder");
+            string partial = Path.Combine(Release, "Overture_2026-11-18.0_20261201000000_0a1b2c3e", "place");
+            foreach (string dir in new[] { stagingChild, userFolder, partial }) Directory.CreateDirectory(dir);
+            File.WriteAllText(Path.Combine(partial, "place.parquet"), "data without a manifest");
+
+            DownloadStorage.RemoveEmptyLeftovers(new[] { Path.Combine(_root, "Data") });
+
+            Assert.True(Directory.Exists(stagingChild));
+            Assert.True(Directory.Exists(userFolder));
+            Assert.True(File.Exists(Path.Combine(partial, "place.parquet")));
+        }
+
+        [Fact]
         public void OverlappingRoots_DoNotDoubleCount()
         {
             Commit(Release, "place", AreaA, T0);

@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Text.RegularExpressions;
+using System.Threading;
 
 namespace DuckDBGeoparquet.Services
 {
@@ -158,9 +160,12 @@ namespace DuckDBGeoparquet.Services
         /// A folder with any file still open (ArcGIS Pro keeps Parquet files open
         /// after their layer is removed) is skipped whole, so nothing is half
         /// deleted. snapshot.json goes last: if a delete still fails partway, the
-        /// folder stays listed and the next Remove retries it.
+        /// folder stays listed and the next Remove retries it. Once every file is
+        /// gone the download counts as removed, even if Windows won't let go of the
+        /// empty folders yet; <see cref="RemoveEmptyLeftovers"/> clears those later.
         /// </summary>
-        public static IReadOnlyList<string> Remove(StorageCleanupPlan plan)
+        /// <param name="deleteFolder">Deletes one empty folder; replaced in tests.</param>
+        public static IReadOnlyList<string> Remove(StorageCleanupPlan plan, Action<string> deleteFolder = null)
         {
             var failed = new List<string>();
             foreach (var s in plan?.Remove ?? Array.Empty<StoredSnapshot>())
@@ -182,7 +187,7 @@ namespace DuckDBGeoparquet.Services
                         File.Delete(file);
                     }
                     File.Delete(manifest);
-                    Directory.Delete(s.Path, true);
+                    DeleteEmptyFolders(s.Path, deleteFolder);
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
@@ -191,6 +196,88 @@ namespace DuckDBGeoparquet.Services
                 }
             }
             return failed;
+        }
+
+        /// <summary>
+        /// Deletes empty download folders that an earlier Remove could not. Only folders with a
+        /// download's name and no file anywhere inside are touched. A download in progress is
+        /// under .staging and gets its final name with its files already in it.
+        /// </summary>
+        public static void RemoveEmptyLeftovers(IEnumerable<string> roots)
+        {
+            foreach (var root in (roots ?? Enumerable.Empty<string>()).Where(r => !string.IsNullOrWhiteSpace(r)))
+            {
+                try
+                {
+                    if (Directory.Exists(root)) SweepEmpty(System.IO.Path.GetFullPath(root), 0);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+                {
+                    AddinLog.Write($"Storage: could not check {root} for empty folders: {ex.Message}");
+                }
+            }
+        }
+
+        private static void SweepEmpty(string dir, int depth)
+        {
+            if (depth >= MaxDepth) return;
+            foreach (var child in Directory.GetDirectories(dir))
+            {
+                string name = System.IO.Path.GetFileName(child);
+                if (name.StartsWith(".", StringComparison.Ordinal) || IsLink(child)) continue;
+                try
+                {
+                    if (!SnapshotFolderName.IsMatch(name)) SweepEmpty(child, depth + 1);
+                    else if (!Directory.EnumerateFiles(child, "*", SearchOption.AllDirectories).Any())
+                        DeleteEmptyFolders(child, null, attempts: 1);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    AddinLog.Write($"Storage: skipped {child}: {ex.Message}");
+                }
+            }
+        }
+
+        // DownloadSnapshot names folders <provider and release>_<UTC stamp>_<8 hex digits>.
+        private static readonly Regex SnapshotFolderName = new(@"_\d{14}_[0-9a-fA-F]{8}$", RegexOptions.CultureInvariant);
+
+        private static bool IsLink(string dir) => (File.GetAttributes(dir) & FileAttributes.ReparsePoint) != 0;
+
+        /// <summary>
+        /// Deletes a tree of empty folders, deepest first. Never deletes a file. Windows refuses to
+        /// delete a folder that is read-only or that another program still has a handle to, so this
+        /// clears the attribute and retries briefly. A folder that still won't go is logged and left.
+        /// </summary>
+        private static void DeleteEmptyFolders(string dir, Action<string> deleteFolder, int attempts = 5)
+        {
+            deleteFolder ??= d => Directory.Delete(d, false);
+            for (int attempt = 1; ; attempt++)
+            {
+                try
+                {
+                    DeleteEmptyTree(dir, deleteFolder);
+                    return;
+                }
+                catch (DirectoryNotFoundException) { return; }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    if (attempt >= attempts)
+                    {
+                        AddinLog.Write($"Storage: files removed, but an empty folder is still held in {dir}: {ex.GetType().Name} 0x{ex.HResult:X8} {ex.Message}");
+                        return;
+                    }
+                    Thread.Sleep(100 * attempt);
+                }
+            }
+        }
+
+        private static void DeleteEmptyTree(string dir, Action<string> deleteFolder)
+        {
+            if (!IsLink(dir))
+                foreach (var child in Directory.GetDirectories(dir)) DeleteEmptyTree(child, deleteFolder);
+            var attributes = File.GetAttributes(dir);
+            if ((attributes & FileAttributes.ReadOnly) != 0) File.SetAttributes(dir, attributes & ~FileAttributes.ReadOnly);
+            deleteFolder(dir);
         }
 
         /// <summary>True when another handle has the file open, so it cannot be deleted now.</summary>

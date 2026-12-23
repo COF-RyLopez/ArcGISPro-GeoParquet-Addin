@@ -86,6 +86,7 @@ namespace DuckDBGeoparquet.Views
                 var roots = StorageRoots();
                 var (snapshots, cacheText) = await Task.Run(() =>
                 {
+                    DownloadStorage.RemoveEmptyLeftovers(roots);
                     var found = DownloadStorage.FindSnapshots(roots);
                     string cache = ArcGISProVersionHelper.IsPro36OrLater
                         ? $"ArcGIS Pro Parquet cache: {CacheManager.GetCacheSizeString()} in {CacheManager.GetCacheDirectory()}"
@@ -205,6 +206,8 @@ namespace DuckDBGeoparquet.Views
                 var failed = await Task.Run(() => DownloadStorage.Remove(plan));
                 int removed = plan.Remove.Count - failed.Count;
                 AddToLog($"Removed {removed} old download{(removed == 1 ? "" : "s")}.");
+                if (plan.Remove.Any(s => !failed.Contains(s.Path) && Directory.Exists(s.Path)))
+                    AddToLog("Some empty folders are still in use. The add-in removes them the next time Storage refreshes after they are released.");
                 if (failed.Count > 0)
                     ArcGIS.Desktop.Framework.Dialogs.MessageBox.Show(
                         $"{failed.Count} download{(failed.Count == 1 ? "" : "s")} could not be removed, usually because ArcGIS Pro has a file open. Close the layer or restart Pro and try again.",
