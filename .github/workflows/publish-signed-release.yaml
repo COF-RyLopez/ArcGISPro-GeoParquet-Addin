@@ -1,0 +1,84 @@
+name: Publish signed release
+
+# Second half of a signed release. Checks the signed add-in on a draft release,
+# then publishes that release and updates the ArcGIS Online item with the same
+# file. See docs/SIGNING.md.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag of the draft release that holds the signed zip, such as v0.9.2'
+        required: true
+
+permissions:
+  contents: write  # Needed to read and publish the draft release
+
+jobs:
+  publish:
+    runs-on: windows-2022
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ inputs.tag }}
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+
+    - name: Check the signed add-in
+      id: addin
+      shell: powershell
+      run: |
+        if ($env:TAG -notmatch '^v\d+\.\d+\.\d+$') { throw "Tag must look like v0.9.2." }
+        $zipName = "ArcGISPro-GeoParquet-Addin-$env:TAG.zip"
+
+        gh release download $env:TAG --pattern $zipName --dir download
+        if ($LASTEXITCODE -ne 0) { throw "Could not download $zipName from release $env:TAG." }
+        Expand-Archive -Path "download/$zipName" -DestinationPath addin
+
+        $addins = @(Get-ChildItem -Path addin -Filter "*.esriAddInX" -Recurse)
+        if ($addins.Count -ne 1) { throw "Expected one .esriAddInX in $zipName, found $($addins.Count)." }
+        ./tools/signing/verify-addin-signature.ps1 -Path $addins[0].FullName -ExpectedVersion $env:TAG.Substring(1)
+        "file=$($addins[0].FullName)" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+
+    - name: Setup Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.11'
+
+    - name: Install arcgis-python-api
+      run: pip install arcgis
+
+    - name: Publish the GitHub release
+      shell: bash
+      run: gh release edit "$TAG" --draft=false
+
+    - name: Publish to ArcGIS Online
+      shell: bash
+      run: |
+        # Same item and sign-in choices as build.yaml.
+        if [ -n "$AGOL_CLIENT_ID" ] && [ -n "$AGOL_CLIENT_SECRET" ]; then
+          AUTH=(--auth-method token --client-id "$AGOL_CLIENT_ID" --client-secret "$AGOL_CLIENT_SECRET")
+        elif [ -n "$AGOL_USERNAME" ] && [ -n "$AGOL_PASSWORD" ]; then
+          AUTH=(--auth-method username --username "$AGOL_USERNAME" --password "$AGOL_PASSWORD")
+        else
+          echo "::error::The GitHub release is public, but no ArcGIS Online sign-in is configured, so that item was not updated."
+          exit 1
+        fi
+        python ./.github/workflows/publish-agol.py "${AUTH[@]}" \
+          --addin-file "$ADDIN_FILE" \
+          --item-id "${AGOL_ITEM_ID:-8293d1220b7848848ce316b4fa3263b5}" \
+          --portal-url "${AGOL_PORTAL_URL:-https://cofgisonline.maps.arcgis.com}" \
+          ${AGOL_TITLE:+--title "$AGOL_TITLE"} \
+          ${AGOL_TAGS:+--tags "$AGOL_TAGS"}
+      env:
+        ADDIN_FILE: ${{ steps.addin.outputs.file }}
+        AGOL_CLIENT_ID: ${{ secrets.AGOL_CLIENT_ID }}
+        AGOL_CLIENT_SECRET: ${{ secrets.AGOL_CLIENT_SECRET }}
+        AGOL_USERNAME: ${{ secrets.AGOL_USERNAME }}
+        AGOL_PASSWORD: ${{ secrets.AGOL_PASSWORD }}
+        AGOL_ITEM_ID: ${{ secrets.AGOL_ITEM_ID }}
+        AGOL_PORTAL_URL: ${{ secrets.AGOL_PORTAL_URL }}
+        AGOL_TITLE: ${{ secrets.AGOL_TITLE }}
+        AGOL_TAGS: ${{ secrets.AGOL_TAGS }}
