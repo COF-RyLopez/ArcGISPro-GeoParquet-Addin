@@ -11,6 +11,7 @@ param([Parameter(Mandatory)][string]$AddIn)
 
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName WindowsBase
+Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 
 $verify = Join-Path $PSScriptRoot 'verify-addin-signature.ps1'
