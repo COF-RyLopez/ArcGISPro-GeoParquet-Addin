@@ -622,6 +622,7 @@ namespace DuckDBGeoparquet.Views
                 }
                 string providerTag = SelectableThemeItem.ComputeProviderTag(selected);
                 snapshot = new DownloadSnapshot(dataDirectory, release, bounds, compression, providerTag);
+                snapshot.Manifest.RecordSelection(attributeFilter, aoiPolygonWkt, clipToAoi);
                 _dataProcessor.ClearPendingLayers();
                 _dataProcessor.BeginNewOutputSession();
                 _dataProcessor.SelectedCartographicProfile = SelectedCartographicProfile;

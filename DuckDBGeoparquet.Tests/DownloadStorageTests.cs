@@ -18,15 +18,17 @@ namespace DuckDBGeoparquet.Tests
             if (Directory.Exists(_root)) Directory.Delete(_root, true);
         }
 
-        private static string Commit(string dataDirectory, string type, ExtentBounds area, DateTime createdUtc, int bytes = 10)
+        private static string Commit(string dataDirectory, string type, ExtentBounds area, DateTime createdUtc, int bytes = 10,
+            string filter = null, string polygon = null, bool clip = false, bool recordSelection = true, string sourceUri = null)
         {
             using var snapshot = new DownloadSnapshot(dataDirectory, "2026-11-18.0", area, "ZSTD");
+            if (recordSelection) snapshot.Manifest.RecordSelection(filter, polygon, clip);
             Directory.CreateDirectory(Path.Combine(snapshot.StagingPath, type));
             File.WriteAllText(Path.Combine(snapshot.StagingPath, type, $"{type}.parquet"), new string('x', bytes));
             File.WriteAllText(Path.Combine(snapshot.StagingPath, "source.geoparquet"), "source fixture");
             snapshot.Manifest.Datasets.Add(new DatasetLoadResult
             {
-                Type = type, Status = DatasetLoadStatus.Completed, RowCount = 1,
+                Type = type, SourceUri = sourceUri, Status = DatasetLoadStatus.Completed, RowCount = 1,
                 SourceFile = "source.geoparquet", DisplayFiles = new() { $"{type}/{type}.parquet" }
             });
             typeof(SnapshotManifest).GetProperty(nameof(SnapshotManifest.CreatedUtc))!.SetValue(snapshot.Manifest, createdUtc);
@@ -68,6 +70,62 @@ namespace DuckDBGeoparquet.Tests
             Assert.Contains(plan.Keep, s => s.Path == places);
             Assert.Contains(plan.Keep, s => s.Path == otherArea);
             Assert.Contains(plan.Keep, s => s.Path == buildings);
+        }
+
+        [Fact]
+        public void DifferentFilterPolygonClipOrSource_AreKept()
+        {
+            Commit(Release, "place", AreaA, T0);
+            Commit(Release, "place", AreaA, T0.AddDays(1), filter: "basic_category = 'restaurant'");
+            Commit(Release, "place", AreaA, T0.AddDays(2), filter: "basic_category = 'Restaurant'");
+            Commit(Release, "place", AreaA, T0.AddDays(3), polygon: "POLYGON((0 0,1 0,1 1,0 0))");
+            Commit(Release, "place", AreaA, T0.AddDays(4), polygon: "POLYGON((0 0,1 0,0 1,0 0))");
+            Commit(Release, "place", AreaA, T0.AddDays(5), polygon: "POLYGON((0 0,1 0,0 1,0 0))", clip: true);
+            Commit(Release, "place", AreaA, T0.AddDays(6), sourceUri: "https://example.com/other.parquet");
+
+            Assert.Empty(Plan().Remove);
+
+            string repeat = Commit(Release, "place", AreaA, T0.AddDays(-1), filter: "basic_category = 'restaurant'");
+            Commit(Release, "building", AreaB, T0.AddDays(7)); // becomes the current download
+            Assert.Equal(new[] { repeat }, Plan().Remove.Select(s => s.Path));
+        }
+
+        [Fact]
+        public void DownloadsThatDidNotRecordTheirSelection_AreAlwaysKept()
+        {
+            Commit(Release, "place", AreaA, T0, recordSelection: false);
+            Commit(Release, "place", AreaA, T0.AddDays(1), recordSelection: false);
+            Commit(Release, "place", AreaA, T0.AddDays(2));
+
+            Assert.Empty(Plan().Remove);
+        }
+
+        [Fact]
+        public void SnapshotReadByAnMfcSavedAnywhere_IsKeptUntilTheMfcIsDeleted()
+        {
+            string old = Commit(Release, "place", AreaA, T0);
+            Commit(Release, "place", AreaA, T0.AddDays(1));
+            string store = Path.Combine(_root, "settings", "mfc-references.json");
+            string mfc = Path.Combine(_root, "elsewhere", "my.mfc");
+            Directory.CreateDirectory(Path.GetDirectoryName(mfc)!);
+            File.WriteAllText(mfc, "{}");
+            StorageCleanupPlan WithMfcs() => DownloadStorage.PlanCleanup(
+                DownloadStorage.FindSnapshots(new[] { Path.Combine(_root, "Data") }), null, null,
+                MfcReferenceStore.SourceFoldersInUse(store));
+            Assert.Single(WithMfcs().Remove);
+
+            MfcReferenceStore.Record(store, mfc, old);
+            Assert.Empty(WithMfcs().Remove);
+            MfcReferenceStore.Record(store, mfc, Release); // built from the folder above the snapshots
+            Assert.Empty(WithMfcs().Remove);
+
+            File.Delete(mfc);
+            Assert.Single(WithMfcs().Remove);
+            Directory.Delete(Path.GetDirectoryName(mfc)!); // like a disconnected drive: cannot tell, so keep
+            Assert.Empty(WithMfcs().Remove);
+
+            File.WriteAllText(store, "not json");
+            Assert.ThrowsAny<System.Text.Json.JsonException>(() => MfcReferenceStore.SourceFoldersInUse(store));
         }
 
         [Fact]
@@ -166,6 +224,68 @@ namespace DuckDBGeoparquet.Tests
 
             Assert.Empty(DownloadStorage.Remove(Plan())); // released: now it goes
             Assert.False(Directory.Exists(old));
+        }
+
+        [Fact]
+        public void Remove_WhenOnlyTheEmptyFoldersAreHeld_CountsAsRemoved_AndTheyGoLater()
+        {
+            string old = Commit(Release, "place", AreaA, T0);
+            string newest = Commit(Release, "place", AreaA, T0.AddDays(1));
+
+            var failed = DownloadStorage.Remove(Plan(), _ => throw new IOException("held by another process"));
+
+            Assert.Empty(failed); // the data is gone and the space is free
+            Assert.True(Directory.Exists(old));
+            Assert.Empty(Directory.GetFiles(old, "*", SearchOption.AllDirectories));
+
+            DownloadStorage.RemoveEmptyLeftovers(new[] { Path.Combine(_root, "Data"), null, "" });
+            Assert.False(Directory.Exists(old));
+            Assert.True(File.Exists(Path.Combine(newest, "place", "place.parquet")));
+        }
+
+        [Fact]
+        public void Remove_RetriesAFolderThatIsBrieflyHeld()
+        {
+            string old = Commit(Release, "place", AreaA, T0);
+            Commit(Release, "place", AreaA, T0.AddDays(1));
+            int calls = 0;
+
+            var failed = DownloadStorage.Remove(Plan(), d =>
+            {
+                if (++calls == 1) throw new UnauthorizedAccessException("briefly held");
+                Directory.Delete(d, false);
+            });
+
+            Assert.Empty(failed);
+            Assert.False(Directory.Exists(old));
+        }
+
+        [Fact]
+        public void Remove_DeletesReadOnlyFolders()
+        {
+            string old = Commit(Release, "place", AreaA, T0);
+            Commit(Release, "place", AreaA, T0.AddDays(1));
+            foreach (string dir in new[] { Path.Combine(old, "place"), old })
+                File.SetAttributes(dir, File.GetAttributes(dir) | FileAttributes.ReadOnly);
+
+            Assert.Empty(DownloadStorage.Remove(Plan()));
+            Assert.False(Directory.Exists(old));
+        }
+
+        [Fact]
+        public void RemoveEmptyLeftovers_LeavesOtherFoldersAlone()
+        {
+            string stagingChild = Path.Combine(Release, ".staging", "Overture_2026-11-18.0_20261201000000_0a1b2c3d", "place");
+            string userFolder = Path.Combine(Release, "my empty folder");
+            string partial = Path.Combine(Release, "Overture_2026-11-18.0_20261201000000_0a1b2c3e", "place");
+            foreach (string dir in new[] { stagingChild, userFolder, partial }) Directory.CreateDirectory(dir);
+            File.WriteAllText(Path.Combine(partial, "place.parquet"), "data without a manifest");
+
+            DownloadStorage.RemoveEmptyLeftovers(new[] { Path.Combine(_root, "Data") });
+
+            Assert.True(Directory.Exists(stagingChild));
+            Assert.True(Directory.Exists(userFolder));
+            Assert.True(File.Exists(Path.Combine(partial, "place.parquet")));
         }
 
         [Fact]
