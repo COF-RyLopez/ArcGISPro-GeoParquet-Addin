@@ -183,6 +183,8 @@ namespace DuckDBGeoparquet.Services
                 OvertureAddressSource.DivisionAreasPath((await new OvertureReleaseDiscovery().GetLatestAsync(token: token).ConfigureAwait(false)).Release);
             Task Write(Func<Task<string>> boundaries) => dataProcessor.RunWithConnectionAsync(async connection =>
             {
+                // The proxy may have changed in Settings since this pane opened.
+                if (boundaries != null) await dataProcessor.ApplySessionSettingsAsync(token);
                 await OvertureAddressSource.PrepareAsync(connection, source, boundaries, temporary, token);
                 return true;
             }, token);

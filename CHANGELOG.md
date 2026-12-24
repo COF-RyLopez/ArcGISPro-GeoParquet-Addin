@@ -51,6 +51,7 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 - **Command Search.** Clicking Pro's search box while the GeoParquet tab is active suggests the add-in's five main tools. Button tips now say what each one downloads, so searches such as "buildings", "geocode", "multifile" or "911" find them. The two area drawing tools, which only work from the Data Loader, are no longer listed.
 
 ### Fixed
+- **The proxy in Settings now covers every web request.** Downloads used it, but the check for the newest Overture release and the data catalog went around it, so they failed behind a proxy that Windows doesn't know about.
 - **A clipped download is now recorded as clipped.** `snapshot.json` always said `whole_intersecting_features`, even with **Clip features to the area** ticked. It now says `clipped_to_area`, and the log says so too.
 
 ### Changed (Geocoder)

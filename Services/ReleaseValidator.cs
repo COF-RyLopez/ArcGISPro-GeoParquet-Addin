@@ -27,65 +27,7 @@ namespace DuckDBGeoparquet.Services
 
         private const string S3HttpsBase = "https://overturemaps-us-west-2.s3.us-west-2.amazonaws.com/release/";
 
-        private static readonly object HttpClientLock = new();
-        private static HttpClient _httpClient;
-
-        private static HttpClient Http => GetHttpClient();
-
-        internal static HttpClient GetHttpClient()
-        {
-            lock (HttpClientLock)
-            {
-                if (_httpClient == null)
-                    _httpClient = CreateHttpClient();
-                return _httpClient;
-            }
-        }
-
-        /// <summary>
-        /// Recreates the discovery HttpClient after proxy settings change.
-        /// </summary>
-        public static void RefreshHttpClient()
-        {
-            lock (HttpClientLock)
-            {
-                _httpClient?.Dispose();
-                _httpClient = null;
-            }
-        }
-
-        private static HttpClient CreateHttpClient()
-        {
-            var handler = new HttpClientHandler
-            {
-                UseProxy = true,
-                DefaultProxyCredentials = CredentialCache.DefaultCredentials
-            };
-
-            try
-            {
-                var settings = AddinSettingsStore.Load();
-                var proxy = HttpProxySettingsBuilder.Resolve(settings, SystemProxyDetector.DetectForS3());
-                var webProxy = HttpProxySettingsBuilder.ToWebProxy(proxy);
-                if (webProxy != null)
-                {
-                    handler.Proxy = webProxy;
-                    if (webProxy.Credentials != null)
-                        handler.DefaultProxyCredentials = webProxy.Credentials;
-                }
-                else
-                {
-                    handler.Proxy = WebRequest.GetSystemWebProxy() ?? WebRequest.DefaultWebProxy;
-                }
-            }
-            catch (Exception ex)
-            {
-                AddinLog.Write($"ReleaseValidator proxy setup failed: {ex.Message}");
-                handler.Proxy = WebRequest.DefaultWebProxy;
-            }
-
-            return new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(15) };
-        }
+        private static HttpClient Http => OvertureHttp.Client;
 
         public class ReleaseInfo
         {
