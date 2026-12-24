@@ -23,6 +23,12 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 - DuckDB `httpfs` now applies `http_proxy`, `http_proxy_username`, and `http_proxy_password` so S3 and Overture reads work behind corporate proxies. The Windows system proxy is auto-detected for the Overture S3 URL (`WebRequest.GetSystemWebProxy` / WinHTTP); an optional manual proxy can be set under Add-in Settings. Proxy passwords are never written to logs.
 - `memory_limit` and `max_memory` are configurable in Add-in Settings (defaults remain `2GB` / `4GB`).
 
+### Changed (simpler GERSify pane)
+- **GERSify Your Data is now three steps and a Run button.** Pick your layer, confirm whether it holds places or address points, and check one sentence that says which fields will be matched. The pane suggests Places or Address points from the layer's fields (it used to always start on Addresses). All field mapping, folders, match strictness and previews are still there, under **Change fields** and **More options**, which start closed. Change fields opens by itself when a needed field can't be found.
+- **It says up front whether the Overture data is there.** If the project has no matching download, a button opens the Data Loader; the line updates when you come back to the pane.
+- **Shorter results.** Counts and the map review buttons (**Show Unmatched**, **Show Needs Review**, **Show All**) come first; CSV files and source tracing are under **Files and source records**. The log and the Trace Sources bridge settings are collapsed too.
+- Generate stable link IDs no longer stays on after switching from a layer that only has OBJECTID to one with a real ID field.
+
 ### Changed (ribbon and Data Loader simplification)
 - **One ribbon group per provider, no generic Download Data button.** The GeoParquet group and its Download Data button are gone; each provider's own button opens the Data Loader. The Overture Maps group shows Overture Maps large, with Overture Geocoder, GERSify and Create MFC as medium buttons. The Settings button has its own **Settings** group at the end of the tab. DAML ids of the remaining buttons are unchanged.
 - **Every ribbon button has its own icon.** New light and dark glyphs for Overture Geocoder, GERSify, Create MFC and NENA File GDB, drawn by `tools/icons/make_tool_icons.py`. The contract test's shared-icon allowlist is now empty.

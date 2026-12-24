@@ -18,18 +18,20 @@ GERSify does **not** replace geometry, overwrite source features, or imply migra
 
 ## Trust-first workflow (recommended demo)
 
-1. **Load Overture data** for the area of interest (Addresses and/or Places) with Download Overture.
+The pane shows three steps and a Run button. It suggests Places or Address points from the layer's fields, fills in the match fields, and says whether the needed Overture data is downloaded. Everything else is under **Change fields**, **More options**, **Files and source records** and **Log**.
+
+1. **Load Overture data** for the area of interest (Addresses and/or Places). If it's missing, the pane shows a **Download Overture …** button.
 2. **Select the authoritative input layer** (e.g., county address points, facilities, NG911-related sites).
 3. **Choose a durable Unique ID field** — prefer `GlobalID`, `site_id`, or program GUIDs. Avoid `OBJECTID`/`FID` (unstable across reloads). Enable **Generate stable link IDs** when only row pointers exist.
-4. **Review the Linkage Preview** — shows fields added to the new output layer and bridge CSV provenance columns. The source layer is not modified.
-4. **Map match fields** and inspect the mapping preview sample.
+4. **Review the Linkage Preview** (More options) — shows fields added to the new output layer and bridge CSV provenance columns. The source layer is not modified.
+4. **Check the match summary**; use **Change fields** to correct it and inspect the mapping preview sample.
 5. **Run GERSify** with thresholds appropriate to data quality.
 6. **Review artifacts before adoption:**
-   - `gersify_candidates_*.csv` — all scored candidates for manual QA (open from **Review Last Run**).
+   - `gersify_candidates_*.csv` — all scored candidates for manual QA (open from **Files and source records**).
    - `gers_bridge_*.csv` — accepted links with provenance metadata.
    - New `GERSified_*` feature class — copy of input geometry plus linkage fields.
 7. **Optional map relate** — when enabled, adds a non-destructive relate from your authoritative layer to the GERSified output on your unique ID. Use the Attributes pane → related records to inspect `gers_id` and match scores without editing source geometry.
-8. **Map review (Review Last Run)** — after a run, use **Show Unmatched** or **Show Weak Links** to filter and zoom the GERSified output layer on the map. Unmatched sets of 3,000 or fewer also select the corresponding authoritative features. **Clear Review** removes filters and selections.
+8. **Map review** — after a run, use **Show Unmatched** or **Show Needs Review** to filter and zoom the GERSified output layer on the map. Unmatched sets of 3,000 or fewer also select the corresponding authoritative features. **Show All** removes filters and selections.
 9. **Improve Overture at the source** — use **Trace Linked Sources** to query Overture bridge files for upstream providers (OpenStreetMap, Esri Community Maps, Meta, Microsoft, PinMeTo). Open OSM features directly; other providers include contribution guidance so fixes can flow into the next Overture release.
 10. **Trace sources** (optional) — the Trace Sources tab supports ad-hoc lookups for any layer with `gers_id` values.
 

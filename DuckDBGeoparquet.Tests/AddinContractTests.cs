@@ -228,6 +228,23 @@ namespace DuckDBGeoparquet.Tests
         }
 
         [Theory]
+        [InlineData("GERSify Your Data", new[] { "SelectedInputLayer", "SelectedGersifyTarget" })]
+        [InlineData("Trace Sources", new[] { "SelectedTraceLayer", "SelectedTraceGersIdField" })]
+        public void GersifyTabs_ShowOnlyTheEssentialInputsUpFront(string tab, string[] essential)
+        {
+            // Everything else belongs in a collapsed expander, so a first-time user sees a short form.
+            XNamespace wpf = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
+            var doc = XDocument.Load(Path.Combine(Root, "Views/GersifyDockpane.xaml"));
+            var tabItem = doc.Descendants(wpf + "TabItem").Single(t => (string)t.Attribute("Header") == tab);
+            var upFront = tabItem.Descendants()
+                .Where(e => e.Name == wpf + "ComboBox" || e.Name == wpf + "TextBox" || e.Name == wpf + "CheckBox")
+                .Where(e => !e.Ancestors(wpf + "Expander").Any())
+                .Select(e => Regex.Match((string)e.Attribute("SelectedItem") ?? (string)e.Attribute("Text") ?? (string)e.Attribute("IsChecked") ?? "", @"\{Binding\s+(\w+)").Groups[1].Value);
+            Assert.Equal(essential, upFront);
+            Assert.DoesNotContain(tabItem.Descendants(wpf + "Expander"), e => (string)e.Attribute("IsExpanded") == "True");
+        }
+
+        [Theory]
         [InlineData("GERSify Your Data")]
         [InlineData("Trace Sources")]
         public void GersifyTabs_ShowSourceTraceResults(string tab)
