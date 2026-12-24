@@ -153,7 +153,7 @@ namespace DuckDBGeoparquet.Services
                 CultureInfo.InvariantCulture,
                 "{0} does not have a different value on every feature: {1:N0} of {2:N0} features share the value {3}, " +
                 "and {4:N0} feature(s) repeat an ID in all. GERSify links matches back to features by this ID, so it stopped instead of " +
-                "copying one match onto several features. Choose a field whose values are all different, or enable Generate stable link IDs.",
+                "copying one match onto several features. Choose a field whose values are all different, or enable Generate stable link IDs. Both are under Change fields.",
                 fieldLabel,
                 mostRepeatedCount,
                 inputCount,

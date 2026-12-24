@@ -15,6 +15,38 @@
                 <extensions:DesignOnlyResourceDictionary Source="pack://application:,,,/ArcGIS.Desktop.Framework;component\Themes\Default.xaml"/>
             </ResourceDictionary.MergedDictionaries>
             <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+            <!-- Summary and upstream links from the last trace; shown on both tabs. -->
+            <DataTemplate x:Key="SourceTraceResultsTemplate">
+                <StackPanel>
+                    <TextBlock Text="{Binding SourceTraceSummaryText}"
+                               TextWrapping="Wrap"
+                               Foreground="{DynamicResource Esri_TextStyleSubduedBrush}"
+                               Margin="0,0,0,8"
+                               Visibility="{Binding HasSourceTraceResults, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                    <ListBox ItemsSource="{Binding SourceTraceSamples}"
+                             MaxHeight="160"
+                             Margin="0,0,0,10"
+                             Visibility="{Binding HasSourceTraceResults, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Margin="0,4,0,4">
+                                    <TextBlock Text="{Binding DisplayLabel}" FontWeight="SemiBold"/>
+                                    <TextBlock Text="{Binding EditInstructions}"
+                                               TextWrapping="Wrap"
+                                               Foreground="{DynamicResource Esri_TextStyleSubduedBrush}"
+                                               Margin="0,2,0,4"/>
+                                    <Button Content="Open upstream editor"
+                                            Command="{Binding DataContext.OpenTraceEditUrlCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}"
+                                            Style="{DynamicResource Esri_Button}"
+                                            Width="150"
+                                            HorizontalAlignment="Left"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </StackPanel>
+            </DataTemplate>
         </ResourceDictionary>
     </UserControl.Resources>
 
@@ -22,7 +54,7 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
-            <RowDefinition Height="120"/>
+            <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
         <TabControl Grid.Row="0">
@@ -30,53 +62,13 @@
                      ToolTipService.ToolTip="Link your authoritative point layer to Overture GERS IDs without replacing geometry or governance.">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel Margin="0,8,0,8">
-                        <Border Padding="10"
-                                Margin="0,0,0,12"
-                                Background="{DynamicResource Esri_DialogClientAreaBackgroundBrush}"
-                                BorderBrush="{DynamicResource Esri_TextStyleSubduedBrush}"
-                                BorderThickness="1">
-                            <StackPanel>
-                                <TextBlock Text="Link, don't replace"
-                                           FontWeight="SemiBold"
-                                           FontSize="13"
-                                           Margin="0,0,0,6"
-                                           ToolTipService.ToolTip="Overture's GERS ID links your data to the open map ecosystem without replacing your authoritative geometry."/>
-                                <TextBlock TextWrapping="Wrap"
-                                           Margin="0,0,0,8"
-                                           Foreground="{DynamicResource Esri_TextStyleSubduedBrush}"
-                                           ToolTipService.ToolTip="Your source layer stays the system of record. GERSify writes a new output layer plus review artifacts.">
-                                    Keep your authoritative layer as the system of record. GERSify adds stable Overture GERS IDs and match metadata to a <Run FontWeight="SemiBold">new</Run> output layer. Your original geometry, attributes, and governance are unchanged.
-                                </TextBlock>
-                                <TextBlock Text="Why governments use GERS"
-                                           FontWeight="SemiBold"
-                                           Margin="0,8,0,4"/>
-                                <TextBlock TextWrapping="Wrap"
-                                           Foreground="{DynamicResource Esri_TextStyleSubduedBrush}"
-                                           Margin="0,0,0,8">
-                                    <Run FontWeight="SemiBold">Keep authority.</Run> Your layer stays the system of record — geometry, IDs, and governance are unchanged.
-                                    <LineBreak/>
-                                    <Run FontWeight="SemiBold">Gain interoperability.</Run> GERS IDs connect your data to Overture, other agencies, and cross-release workflows without migration.
-                                    <LineBreak/>
-                                    <Run FontWeight="SemiBold">Prove provenance.</Run> Bridge files document who linked what, when, and from which release — ready for audit and NG911-style review.
-                                </TextBlock>
-                                <TextBlock Text="How to use"
-                                           FontWeight="SemiBold"
-                                           Margin="0,0,0,4"/>
-                                <TextBlock TextWrapping="Wrap"
-                                           Foreground="{DynamicResource Esri_TextStyleSubduedBrush}">
-                                    1. Load Overture Addresses or Places for your area in Download Overture.
-                                    <LineBreak/>
-                                    2. Select your authoritative point layer and map match fields below.
-                                    <LineBreak/>
-                                    3. Run GERSify, review the candidates CSV, and inspect match scores before adopting links.
-                                    <LineBreak/>
-                                    4. Use <Run FontFamily="Consolas">gers_id</Run> for enrichment, source tracing, and cross-release workflows.
-                                </TextBlock>
-                            </StackPanel>
-                        </Border>
+                        <TextBlock Text="Add Overture's GERS IDs to your own data. The results go in a new layer; yours is never changed."
+                                   TextWrapping="Wrap"
+                                   Foreground="{DynamicResource Esri_TextStyleSubduedBrush}"
+                                   Margin="0,0,0,12"
+                                   ToolTipService.ToolTip="A GERS ID is Overture's stable ID for a real-world place or address. It lets you connect your records to Overture and to other agencies' data."/>
 
-                        <TextBlock Text="Input Layer" FontWeight="SemiBold" Margin="0,0,0,4"
-                                   ToolTipService.ToolTip="Choose the point feature layer that contains the places, businesses, or facilities you want to match."/>
+                        <TextBlock Text="1. Your layer" FontWeight="SemiBold" Margin="0,0,0,4"/>
                         <Grid Margin="0,0,0,8">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
@@ -87,7 +79,7 @@
                                       SelectedItem="{Binding SelectedInputLayer}"
                                       DisplayMemberPath="Name"
                                       Margin="0,0,8,0"
-                                      ToolTipService.ToolTip="The source point layer. Each feature is exported temporarily, matched in DuckDB, then written to a new GERSified output layer."/>
+                                      ToolTipService.ToolTip="The layer you want to link. Each feature is exported temporarily, matched in DuckDB, then written to a new GERSified output layer."/>
                             <Button Grid.Column="1"
                                     Content="Refresh"
                                     Command="{Binding RefreshLayersCommand}"
@@ -96,219 +88,243 @@
                                     ToolTipService.ToolTip="Reload the list of feature layers from the active map."/>
                         </Grid>
 
-                        <TextBlock Text="Match Target" FontWeight="SemiBold" Margin="0,4,0,4"
-                                   ToolTipService.ToolTip="Choose Addresses for strict 1:1 address validation, or Places for POI/place enrichment."/>
+                        <TextBlock Text="2. What is in it?" FontWeight="SemiBold" Margin="0,4,0,4"/>
                         <ComboBox ItemsSource="{Binding GersifyTargets}"
                                   SelectedItem="{Binding SelectedGersifyTarget}"
-                                  DisplayMemberPath="Name"
+                                  DisplayMemberPath="Label"
                                   Margin="0,0,0,8"
-                                  ToolTipService.ToolTip="Addresses compares your address points to Overture Addresses. Places compares names and addresses to Overture Places."/>
-
-                        <TextBlock Text="Field Mapping" FontWeight="SemiBold" Margin="0,4,0,4"
-                                   ToolTipService.ToolTip="Map your layer fields to the values used for matching. Unique ID is required. Use either a place name, address fields, or both."/>
-                        <Grid Margin="0,0,0,8">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="120"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                            </Grid.RowDefinitions>
-                            <TextBlock Grid.Row="0" Grid.Column="0" Text="Unique ID" VerticalAlignment="Center" Margin="0,0,8,6"
-                                       ToolTipService.ToolTip="Your durable business record key (GlobalID, site_id, address_id). Avoid OBJECTID/FID — they change when data is reloaded."/>
-                            <ComboBox Grid.Row="0" Grid.Column="1" ItemsSource="{Binding InputFields}" SelectedItem="{Binding SelectedIdField}" Margin="0,0,0,6"
-                                      ToolTipService.ToolTip="Pick the field that identifies each feature in your system of record. GERS ID is added separately for interoperability."/>
-                            <CheckBox Grid.Row="1" Grid.Column="1"
-                                      Content="Generate stable link IDs (UUID record_id)"
-                                      IsChecked="{Binding GenerateStableLinkIds}"
-                                      Margin="0,0,0,8"
-                                      ToolTipService.ToolTip="When enabled, bridge/output record_id uses new UUIDs while source_record_key keeps the selected field value. Recommended for OBJECTID/FID layers."/>
-                            <TextBlock Grid.Row="2" Grid.Column="0" Text="Name" VerticalAlignment="Center" Margin="0,0,8,6"
-                                       ToolTipService.ToolTip="Optional place or business name used for string similarity against Overture Places."/>
-                            <ComboBox Grid.Row="2" Grid.Column="1" ItemsSource="{Binding OptionalInputFields}" SelectedItem="{Binding SelectedNameField}" Margin="0,0,0,6"
-                                      ToolTipService.ToolTip="Choose this when your input has place or business names. Leave blank for address-point datasets."/>
-                            <TextBlock Grid.Row="3" Grid.Column="0" Text="Full Address" VerticalAlignment="Center" Margin="0,0,8,6"
-                                       ToolTipService.ToolTip="Optional complete street address. If blank, the tool builds one from the parsed address fields below."/>
-                            <ComboBox Grid.Row="3" Grid.Column="1" ItemsSource="{Binding OptionalInputFields}" SelectedItem="{Binding SelectedAddressField}" Margin="0,0,0,6"
-                                      ToolTipService.ToolTip="Use this if your table already has a complete address field. Leave blank when address components are split across fields."/>
-
-                            <TextBlock Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="2" Text="Parsed Address Fields" FontWeight="SemiBold" Margin="0,4,0,4"
-                                       ToolTipService.ToolTip="Use these when your address data is parsed into pieces such as ADDRESS_NUMBER, street name, type, unit, ZIP city, and ZIP5."/>
-                            <TextBlock Grid.Row="5" Grid.Column="0" Text="Number" VerticalAlignment="Center" Margin="0,0,8,6"
-                                       ToolTipService.ToolTip="Street number, such as ADDRESS_NUMBER."/>
-                            <ComboBox Grid.Row="5" Grid.Column="1" ItemsSource="{Binding OptionalInputFields}" SelectedItem="{Binding SelectedStreetNumberField}" Margin="0,0,0,6"
-                                      ToolTipService.ToolTip="Optional. Used with the other parsed fields to build a matchable address string."/>
-                            <TextBlock Grid.Row="6" Grid.Column="0" Text="Fraction" VerticalAlignment="Center" Margin="0,0,8,6"
-                                       ToolTipService.ToolTip="Fractional address number, such as ADDRESS_FRACTION for 1/2 addresses."/>
-                            <ComboBox Grid.Row="6" Grid.Column="1" ItemsSource="{Binding OptionalInputFields}" SelectedItem="{Binding SelectedStreetFractionField}" Margin="0,0,0,6"
-                                      ToolTipService.ToolTip="Optional. Leave blank unless your data stores fractional address numbers."/>
-                            <TextBlock Grid.Row="7" Grid.Column="0" Text="Prefix" VerticalAlignment="Center" Margin="0,0,8,6"
-                                       ToolTipService.ToolTip="Street directional prefix, such as N, S, E, or W."/>
-                            <ComboBox Grid.Row="7" Grid.Column="1" ItemsSource="{Binding OptionalInputFields}" SelectedItem="{Binding SelectedStreetPrefixField}" Margin="0,0,0,6"
-                                      ToolTipService.ToolTip="Optional street prefix/directional field."/>
-                            <TextBlock Grid.Row="8" Grid.Column="0" Text="Street" VerticalAlignment="Center" Margin="0,0,8,6"
-                                       ToolTipService.ToolTip="Street name field."/>
-                            <ComboBox Grid.Row="8" Grid.Column="1" ItemsSource="{Binding OptionalInputFields}" SelectedItem="{Binding SelectedStreetNameField}" Margin="0,0,0,6"
-                                      ToolTipService.ToolTip="Pick the street name field if your address is parsed. This pairs with Number and Type."/>
-                            <TextBlock Grid.Row="9" Grid.Column="0" Text="Type" VerticalAlignment="Center" Margin="0,0,8,6"
-                                       ToolTipService.ToolTip="Street type, such as ST, AVE, RD, or BLVD."/>
-                            <ComboBox Grid.Row="9" Grid.Column="1" ItemsSource="{Binding OptionalInputFields}" SelectedItem="{Binding SelectedStreetTypeField}" Margin="0,0,0,6"
-                                      ToolTipService.ToolTip="Optional street type field."/>
-                            <TextBlock Grid.Row="10" Grid.Column="0" Text="Suffix" VerticalAlignment="Center" Margin="0,0,8,6"
-                                       ToolTipService.ToolTip="Street suffix or post-directional, such as NE or SW."/>
-                            <ComboBox Grid.Row="10" Grid.Column="1" ItemsSource="{Binding OptionalInputFields}" SelectedItem="{Binding SelectedStreetSuffixField}" Margin="0,0,0,6"
-                                      ToolTipService.ToolTip="Optional street suffix/post-directional field."/>
-                            <TextBlock Grid.Row="11" Grid.Column="0" Text="Unit" VerticalAlignment="Center" Margin="0,0,8,6"
-                                       ToolTipService.ToolTip="Unit, suite, apartment, or address unit field."/>
-                            <ComboBox Grid.Row="11" Grid.Column="1" ItemsSource="{Binding OptionalInputFields}" SelectedItem="{Binding SelectedUnitField}" Margin="0,0,0,6"
-                                      ToolTipService.ToolTip="Optional unit field. It is included in the address text when present."/>
-                            <TextBlock Grid.Row="12" Grid.Column="0" Text="City" VerticalAlignment="Center" Margin="0,0,8,6"
-                                       ToolTipService.ToolTip="Optional locality context included in the address similarity text."/>
-                            <ComboBox Grid.Row="12" Grid.Column="1" ItemsSource="{Binding OptionalInputFields}" SelectedItem="{Binding SelectedCityField}" Margin="0,0,0,6"
-                                      ToolTipService.ToolTip="Optional. Used only to improve address/context matching."/>
-                            <TextBlock Grid.Row="13" Grid.Column="0" Text="State" VerticalAlignment="Center" Margin="0,0,8,6"
-                                       ToolTipService.ToolTip="Optional region context included in the address similarity text."/>
-                            <ComboBox Grid.Row="13" Grid.Column="1" ItemsSource="{Binding OptionalInputFields}" SelectedItem="{Binding SelectedStateField}" Margin="0,0,0,6"
-                                      ToolTipService.ToolTip="Optional. Used only to improve address/context matching."/>
-                            <TextBlock Grid.Row="14" Grid.Column="0" Text="Postcode" VerticalAlignment="Center" Margin="0,0,8,0"
-                                       ToolTipService.ToolTip="Optional postal code context included in the address similarity text."/>
-                            <ComboBox Grid.Row="14" Grid.Column="1" ItemsSource="{Binding OptionalInputFields}" SelectedItem="{Binding SelectedPostcodeField}"
-                                      ToolTipService.ToolTip="Optional. Used only to improve address/context matching."/>
-                        </Grid>
-
-                        <TextBlock Text="Linkage Preview" FontWeight="SemiBold" Margin="0,4,0,4"
-                                   ToolTipService.ToolTip="Fields added to the new output layer and bridge CSV. Your source layer is not modified."/>
-                        <TextBox Text="{Binding LinkagePreviewText, Mode=OneWay}"
-                                 IsReadOnly="True"
-                                 TextWrapping="Wrap"
-                                 MinHeight="72"
-                                 MaxHeight="120"
-                                 VerticalScrollBarVisibility="Auto"
-                                 FontFamily="Consolas"
-                                 Margin="0,0,0,8"
-                                 Background="{DynamicResource Esri_DialogClientAreaBackgroundBrush}"
-                                 Foreground="{DynamicResource Esri_TextControlBrush}"
-                                 ToolTipService.ToolTip="Manifest of linkage fields written to the GERSified output and bridge CSV provenance columns."/>
-
-                        <TextBlock Text="Mapping Preview" FontWeight="SemiBold" Margin="0,4,0,4"
-                                   ToolTipService.ToolTip="Shows the fields GERSify will export plus sample address and postcode values from the selected layer."/>
-                        <TextBox Text="{Binding FieldMappingPreviewText, Mode=OneWay}"
-                                 IsReadOnly="True"
-                                 TextWrapping="Wrap"
-                                 MinHeight="120"
-                                 MaxHeight="220"
-                                 VerticalScrollBarVisibility="Auto"
-                                 FontFamily="Consolas"
-                                 Margin="0,0,0,6"
-                                 Background="{DynamicResource Esri_DialogClientAreaBackgroundBrush}"
-                                 Foreground="{DynamicResource Esri_TextControlBrush}"
-                                 ToolTipService.ToolTip="Preview the resolved source fields and a few built output values before running GERSify."/>
-                        <TextBlock Text="{Binding FieldMappingWarningText}"
+                                  ToolTipService.ToolTip="Places compares names and addresses to Overture Places. Addresses compares your address points to Overture Addresses."/>
+                        <TextBlock Text="{Binding OvertureDataStatusText}"
                                    TextWrapping="Wrap"
-                                   Margin="0,0,0,8"
                                    Foreground="{DynamicResource Esri_TextStyleSubduedBrush}"
-                                   ToolTipService.ToolTip="Warnings are based on selected fields and a small sample of source rows."/>
+                                   Margin="0,0,0,8"/>
+                        <Button Content="{Binding DownloadTargetText}"
+                                Command="{Binding OpenDataLoaderCommand}"
+                                Visibility="{Binding NeedsOvertureDownload, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                HorizontalAlignment="Left"
+                                Padding="12,0"
+                                Margin="0,0,0,8"
+                                Style="{DynamicResource Esri_Button}"
+                                ToolTipService.ToolTip="Opens the GeoParquet Data Loader. Pick your area there, download, then come back to this pane."/>
 
-                        <TextBlock Text="Overture Data" FontWeight="SemiBold" Margin="0,6,0,4"
-                                   ToolTipService.ToolTip="Leave the default to use the newest download in this project that has the selected match target. Browse to limit the search to another folder."/>
-                        <Grid Margin="0,0,0,8">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBox Grid.Column="0" Text="{Binding ReleaseFolderPath, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,8,0"
-                                     ToolTipService.ToolTip="GERSify searches every download in this project, newest first, for the selected match target. Typing or browsing a folder searches only that folder."/>
-                            <Button Grid.Column="1" Content="Browse..." Command="{Binding BrowseReleaseFolderCommand}" Width="82" Style="{DynamicResource Esri_Button}"
-                                    ToolTipService.ToolTip="Choose the Overture release folder that contains the selected target GeoParquet files."/>
-                        </Grid>
+                        <TextBlock Text="3. Check the match fields" FontWeight="SemiBold" Margin="0,4,0,4"/>
+                        <TextBlock Text="{Binding MatchSummaryText}"
+                                   TextWrapping="Wrap"
+                                   Margin="0,0,0,4"/>
+                        <Expander Header="Change fields"
+                                  IsExpanded="{Binding IsMatchFieldsExpanded, Mode=TwoWay}"
+                                  Style="{DynamicResource Esri_Expander}"
+                                  Margin="0,0,0,12">
+                            <StackPanel Margin="4,8,0,0">
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="120"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+                                    <TextBlock Grid.Row="0" Grid.Column="0" Text="Unique ID" VerticalAlignment="Center" Margin="0,0,8,6"
+                                               ToolTipService.ToolTip="Your durable business record key (GlobalID, site_id, address_id). Avoid OBJECTID/FID — they change when data is reloaded."/>
+                                    <ComboBox Grid.Row="0" Grid.Column="1" ItemsSource="{Binding InputFields}" SelectedItem="{Binding SelectedIdField}" Margin="0,0,0,6"
+                                              ToolTipService.ToolTip="Pick the field that identifies each feature in your system of record. GERS ID is added separately for interoperability."/>
+                                    <CheckBox Grid.Row="1" Grid.Column="1"
+                                              Content="Generate stable link IDs (UUID record_id)"
+                                              IsChecked="{Binding GenerateStableLinkIds}"
+                                              Margin="0,0,0,8"
+                                              ToolTipService.ToolTip="When enabled, bridge/output record_id uses new UUIDs while source_record_key keeps the selected field value. Recommended for OBJECTID/FID layers."/>
+                                    <TextBlock Grid.Row="2" Grid.Column="0" Text="Name" VerticalAlignment="Center" Margin="0,0,8,6"
+                                               ToolTipService.ToolTip="Optional place or business name used for string similarity against Overture Places."/>
+                                    <ComboBox Grid.Row="2" Grid.Column="1" ItemsSource="{Binding OptionalInputFields}" SelectedItem="{Binding SelectedNameField}" Margin="0,0,0,6"
+                                              ToolTipService.ToolTip="Choose this when your input has place or business names. Leave blank for address-point datasets."/>
+                                    <TextBlock Grid.Row="3" Grid.Column="0" Text="Full Address" VerticalAlignment="Center" Margin="0,0,8,6"
+                                               ToolTipService.ToolTip="Optional complete street address. If blank, the tool builds one from the parsed address fields below."/>
+                                    <ComboBox Grid.Row="3" Grid.Column="1" ItemsSource="{Binding OptionalInputFields}" SelectedItem="{Binding SelectedAddressField}" Margin="0,0,0,6"
+                                              ToolTipService.ToolTip="Use this if your table already has a complete address field. Leave blank when address components are split across fields."/>
 
-                        <TextBlock Text="Output" FontWeight="SemiBold" Margin="0,6,0,4"
-                                   ToolTipService.ToolTip="The tool writes a new point layer, a candidate review CSV, and a bridge CSV mapping your record IDs to GERS IDs."/>
-                        <Grid Margin="0,0,0,8">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBox Grid.Column="0" Text="{Binding OutputFolder, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,8,0"
-                                     ToolTipService.ToolTip="Folder for the generated file geodatabase and CSV outputs. Defaults under OvertureProAddinData\\GERSify."/>
-                            <Button Grid.Column="1" Content="Browse..." Command="{Binding BrowseOutputFolderCommand}" Width="82" Style="{DynamicResource Esri_Button}"
-                                    ToolTipService.ToolTip="Choose where the output layer database and CSV files will be written."/>
-                        </Grid>
-                        <Grid Margin="0,0,0,8">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="120"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Grid.Column="0" Text="Dataset Name" VerticalAlignment="Center" Margin="0,0,8,0"
-                                       ToolTipService.ToolTip="Label written to the bridge CSV dataset column so downstream users know which source data was matched."/>
-                            <TextBox Grid.Column="1" Text="{Binding DatasetName, UpdateSourceTrigger=PropertyChanged}"
-                                     ToolTipService.ToolTip="Use a short source name, such as your department, system, or feature class name."/>
-                        </Grid>
+                                    <TextBlock Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="2" Text="Parsed Address Fields" FontWeight="SemiBold" Margin="0,4,0,4"
+                                               ToolTipService.ToolTip="Use these when your address data is parsed into pieces such as ADDRESS_NUMBER, street name, type, unit, ZIP city, and ZIP5."/>
+                                    <TextBlock Grid.Row="5" Grid.Column="0" Text="Number" VerticalAlignment="Center" Margin="0,0,8,6"
+                                               ToolTipService.ToolTip="Street number, such as ADDRESS_NUMBER."/>
+                                    <ComboBox Grid.Row="5" Grid.Column="1" ItemsSource="{Binding OptionalInputFields}" SelectedItem="{Binding SelectedStreetNumberField}" Margin="0,0,0,6"
+                                              ToolTipService.ToolTip="Optional. Used with the other parsed fields to build a matchable address string."/>
+                                    <TextBlock Grid.Row="6" Grid.Column="0" Text="Fraction" VerticalAlignment="Center" Margin="0,0,8,6"
+                                               ToolTipService.ToolTip="Fractional address number, such as ADDRESS_FRACTION for 1/2 addresses."/>
+                                    <ComboBox Grid.Row="6" Grid.Column="1" ItemsSource="{Binding OptionalInputFields}" SelectedItem="{Binding SelectedStreetFractionField}" Margin="0,0,0,6"
+                                              ToolTipService.ToolTip="Optional. Leave blank unless your data stores fractional address numbers."/>
+                                    <TextBlock Grid.Row="7" Grid.Column="0" Text="Prefix" VerticalAlignment="Center" Margin="0,0,8,6"
+                                               ToolTipService.ToolTip="Street directional prefix, such as N, S, E, or W."/>
+                                    <ComboBox Grid.Row="7" Grid.Column="1" ItemsSource="{Binding OptionalInputFields}" SelectedItem="{Binding SelectedStreetPrefixField}" Margin="0,0,0,6"
+                                              ToolTipService.ToolTip="Optional street prefix/directional field."/>
+                                    <TextBlock Grid.Row="8" Grid.Column="0" Text="Street" VerticalAlignment="Center" Margin="0,0,8,6"
+                                               ToolTipService.ToolTip="Street name field."/>
+                                    <ComboBox Grid.Row="8" Grid.Column="1" ItemsSource="{Binding OptionalInputFields}" SelectedItem="{Binding SelectedStreetNameField}" Margin="0,0,0,6"
+                                              ToolTipService.ToolTip="Pick the street name field if your address is parsed. This pairs with Number and Type."/>
+                                    <TextBlock Grid.Row="9" Grid.Column="0" Text="Type" VerticalAlignment="Center" Margin="0,0,8,6"
+                                               ToolTipService.ToolTip="Street type, such as ST, AVE, RD, or BLVD."/>
+                                    <ComboBox Grid.Row="9" Grid.Column="1" ItemsSource="{Binding OptionalInputFields}" SelectedItem="{Binding SelectedStreetTypeField}" Margin="0,0,0,6"
+                                              ToolTipService.ToolTip="Optional street type field."/>
+                                    <TextBlock Grid.Row="10" Grid.Column="0" Text="Suffix" VerticalAlignment="Center" Margin="0,0,8,6"
+                                               ToolTipService.ToolTip="Street suffix or post-directional, such as NE or SW."/>
+                                    <ComboBox Grid.Row="10" Grid.Column="1" ItemsSource="{Binding OptionalInputFields}" SelectedItem="{Binding SelectedStreetSuffixField}" Margin="0,0,0,6"
+                                              ToolTipService.ToolTip="Optional street suffix/post-directional field."/>
+                                    <TextBlock Grid.Row="11" Grid.Column="0" Text="Unit" VerticalAlignment="Center" Margin="0,0,8,6"
+                                               ToolTipService.ToolTip="Unit, suite, apartment, or address unit field."/>
+                                    <ComboBox Grid.Row="11" Grid.Column="1" ItemsSource="{Binding OptionalInputFields}" SelectedItem="{Binding SelectedUnitField}" Margin="0,0,0,6"
+                                              ToolTipService.ToolTip="Optional unit field. It is included in the address text when present."/>
+                                    <TextBlock Grid.Row="12" Grid.Column="0" Text="City" VerticalAlignment="Center" Margin="0,0,8,6"
+                                               ToolTipService.ToolTip="Optional locality context included in the address similarity text."/>
+                                    <ComboBox Grid.Row="12" Grid.Column="1" ItemsSource="{Binding OptionalInputFields}" SelectedItem="{Binding SelectedCityField}" Margin="0,0,0,6"
+                                              ToolTipService.ToolTip="Optional. Used only to improve address/context matching."/>
+                                    <TextBlock Grid.Row="13" Grid.Column="0" Text="State" VerticalAlignment="Center" Margin="0,0,8,6"
+                                               ToolTipService.ToolTip="Optional region context included in the address similarity text."/>
+                                    <ComboBox Grid.Row="13" Grid.Column="1" ItemsSource="{Binding OptionalInputFields}" SelectedItem="{Binding SelectedStateField}" Margin="0,0,0,6"
+                                              ToolTipService.ToolTip="Optional. Used only to improve address/context matching."/>
+                                    <TextBlock Grid.Row="14" Grid.Column="0" Text="Postcode" VerticalAlignment="Center" Margin="0,0,8,0"
+                                               ToolTipService.ToolTip="Optional postal code context included in the address similarity text."/>
+                                    <ComboBox Grid.Row="14" Grid.Column="1" ItemsSource="{Binding OptionalInputFields}" SelectedItem="{Binding SelectedPostcodeField}"
+                                              ToolTipService.ToolTip="Optional. Used only to improve address/context matching."/>
+                                </Grid>
 
-                        <TextBlock Text="Thresholds" FontWeight="SemiBold" Margin="0,6,0,4"
-                                   ToolTipService.ToolTip="Controls how strict automatic acceptance is. Lower values produce more matches; higher values produce fewer, safer matches."/>
-                        <Grid Margin="0,0,0,10">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="120"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                            </Grid.RowDefinitions>
-                            <TextBlock Grid.Row="0" Grid.Column="0" Text="Distance m" VerticalAlignment="Center" Margin="0,0,8,6"
-                                       ToolTipService.ToolTip="Maximum distance from your point to an Overture candidate. Start with 75 meters for address-quality points."/>
-                            <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding MaxDistanceMeters, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,6"
-                                     ToolTipService.ToolTip="Candidates farther than this distance are ignored before name/address scoring."/>
-                            <TextBlock Grid.Row="1" Grid.Column="0" Text="Name" VerticalAlignment="Center" Margin="0,0,8,6"
-                                       ToolTipService.ToolTip="Minimum name similarity for an automatic match. 1.0 is exact; 0.86 allows minor spelling and formatting differences."/>
-                            <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding NameSimilarityThreshold, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,6"
-                                     ToolTipService.ToolTip="Raise this for conservative matching; lower it when names vary across systems."/>
-                            <TextBlock Grid.Row="2" Grid.Column="0" Text="Address" VerticalAlignment="Center" Margin="0,0,8,6"
-                                       ToolTipService.ToolTip="Minimum address similarity when both your data and Overture have address text. The tool compares street-only text and full city/state/ZIP context, using the stronger score."/>
-                            <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding AddressSimilarityThreshold, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,6"
-                                     ToolTipService.ToolTip="Raise this when address fields are clean; lower it when addresses are partial or inconsistently formatted."/>
-                            <TextBlock Grid.Row="3" Grid.Column="0" Text="Score" VerticalAlignment="Center" Margin="0,0,8,0"
-                                       ToolTipService.ToolTip="Minimum combined score for automatic acceptance."/>
-                            <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding AcceptScoreThreshold, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,6"
-                                     ToolTipService.ToolTip="Accepted matches get written to gers_id fields and bridge CSV output. Other candidates remain in the review CSV."/>
-                            <CheckBox Grid.Row="4" Grid.Column="1"
-                                      Content="Allow nearby-only fallback"
-                                      IsChecked="{Binding AllowNearbyOnlyMatches}"
-                                      Margin="0,0,0,6"
-                                      ToolTipService.ToolTip="Places only. Allows very close candidates when neither name nor address similarity can be scored. Leave off for strict address validation."/>
-                            <CheckBox Grid.Row="5" Grid.Column="1"
-                                      Content="Relate linkage to source layer after run"
-                                      IsChecked="{Binding RelateLinkageToSourceLayer}"
-                                      ToolTipService.ToolTip="Adds a non-destructive map relate from your authoritative layer to the GERSified output so you can inspect gers_id and match scores without modifying source geometry."/>
-                        </Grid>
+                                <TextBlock Text="Mapping Preview" FontWeight="SemiBold" Margin="0,4,0,4"
+                                           ToolTipService.ToolTip="Shows the fields GERSify will export plus sample address and postcode values from the selected layer."/>
+                                <TextBox Text="{Binding FieldMappingPreviewText, Mode=OneWay}"
+                                         IsReadOnly="True"
+                                         TextWrapping="Wrap"
+                                         MinHeight="120"
+                                         MaxHeight="220"
+                                         VerticalScrollBarVisibility="Auto"
+                                         FontFamily="Consolas"
+                                         Margin="0,0,0,6"
+                                         Background="{DynamicResource Esri_DialogClientAreaBackgroundBrush}"
+                                         Foreground="{DynamicResource Esri_TextControlBrush}"
+                                         ToolTipService.ToolTip="Preview the resolved source fields and a few built output values before running GERSify."/>
+                                <TextBlock Text="{Binding FieldMappingWarningText}"
+                                           TextWrapping="Wrap"
+                                           Margin="0,0,0,8"
+                                           Foreground="{DynamicResource Esri_TextStyleSubduedBrush}"
+                                           ToolTipService.ToolTip="Warnings are based on selected fields and a small sample of source rows."/>
+                            </StackPanel>
+                        </Expander>
 
-                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,0,8">
-                            <Button Content="Run GERSify"
-                                    Command="{Binding RunGersifyCommand}"
-                                    Width="110"
-                                    Style="{DynamicResource Esri_Button}"
-                                    ToolTipService.ToolTip="Run matching. Creates a new point feature class with gers_id and score fields, plus candidate review and bridge CSV files."/>
-                        </StackPanel>
+                        <Button Content="Run GERSify"
+                                Command="{Binding RunGersifyCommand}"
+                                HorizontalAlignment="Stretch"
+                                Margin="0,0,0,8"
+                                Style="{DynamicResource Esri_Button}"
+                                ToolTipService.ToolTip="Match your features and add a new layer with a gers_id field to the map."/>
 
+                        <Expander Header="More options"
+                                  Style="{DynamicResource Esri_Expander}"
+                                  Margin="0,0,0,12">
+                            <StackPanel Margin="4,8,0,0">
+                                <TextBlock Text="Overture Data" FontWeight="SemiBold" Margin="0,6,0,4"
+                                           ToolTipService.ToolTip="Leave the default to use the newest download in this project that has the selected match target. Browse to limit the search to another folder."/>
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox Grid.Column="0" Text="{Binding ReleaseFolderPath}" Margin="0,0,8,0"
+                                             ToolTipService.ToolTip="GERSify searches every download in this project, newest first, for the selected match target. Typing or browsing a folder searches only that folder."/>
+                                    <Button Grid.Column="1" Content="Browse..." Command="{Binding BrowseReleaseFolderCommand}" Width="82" Style="{DynamicResource Esri_Button}"
+                                            ToolTipService.ToolTip="Choose the Overture release folder that contains the selected target GeoParquet files."/>
+                                </Grid>
+
+                                <TextBlock Text="Output" FontWeight="SemiBold" Margin="0,6,0,4"
+                                           ToolTipService.ToolTip="The tool writes a new point layer, a candidate review CSV, and a bridge CSV mapping your record IDs to GERS IDs."/>
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox Grid.Column="0" Text="{Binding OutputFolder, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,8,0"
+                                             ToolTipService.ToolTip="Folder for the generated file geodatabase and CSV outputs. Defaults under OvertureProAddinData\\GERSify."/>
+                                    <Button Grid.Column="1" Content="Browse..." Command="{Binding BrowseOutputFolderCommand}" Width="82" Style="{DynamicResource Esri_Button}"
+                                            ToolTipService.ToolTip="Choose where the output layer database and CSV files will be written."/>
+                                </Grid>
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="120"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="Dataset Name" VerticalAlignment="Center" Margin="0,0,8,0"
+                                               ToolTipService.ToolTip="Label written to the bridge CSV dataset column so downstream users know which source data was matched."/>
+                                    <TextBox Grid.Column="1" Text="{Binding DatasetName, UpdateSourceTrigger=PropertyChanged}"
+                                             ToolTipService.ToolTip="Use a short source name, such as your department, system, or feature class name."/>
+                                </Grid>
+
+                                <TextBlock Text="Match strictness" FontWeight="SemiBold" Margin="0,6,0,4"
+                                           ToolTipService.ToolTip="Controls how strict automatic acceptance is. Lower values produce more matches; higher values produce fewer, safer matches."/>
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="120"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+                                    <TextBlock Grid.Row="0" Grid.Column="0" Text="Distance m" VerticalAlignment="Center" Margin="0,0,8,6"
+                                               ToolTipService.ToolTip="Maximum distance from your point to an Overture candidate. Start with 75 meters for address-quality points."/>
+                                    <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding MaxDistanceMeters, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,6"
+                                             ToolTipService.ToolTip="Candidates farther than this distance are ignored before name/address scoring."/>
+                                    <TextBlock Grid.Row="1" Grid.Column="0" Text="Name" VerticalAlignment="Center" Margin="0,0,8,6"
+                                               ToolTipService.ToolTip="Minimum name similarity for an automatic match. 1.0 is exact; 0.86 allows minor spelling and formatting differences."/>
+                                    <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding NameSimilarityThreshold, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,6"
+                                             ToolTipService.ToolTip="Raise this for conservative matching; lower it when names vary across systems."/>
+                                    <TextBlock Grid.Row="2" Grid.Column="0" Text="Address" VerticalAlignment="Center" Margin="0,0,8,6"
+                                               ToolTipService.ToolTip="Minimum address similarity when both your data and Overture have address text. The tool compares street-only text and full city/state/ZIP context, using the stronger score."/>
+                                    <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding AddressSimilarityThreshold, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,6"
+                                             ToolTipService.ToolTip="Raise this when address fields are clean; lower it when addresses are partial or inconsistently formatted."/>
+                                    <TextBlock Grid.Row="3" Grid.Column="0" Text="Score" VerticalAlignment="Center" Margin="0,0,8,0"
+                                               ToolTipService.ToolTip="Minimum combined score for automatic acceptance."/>
+                                    <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding AcceptScoreThreshold, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,6"
+                                             ToolTipService.ToolTip="Accepted matches get written to gers_id fields and bridge CSV output. Other candidates remain in the review CSV."/>
+                                    <CheckBox Grid.Row="4" Grid.Column="1"
+                                              Content="Allow nearby-only fallback"
+                                              IsChecked="{Binding AllowNearbyOnlyMatches}"
+                                              Margin="0,0,0,6"
+                                              ToolTipService.ToolTip="Places only. Allows very close candidates when neither name nor address similarity can be scored. Leave off for strict address validation."/>
+                                    <CheckBox Grid.Row="5" Grid.Column="1"
+                                              Content="Relate linkage to source layer after run"
+                                              IsChecked="{Binding RelateLinkageToSourceLayer}"
+                                              ToolTipService.ToolTip="Adds a non-destructive map relate from your authoritative layer to the GERSified output so you can inspect gers_id and match scores without modifying source geometry."/>
+                                </Grid>
+
+                                <TextBlock Text="Linkage Preview" FontWeight="SemiBold" Margin="0,4,0,4"
+                                           ToolTipService.ToolTip="Fields added to the new output layer and bridge CSV. Your source layer is not modified."/>
+                                <TextBox Text="{Binding LinkagePreviewText, Mode=OneWay}"
+                                         IsReadOnly="True"
+                                         TextWrapping="Wrap"
+                                         MinHeight="72"
+                                         MaxHeight="120"
+                                         VerticalScrollBarVisibility="Auto"
+                                         FontFamily="Consolas"
+                                         Margin="0,0,0,8"
+                                         Background="{DynamicResource Esri_DialogClientAreaBackgroundBrush}"
+                                         Foreground="{DynamicResource Esri_TextControlBrush}"
+                                         ToolTipService.ToolTip="Manifest of linkage fields written to the GERSified output and bridge CSV provenance columns."/>
+                            </StackPanel>
+                        </Expander>
                         <Border Padding="12"
                                 Margin="0,0,0,4"
                                 Background="{DynamicResource Esri_DialogClientAreaBackgroundBrush}"
@@ -316,32 +332,15 @@
                                 BorderThickness="1"
                                 Visibility="{Binding HasLastGersifyRun, Converter={StaticResource BooleanToVisibilityConverter}}">
                             <StackPanel DataContext="{Binding LastRunLinkageSummary}">
-                                <TextBlock Text="Linkage Results"
-                                           FontWeight="SemiBold"
-                                           FontSize="14"
-                                           Margin="0,0,0,2"/>
                                 <TextBlock Text="{Binding Headline}"
                                            TextWrapping="Wrap"
                                            FontWeight="SemiBold"
+                                           FontSize="13"
                                            Margin="0,0,0,4"/>
                                 <TextBlock Text="{Binding Subheadline}"
                                            TextWrapping="Wrap"
                                            Foreground="{DynamicResource Esri_TextStyleSubduedBrush}"
                                            Margin="0,0,0,10"/>
-
-                                <Border Padding="8"
-                                        Margin="0,0,0,10"
-                                        BorderBrush="{DynamicResource Esri_TextStyleSubduedBrush}"
-                                        BorderThickness="1">
-                                    <TextBlock TextWrapping="Wrap"
-                                               Foreground="{DynamicResource Esri_TextStyleSubduedBrush}">
-                                        <Run FontWeight="SemiBold">Source layer unchanged.</Run>
-                                        <Run Text="{Binding SourceLayerName, StringFormat=' {0} was not modified.'}"/>
-                                        <LineBreak/>
-                                        Authoritative geometry stays local. GERS IDs attach in a new review layer for interoperability.
-                                    </TextBlock>
-                                </Border>
-
                                 <Grid Margin="0,0,0,10">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*"/>
@@ -359,108 +358,18 @@
                                         <StackPanel>
                                             <TextBlock Text="Unmatched" FontSize="11" Foreground="{DynamicResource Esri_TextStyleSubduedBrush}"/>
                                             <TextBlock Text="{Binding UnmatchedCount, StringFormat={}{0:N0}}" FontWeight="SemiBold" FontSize="16"/>
-                                            <TextBlock Text="needs review" FontSize="11" Foreground="{DynamicResource Esri_TextStyleSubduedBrush}"/>
+                                            <TextBlock Text="no link found" FontSize="11" Foreground="{DynamicResource Esri_TextStyleSubduedBrush}"/>
                                         </StackPanel>
                                     </Border>
                                     <Border Grid.Column="2" Padding="8" Margin="4,0,0,0" BorderThickness="1" BorderBrush="#F9A825">
                                         <StackPanel>
                                             <TextBlock Text="Needs review" FontSize="11" Foreground="{DynamicResource Esri_TextStyleSubduedBrush}"/>
                                             <TextBlock Text="{Binding WeakLinkCount, StringFormat={}{0:N0}}" FontWeight="SemiBold" FontSize="16"/>
-                                            <TextBlock Text="borderline score" FontSize="11" Foreground="{DynamicResource Esri_TextStyleSubduedBrush}"/>
+                                            <TextBlock Text="check before using" FontSize="11" Foreground="{DynamicResource Esri_TextStyleSubduedBrush}"/>
                                         </StackPanel>
                                     </Border>
                                 </Grid>
 
-                                <TextBlock Text="What you can do now"
-                                           FontWeight="SemiBold"
-                                           Margin="0,0,0,4"/>
-                                <TextBlock TextWrapping="Wrap"
-                                           Foreground="{DynamicResource Esri_TextStyleSubduedBrush}"
-                                           Margin="0,0,0,4">
-                                    • Share <Run FontFamily="Consolas">gers_id</Run> with regional partners without exporting your master data.
-                                    <LineBreak/>
-                                    • Trace upstream Overture sources when addresses change across releases.
-                                    <LineBreak/>
-                                    • Enrich maps and apps while keeping your authoritative geometry local.
-                                </TextBlock>
-                                <TextBlock Text="{Binding StrategySummary, StringFormat='Accepted strategies: {0}'}"
-                                           TextWrapping="Wrap"
-                                           Foreground="{DynamicResource Esri_TextStyleSubduedBrush}"
-                                           Margin="0,0,0,4"/>
-                                <TextBlock Text="{Binding RelateSummary}"
-                                           TextWrapping="Wrap"
-                                           Foreground="{DynamicResource Esri_TextStyleSubduedBrush}"
-                                           Margin="0,0,0,10"/>
-
-                                <TextBlock Text="Improve Overture at the source"
-                                           FontWeight="SemiBold"
-                                           Margin="0,0,0,4"/>
-                                <TextBlock TextWrapping="Wrap"
-                                           Foreground="{DynamicResource Esri_TextStyleSubduedBrush}"
-                                           Margin="0,0,0,8">
-                                    GERS IDs are stable handles on Overture's reference map. Bridge files trace each linked <Run FontFamily="Consolas">gers_id</Run> back to upstream providers such as OpenStreetMap, Esri Community Maps, Meta, Microsoft, and PinMeTo. Fix the upstream record so the next Overture release can conflate your correction.
-                                </TextBlock>
-                                <WrapPanel DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                           Margin="0,0,0,8">
-                                    <Button Content="Trace Linked Sources"
-                                            Command="{Binding TraceLinkedSourcesCommand}"
-                                            Style="{DynamicResource Esri_Button}"
-                                            Width="140"
-                                            Margin="0,0,6,6"
-                                            ToolTipService.ToolTip="Query Overture bridge files for all accepted GERS IDs from the last run."/>
-                                    <Button Content="Trace Selection"
-                                            Command="{Binding TraceSelectionOnMapCommand}"
-                                            Style="{DynamicResource Esri_Button}"
-                                            Width="110"
-                                            Margin="0,0,6,6"
-                                            ToolTipService.ToolTip="Trace upstream sources for the selected feature(s) on the GERSified output layer."/>
-                                    <Button Content="Open Source Lookup"
-                                            Command="{Binding OpenSourceLookupCsvCommand}"
-                                            Style="{DynamicResource Esri_Button}"
-                                            Width="130"
-                                            Margin="0,0,6,6"
-                                            ToolTipService.ToolTip="Open the latest source lookup CSV with edit and contribution links."/>
-                                    <Button Content="GERS Bridge Docs"
-                                            Command="{Binding OpenGersBridgeDocsCommand}"
-                                            Style="{DynamicResource Esri_Button}"
-                                            Width="120"
-                                            Margin="0,0,6,6"
-                                            ToolTipService.ToolTip="Open Overture documentation on bridge files and source traceability."/>
-                                </WrapPanel>
-                                <!-- Trace results come from the view model, not the run summary this panel is bound to. -->
-                                <StackPanel DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}">
-                                    <TextBlock Text="{Binding SourceTraceSummaryText}"
-                                               TextWrapping="Wrap"
-                                               Foreground="{DynamicResource Esri_TextStyleSubduedBrush}"
-                                               Margin="0,0,0,8"
-                                               Visibility="{Binding HasSourceTraceResults, Converter={StaticResource BooleanToVisibilityConverter}}"/>
-                                    <ListBox ItemsSource="{Binding SourceTraceSamples}"
-                                             MaxHeight="160"
-                                             Margin="0,0,0,10"
-                                             Visibility="{Binding HasSourceTraceResults, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                        <ListBox.ItemTemplate>
-                                            <DataTemplate>
-                                                <StackPanel Margin="0,4,0,4">
-                                                    <TextBlock Text="{Binding DisplayLabel}" FontWeight="SemiBold"/>
-                                                    <TextBlock Text="{Binding EditInstructions}"
-                                                               TextWrapping="Wrap"
-                                                               Foreground="{DynamicResource Esri_TextStyleSubduedBrush}"
-                                                               Margin="0,2,0,4"/>
-                                                    <Button Content="Open upstream editor"
-                                                            Command="{Binding DataContext.OpenTraceEditUrlCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                            CommandParameter="{Binding}"
-                                                            Style="{DynamicResource Esri_Button}"
-                                                            Width="150"
-                                                            HorizontalAlignment="Left"/>
-                                                </StackPanel>
-                                            </DataTemplate>
-                                        </ListBox.ItemTemplate>
-                                    </ListBox>
-                                </StackPanel>
-
-                                <TextBlock Text="Review on the map"
-                                           FontWeight="SemiBold"
-                                           Margin="0,0,0,6"/>
                                 <WrapPanel DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}">
                                     <Button Content="Show Unmatched"
                                             Command="{Binding ShowUnmatchedOnMapCommand}"
@@ -468,43 +377,95 @@
                                             Width="118"
                                             Margin="0,0,6,6"
                                             ToolTipService.ToolTip="Filter and zoom to red unmatched features on the GERSified output layer."/>
-                                    <Button Content="Show Weak Links"
+                                    <Button Content="Show Needs Review"
                                             Command="{Binding ShowWeakLinksOnMapCommand}"
                                             Style="{DynamicResource Esri_Button}"
-                                            Width="118"
+                                            Width="132"
                                             Margin="0,0,6,6"
                                             ToolTipService.ToolTip="Filter and zoom to amber borderline links and purple links held for review (conflicting house numbers) before adoption."/>
-                                    <Button Content="Clear Review"
+                                    <Button Content="Show All"
                                             Command="{Binding ClearMapReviewCommand}"
                                             Style="{DynamicResource Esri_Button}"
                                             Width="96"
                                             Margin="0,0,6,6"
                                             ToolTipService.ToolTip="Remove map filters and selections applied by GERSify map review."/>
                                 </WrapPanel>
+                                <Expander Header="Files and source records"
+                                          Style="{DynamicResource Esri_Expander}"
+                                          Margin="0,4,0,0">
+                                    <StackPanel Margin="4,8,0,0">
+                                        <WrapPanel DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                                            <Button Content="Open Folder"
+                                                    Command="{Binding OpenReviewFolderCommand}"
+                                                    Style="{DynamicResource Esri_Button}"
+                                                    Width="96"
+                                                    Margin="0,0,6,6"
+                                                    ToolTipService.ToolTip="Open the output folder in File Explorer."/>
+                                            <Button Content="Candidates CSV"
+                                                    Command="{Binding OpenCandidatesCsvCommand}"
+                                                    Style="{DynamicResource Esri_Button}"
+                                                    Width="110"
+                                                    Margin="0,0,6,6"
+                                                    ToolTipService.ToolTip="Open the candidate review CSV for QA before adopting links."/>
+                                            <Button Content="Bridge CSV"
+                                                    Command="{Binding OpenBridgeCsvCommand}"
+                                                    Style="{DynamicResource Esri_Button}"
+                                                    Width="96"
+                                                    Margin="0,0,6,6"
+                                                    ToolTipService.ToolTip="Open the accepted-link bridge CSV with provenance columns."/>
+                                        </WrapPanel>
 
-                                <TextBlock Text="Artifacts"
-                                           FontWeight="SemiBold"
-                                           Margin="0,4,0,6"/>
-                                <WrapPanel DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}">
-                                    <Button Content="Open Folder"
-                                            Command="{Binding OpenReviewFolderCommand}"
-                                            Style="{DynamicResource Esri_Button}"
-                                            Width="96"
-                                            Margin="0,0,6,6"
-                                            ToolTipService.ToolTip="Open the output folder in File Explorer."/>
-                                    <Button Content="Candidates CSV"
-                                            Command="{Binding OpenCandidatesCsvCommand}"
-                                            Style="{DynamicResource Esri_Button}"
-                                            Width="110"
-                                            Margin="0,0,6,6"
-                                            ToolTipService.ToolTip="Open the candidate review CSV for QA before adopting links."/>
-                                    <Button Content="Bridge CSV"
-                                            Command="{Binding OpenBridgeCsvCommand}"
-                                            Style="{DynamicResource Esri_Button}"
-                                            Width="96"
-                                            Margin="0,0,6,6"
-                                            ToolTipService.ToolTip="Open the accepted-link bridge CSV with provenance columns."/>
-                                </WrapPanel>
+                                        <TextBlock Text="{Binding StrategySummary, StringFormat='Accepted strategies: {0}'}"
+                                                   TextWrapping="Wrap"
+                                                   Foreground="{DynamicResource Esri_TextStyleSubduedBrush}"
+                                                   Margin="0,0,0,4"/>
+                                        <TextBlock Text="{Binding RelateSummary}"
+                                                   TextWrapping="Wrap"
+                                                   Foreground="{DynamicResource Esri_TextStyleSubduedBrush}"
+                                                   Margin="0,0,0,10"/>
+
+                                        <TextBlock Text="Improve Overture at the source"
+                                                   FontWeight="SemiBold"
+                                                   Margin="0,0,0,4"/>
+                                        <TextBlock TextWrapping="Wrap"
+                                                   Foreground="{DynamicResource Esri_TextStyleSubduedBrush}"
+                                                   Margin="0,0,0,8">
+                                            GERS IDs are stable handles on Overture's reference map. Bridge files trace each linked <Run FontFamily="Consolas">gers_id</Run> back to upstream providers such as OpenStreetMap, Esri Community Maps, Meta, Microsoft, and PinMeTo. Fix the upstream record so the next Overture release can conflate your correction.
+                                        </TextBlock>
+                                        <WrapPanel DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                   Margin="0,0,0,8">
+                                            <Button Content="Trace Linked Sources"
+                                                    Command="{Binding TraceLinkedSourcesCommand}"
+                                                    Style="{DynamicResource Esri_Button}"
+                                                    Width="140"
+                                                    Margin="0,0,6,6"
+                                                    ToolTipService.ToolTip="Query Overture bridge files for all accepted GERS IDs from the last run."/>
+                                            <Button Content="Trace Selection"
+                                                    Command="{Binding TraceSelectionOnMapCommand}"
+                                                    Style="{DynamicResource Esri_Button}"
+                                                    Width="110"
+                                                    Margin="0,0,6,6"
+                                                    ToolTipService.ToolTip="Trace upstream sources for the selected feature(s) on the GERSified output layer."/>
+                                            <Button Content="Open Source Lookup"
+                                                    Command="{Binding OpenSourceLookupCsvCommand}"
+                                                    Style="{DynamicResource Esri_Button}"
+                                                    Width="130"
+                                                    Margin="0,0,6,6"
+                                                    ToolTipService.ToolTip="Open the latest source lookup CSV with edit and contribution links."/>
+                                            <Button Content="GERS Bridge Docs"
+                                                    Command="{Binding OpenGersBridgeDocsCommand}"
+                                                    Style="{DynamicResource Esri_Button}"
+                                                    Width="120"
+                                                    Margin="0,0,6,6"
+                                                    ToolTipService.ToolTip="Open Overture documentation on bridge files and source traceability."/>
+                                        </WrapPanel>
+                                        <!-- Trace results come from the view model, not the run summary this panel is bound to. -->
+                                        <ContentControl DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                        Content="{Binding}"
+                                                        ContentTemplate="{StaticResource SourceTraceResultsTemplate}"
+                                                        Focusable="False"/>
+                                    </StackPanel>
+                                </Expander>
                             </StackPanel>
                         </Border>
                     </StackPanel>
@@ -546,57 +507,66 @@
                                       ToolTipService.ToolTip="Usually gers_id, overture_id, or id depending on the source layer."/>
                         </Grid>
 
-                        <TextBlock Text="Bridge Files" FontWeight="SemiBold" Margin="0,4,0,4"
-                                   ToolTipService.ToolTip="Bridge files map GERS IDs back to source dataset record IDs for a specific Overture release, theme, and type."/>
-                        <Grid Margin="0,0,0,8">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="120"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                            </Grid.RowDefinitions>
-                            <TextBlock Grid.Row="0" Grid.Column="0" Text="Root" VerticalAlignment="Center" Margin="0,0,8,6"
-                                       ToolTipService.ToolTip="Bridge file storage root. Azure HTTP is the default; S3 can also be used when DuckDB has access."/>
-                            <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding BridgeRoot, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,6"
-                                     ToolTipService.ToolTip="Default: https://overturemapswestus2.blob.core.windows.net/bridgefiles"/>
-                            <TextBlock Grid.Row="1" Grid.Column="0" Text="Release" VerticalAlignment="Center" Margin="0,0,8,6"
-                                       ToolTipService.ToolTip="Overture release containing the bridge files to query. Leave blank to use the newest published release."/>
-                            <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding BridgeRelease, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,6"
-                                     ToolTipService.ToolTip="Leave blank to use the newest published release. Use the same release as the Overture data you matched against when possible; Overture deletes older releases."/>
-                            <TextBlock Grid.Row="2" Grid.Column="0" Text="Theme" VerticalAlignment="Center" Margin="0,0,8,6"
-                                       ToolTipService.ToolTip="Bridge theme to query. Use addresses for address validation outputs or places for Places enrichment outputs."/>
-                            <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding BridgeTheme, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,6"
-                                     ToolTipService.ToolTip="Examples include places, buildings, transportation, and divisions when bridge coverage exists."/>
-                            <TextBlock Grid.Row="3" Grid.Column="0" Text="Type" VerticalAlignment="Center" Margin="0,0,8,0"
-                                       ToolTipService.ToolTip="Bridge type to query. Use address for address validation outputs or place for Places enrichment outputs."/>
-                            <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding BridgeType, UpdateSourceTrigger=PropertyChanged}"
-                                     ToolTipService.ToolTip="Examples include place, building, segment, connector, division_area, and division_boundary when bridge coverage exists."/>
-                        </Grid>
-
-                        <TextBlock Text="Output" FontWeight="SemiBold" Margin="0,6,0,4"
-                                   ToolTipService.ToolTip="Trace Sources writes a CSV table with gers_id, dataset, record_id, update_time, theme, type, and OSM URLs where possible."/>
-                        <Grid Margin="0,0,0,10">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBox Grid.Column="0" Text="{Binding OutputFolder, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,8,0"
-                                     ToolTipService.ToolTip="Folder where the source lookup CSV will be written and added to the active map as a standalone table."/>
-                            <Button Grid.Column="1" Content="Browse..." Command="{Binding BrowseOutputFolderCommand}" Width="82" Style="{DynamicResource Esri_Button}"
-                                    ToolTipService.ToolTip="Choose where the source lookup CSV will be written."/>
-                        </Grid>
-
-                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,0,8">
                             <Button Content="Trace Sources"
                                     Command="{Binding RunTraceSourcesCommand}"
                                     Width="110"
                                     Style="{DynamicResource Esri_Button}"
                                     ToolTipService.ToolTip="Query bridge files for the selected GERS IDs and add the resulting source lookup CSV to the map."/>
                         </StackPanel>
+                        <Expander Header="More options"
+                                  Style="{DynamicResource Esri_Expander}"
+                                  Margin="0,0,0,12">
+                            <StackPanel Margin="4,8,0,0">
+                                <TextBlock Text="Bridge Files" FontWeight="SemiBold" Margin="0,4,0,4"
+                                           ToolTipService.ToolTip="Bridge files map GERS IDs back to source dataset record IDs for a specific Overture release, theme, and type."/>
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="120"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+                                    <TextBlock Grid.Row="0" Grid.Column="0" Text="Root" VerticalAlignment="Center" Margin="0,0,8,6"
+                                               ToolTipService.ToolTip="Bridge file storage root. Azure HTTP is the default; S3 can also be used when DuckDB has access."/>
+                                    <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding BridgeRoot, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,6"
+                                             ToolTipService.ToolTip="Default: https://overturemapswestus2.blob.core.windows.net/bridgefiles"/>
+                                    <TextBlock Grid.Row="1" Grid.Column="0" Text="Release" VerticalAlignment="Center" Margin="0,0,8,6"
+                                               ToolTipService.ToolTip="Overture release containing the bridge files to query. Leave blank to use the newest published release."/>
+                                    <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding BridgeRelease, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,6"
+                                             ToolTipService.ToolTip="Leave blank to use the newest published release. Use the same release as the Overture data you matched against when possible; Overture deletes older releases."/>
+                                    <TextBlock Grid.Row="2" Grid.Column="0" Text="Theme" VerticalAlignment="Center" Margin="0,0,8,6"
+                                               ToolTipService.ToolTip="Bridge theme to query. Use addresses for address validation outputs or places for Places enrichment outputs."/>
+                                    <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding BridgeTheme, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,6"
+                                             ToolTipService.ToolTip="Examples include places, buildings, transportation, and divisions when bridge coverage exists."/>
+                                    <TextBlock Grid.Row="3" Grid.Column="0" Text="Type" VerticalAlignment="Center" Margin="0,0,8,0"
+                                               ToolTipService.ToolTip="Bridge type to query. Use address for address validation outputs or place for Places enrichment outputs."/>
+                                    <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding BridgeType, UpdateSourceTrigger=PropertyChanged}"
+                                             ToolTipService.ToolTip="Examples include place, building, segment, connector, division_area, and division_boundary when bridge coverage exists."/>
+                                </Grid>
+
+                                <TextBlock Text="Output" FontWeight="SemiBold" Margin="0,6,0,4"
+                                           ToolTipService.ToolTip="Trace Sources writes a CSV table with gers_id, dataset, record_id, update_time, theme, type, and OSM URLs where possible."/>
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox Grid.Column="0" Text="{Binding OutputFolder, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,8,0"
+                                             ToolTipService.ToolTip="Folder where the source lookup CSV will be written and added to the active map as a standalone table."/>
+                                    <Button Grid.Column="1" Content="Browse..." Command="{Binding BrowseOutputFolderCommand}" Width="82" Style="{DynamicResource Esri_Button}"
+                                            ToolTipService.ToolTip="Choose where the source lookup CSV will be written."/>
+                                </Grid>
+                            </StackPanel>
+                        </Expander>
+                        <ContentControl Content="{Binding}"
+                                        ContentTemplate="{StaticResource SourceTraceResultsTemplate}"
+                                        Focusable="False"
+                                        Margin="0,10,0,0"/>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
@@ -608,14 +578,19 @@
                    Foreground="{DynamicResource Esri_TextStyleSubduedBrush}"
                    Margin="0,8,0,6"/>
 
-        <TextBox Grid.Row="2"
-                 Text="{Binding LogText, Mode=OneWay}"
-                 IsReadOnly="True"
-                 TextWrapping="Wrap"
-                 VerticalScrollBarVisibility="Auto"
-                 FontFamily="Consolas"
-                 Background="{DynamicResource Esri_DialogClientAreaBackgroundBrush}"
-                 Foreground="{DynamicResource Esri_TextControlBrush}"
-                 TextChanged="LogTextBox_TextChanged"/>
+        <Expander Grid.Row="2"
+                  Header="Log"
+                  Style="{DynamicResource Esri_Expander}">
+            <TextBox Text="{Binding LogText, Mode=OneWay}"
+                     Height="120"
+                     Margin="0,4,0,0"
+                     IsReadOnly="True"
+                     TextWrapping="Wrap"
+                     VerticalScrollBarVisibility="Auto"
+                     FontFamily="Consolas"
+                     Background="{DynamicResource Esri_DialogClientAreaBackgroundBrush}"
+                     Foreground="{DynamicResource Esri_TextControlBrush}"
+                     TextChanged="LogTextBox_TextChanged"/>
+        </Expander>
     </Grid>
 </UserControl>
