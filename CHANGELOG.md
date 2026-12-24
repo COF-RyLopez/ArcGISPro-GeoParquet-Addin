@@ -68,7 +68,7 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 - When bundled `spatial` and `httpfs` extensions are present, DuckDB never attempts a network `INSTALL`.
 - Blocked or offline S3/Overture reads show "Can't reach Overture S3. Check the proxy or network." instead of a raw DuckDB error.
 - Bumped DuckDB.NET.Data.Full from 1.5.3 to 1.5.6.1 (DuckDB engine v1.5.6; stays on the 1.5 line, not 2.0). CI and `Extensions/README.txt` now fetch bundled `spatial` and `httpfs` from `https://extensions.duckdb.org/v1.5.6/...`. Patch-line notes between 1.5.3 and 1.5.6 report no breaking changes to the add-in's SQL (`ST_*` spatial functions, `read_parquet`, `SET s3_region` / httpfs settings). The test project runs the same engine.
-- GERSify Trace Sources no longer falls back to a fixed Overture release, which stopped working once Overture deleted it. It uses the release your data was matched against, or the newest published release when that isn't known or the Release box is blank, and shows which one it used.
+- GERSify Trace Sources no longer falls back to a fixed Overture release, which stopped working once Overture deleted it. It uses the release your data was matched against, or the newest published release when that isn't known or the Release box is blank, and shows which one it used. The Trace Sources tab now shows that summary and the upstream links itself, instead of only the GERSify Your Data tab.
 - **Overture Maps Schema v2 Support**: Updated to support Overture Maps schema v2 (releases 2026-09-23 and later)
   - Place `categories` field renamed to `taxonomy` with structured `primary`, `hierarchy`, and `alternates` fields
   - Added support for new `basic_category` field in Places

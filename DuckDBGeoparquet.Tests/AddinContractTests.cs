@@ -227,6 +227,18 @@ namespace DuckDBGeoparquet.Tests
             Assert.True(bad.Count == 0, "Bindings inside the linkage-summary panel that the summary doesn't have: " + string.Join("; ", bad));
         }
 
+        [Theory]
+        [InlineData("GERSify Your Data")]
+        [InlineData("Trace Sources")]
+        public void GersifyTabs_ShowSourceTraceResults(string tab)
+        {
+            XNamespace wpf = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
+            var doc = XDocument.Load(Path.Combine(Root, "Views/GersifyDockpane.xaml"));
+            var tabItem = doc.Descendants(wpf + "TabItem").Single(t => (string)t.Attribute("Header") == tab);
+            Assert.Single(tabItem.Descendants(wpf + "ContentControl"),
+                e => (string)e.Attribute("ContentTemplate") == "{StaticResource SourceTraceResultsTemplate}");
+        }
+
         [Fact]
         public void EveryPaneXaml_IsCoveredByTheBindingCheck()
         {
