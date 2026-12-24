@@ -25,6 +25,7 @@
 		<Compile Include="..\Services\DuckDBManager.cs" Link="Linked\DuckDBManager.cs" />
 		<Compile Include="..\Services\DownloadSnapshot.cs" Link="Linked\DownloadSnapshot.cs" />
 		<Compile Include="..\Services\DownloadStorage.cs" Link="Linked\DownloadStorage.cs" />
+		<Compile Include="..\Services\MfcReferenceStore.cs" Link="Linked\MfcReferenceStore.cs" />
 		<Compile Include="..\Models\DatasetLoadResult.cs" Link="Linked\DatasetLoadResult.cs" />
 		<Compile Include="..\Models\GeocodeCandidate.cs" Link="Linked\GeocodeCandidate.cs" />
 		<Compile Include="..\Models\ExtentBounds.cs" Link="Linked\ExtentBounds.cs" />
@@ -44,6 +45,7 @@
 		<Compile Include="..\Services\GeocodeTextNormalizer.cs" Link="Linked\GeocodeTextNormalizer.cs" />
 		<Compile Include="..\Services\GersSql.cs" Link="Linked\GersSql.cs" />
 		<Compile Include="..\Services\GersifyRecordIdPolicy.cs" Link="Linked\GersifyRecordIdPolicy.cs" />
+		<Compile Include="..\Services\GersifySetupGuide.cs" Link="Linked\GersifySetupGuide.cs" />
 		<Compile Include="..\Services\GersifyMapReviewSql.cs" Link="Linked\GersifyMapReviewSql.cs" />
 		<Compile Include="..\Services\GersifyOutputPaths.cs" Link="Linked\GersifyOutputPaths.cs" />
 		<Compile Include="..\Services\GersSourceEditResolver.cs" Link="Linked\GersSourceEditResolver.cs" />

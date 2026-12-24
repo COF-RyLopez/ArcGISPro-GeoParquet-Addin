@@ -75,7 +75,15 @@ namespace DuckDBGeoparquet.Views
         private string _bridgeRelease; // blank = newest published release
         private string _bridgeTheme = "places";
         private string _bridgeType = "place";
-        private string _statusText = "Link, don't replace: choose your authoritative layer, then map fields to add GERS IDs without changing source geometry.";
+        private string _statusText = "Choose your layer to start.";
+        private string _matchSummaryText = "Choose a layer to see which fields will be matched.";
+        private bool _isMatchFieldsExpanded;
+        private string _overtureDataStatusText = string.Empty;
+        private bool _needsOvertureDownload;
+        private int _overtureDataCheck;
+        private bool _targetChosenByUser;
+        private bool _suggestingTarget;
+        private bool _stableLinkIdsSetByDefault;
         private string _logText = string.Empty;
         private string _linkagePreviewText =
             "Output layer adds: record_id, source_record_key, gers_id, gers_match_score, gers_match_strategy, gers_link_review, and match diagnostics." + Environment.NewLine +
@@ -90,14 +98,15 @@ namespace DuckDBGeoparquet.Views
             TraceLayers = [];
             GersifyTargets =
             [
-                new GersifyTargetOption("Addresses", GersifyTargetType.Addresses, "Validate address points against Overture Addresses."),
-                new GersifyTargetOption("Places", GersifyTargetType.Places, "Enrich local places or facilities with Overture Places GERS IDs.")
+                new GersifyTargetOption("Addresses", "Address points", GersifyTargetType.Addresses, "Validate address points against Overture Addresses."),
+                new GersifyTargetOption("Places", "Places (businesses, facilities)", GersifyTargetType.Places, "Enrich local places or facilities with Overture Places GERS IDs.")
             ];
             InputFields = [];
             OptionalInputFields = [];
             TraceFields = [];
             SourceTraceSamples = [];
             SelectedGersifyTarget = GersifyTargets.FirstOrDefault();
+            _targetChosenByUser = false;
 
             string addinDataBase = ProjectDataLocator.GetAddinDataBase();
             ReleaseFolderPath = ProjectDataLocator.GetNewestLoadedReleaseFolder();
@@ -107,6 +116,7 @@ namespace DuckDBGeoparquet.Views
             RefreshLayersCommand = new RelayCommand(async () => await RefreshLayersAsync(), () => !IsRunning);
             BrowseReleaseFolderCommand = new RelayCommand(() => BrowseReleaseFolder(), () => !IsRunning);
             BrowseOutputFolderCommand = new RelayCommand(() => BrowseOutputFolder(), () => !IsRunning);
+            OpenDataLoaderCommand = new RelayCommand(() => WizardDockpaneViewModel.ShowFocused(null));
             RunGersifyCommand = new RelayCommand(async () => await RunGersifyAsync(), CanRunGersify);
             RunTraceSourcesCommand = new RelayCommand(async () => await RunTraceSourcesAsync(), CanRunTraceSources);
             OpenReviewFolderCommand = new RelayCommand(OpenReviewFolder, () => CanOpenLastRunArtifact(_lastOutputFeatureClassPath, _lastCandidateCsvPath, _lastBridgeCsvPath));
@@ -125,6 +135,21 @@ namespace DuckDBGeoparquet.Views
         protected override async Task InitializeAsync()
         {
             await RefreshLayersAsync();
+        }
+
+        protected override void OnShow(bool isVisible)
+        {
+            base.OnShow(isVisible);
+            if (isVisible)
+                _ = RefreshOvertureDataStatusAsync();
+        }
+
+        // Coming back from the Data Loader: pick up a download made since the last look.
+        protected override void OnActivate(bool isActive)
+        {
+            base.OnActivate(isActive);
+            if (isActive)
+                _ = RefreshOvertureDataStatusAsync();
         }
 
         public static void Show() => DockPaneHelper.Activate<GersifyDockpaneViewModel>(DockPaneId);
@@ -153,6 +178,11 @@ namespace DuckDBGeoparquet.Views
                         BridgeType = value.TargetDatasetType;
                     }
 
+                    if (!_suggestingTarget)
+                        _targetChosenByUser = true;
+                    NotifyPropertyChanged(nameof(DownloadTargetText));
+                    UpdateMatchSummary();
+                    _ = RefreshOvertureDataStatusAsync();
                     RaiseCommandStatesChanged();
                 }
             }
@@ -373,6 +403,7 @@ namespace DuckDBGeoparquet.Views
                     // Typing or browsing a folder limits the search to it; the
                     // constructor's default resets this so all downloads are searched.
                     _releaseFolderChosenByUser = true;
+                    _ = RefreshOvertureDataStatusAsync();
                     RaiseCommandStatesChanged();
                 }
             }
@@ -537,7 +568,36 @@ namespace DuckDBGeoparquet.Views
             private set => SetProperty(ref _linkagePreviewText, value);
         }
 
+        /// <summary>Which fields a run will match on, or what is still missing.</summary>
+        public string MatchSummaryText
+        {
+            get => _matchSummaryText;
+            private set => SetProperty(ref _matchSummaryText, value);
+        }
+
+        public bool IsMatchFieldsExpanded
+        {
+            get => _isMatchFieldsExpanded;
+            set => SetProperty(ref _isMatchFieldsExpanded, value);
+        }
+
+        /// <summary>Which download a run will use, or that one is needed first.</summary>
+        public string OvertureDataStatusText
+        {
+            get => _overtureDataStatusText;
+            private set => SetProperty(ref _overtureDataStatusText, value);
+        }
+
+        public bool NeedsOvertureDownload
+        {
+            get => _needsOvertureDownload;
+            private set => SetProperty(ref _needsOvertureDownload, value);
+        }
+
+        public string DownloadTargetText => $"Download Overture {SelectedGersifyTarget?.Name}…";
+
         public ICommand RefreshLayersCommand { get; }
+        public ICommand OpenDataLoaderCommand { get; }
         public ICommand BrowseReleaseFolderCommand { get; }
         public ICommand BrowseOutputFolderCommand { get; }
         public ICommand RunGersifyCommand { get; }
@@ -583,6 +643,7 @@ namespace DuckDBGeoparquet.Views
                 SelectedInputLayer ??= InputLayers.FirstOrDefault();
                 SelectedTraceLayer ??= TraceLayers.FirstOrDefault();
                 StatusText = layers.Count == 0 ? "Open a map with feature layers to start." : $"Found {layers.Count} feature layer(s).";
+                await RefreshOvertureDataStatusAsync();
             }
             catch (Exception ex)
             {
@@ -603,6 +664,14 @@ namespace DuckDBGeoparquet.Views
                 OptionalInputFields.Add(field);
             }
 
+            // The checkbox sits under Change fields, so don't carry over a default that was
+            // only set because the previous layer had no better ID than OBJECTID.
+            if (_stableLinkIdsSetByDefault)
+            {
+                GenerateStableLinkIds = false;
+                _stableLinkIdsSetByDefault = false;
+            }
+
             SelectedIdField = GersifyRecordIdPolicy.SelectPreferredIdField(fields);
             if (string.IsNullOrWhiteSpace(SelectedIdField))
             {
@@ -610,7 +679,11 @@ namespace DuckDBGeoparquet.Views
                 if (!string.IsNullOrWhiteSpace(fallbackIdField))
                 {
                     SelectedIdField = fallbackIdField;
-                    GenerateStableLinkIds = true;
+                    if (!GenerateStableLinkIds)
+                    {
+                        GenerateStableLinkIds = true;
+                        _stableLinkIdsSetByDefault = true;
+                    }
                 }
                 else
                 {
@@ -629,11 +702,83 @@ namespace DuckDBGeoparquet.Views
             SelectedCityField = SelectField(fields, "address_zipcity", "city", "locality", "town", "scity");
             SelectedStateField = SelectField(fields, "address_state", "state", "region", "province", "state2");
             SelectedPostcodeField = SelectField(fields, "address_zip5", "postcode", "postal_code", "zip", "zip5", "address_zip4");
+            if (fields.Count > 0)
+            {
+                SuggestTargetForFields();
+                IsMatchFieldsExpanded = MissingMatchFields() != null;
+            }
             _ = RefreshFieldMappingPreviewAsync();
+        }
+
+        private void SuggestTargetForFields()
+        {
+            if (_targetChosenByUser)
+                return;
+
+            var suggested = GersifySetupGuide.SuggestTarget(SelectedNameField, SelectedAddressField, SelectedStreetNameField);
+            _suggestingTarget = true;
+            SelectedGersifyTarget = GersifyTargets.FirstOrDefault(option => option.TargetType == suggested) ?? SelectedGersifyTarget;
+            _suggestingTarget = false;
+        }
+
+        private string MissingMatchFields() => GersifySetupGuide.FindMissingFields(
+            SelectedGersifyTarget?.TargetType ?? GersifyTargetType.Places,
+            SelectedIdField,
+            SelectedNameField,
+            SelectedAddressField,
+            SelectedStreetNameField);
+
+        private void UpdateMatchSummary()
+        {
+            MatchSummaryText = SelectedInputLayer?.Layer == null
+                ? "Choose a layer to see which fields will be matched."
+                : GersifySetupGuide.DescribeMatch(
+                    SelectedGersifyTarget?.TargetType ?? GersifyTargetType.Places,
+                    SelectedIdField,
+                    GenerateStableLinkIds,
+                    SelectedNameField,
+                    SelectedAddressField,
+                    SelectedStreetNumberField,
+                    SelectedStreetNameField);
+        }
+
+        /// <summary>
+        /// Says up front whether a download with the match target exists, instead of only
+        /// failing at Run. The folder search runs off the UI thread; a newer check wins.
+        /// </summary>
+        private async Task RefreshOvertureDataStatusAsync()
+        {
+            var target = SelectedGersifyTarget;
+            if (target == null)
+                return;
+
+            int check = ++_overtureDataCheck;
+            bool userFolder = IsReleaseFolderChosenByUser;
+            string root = userFolder ? ReleaseFolderPath : ProjectDataLocator.GetDataDirectory();
+            string found = null;
+            try
+            {
+                found = await Task.Run(() => FindReleaseFolder(root, target.TargetType, userFolder));
+            }
+            catch (Exception ex)
+            {
+                AddinLog.Write($"GERSify could not search '{root}' for Overture data: {ex.Message}");
+            }
+
+            if (check != _overtureDataCheck)
+                return;
+
+            NeedsOvertureDownload = found == null && !userFolder;
+            OvertureDataStatusText = found != null
+                ? $"Ready: {target.Name} from {DownloadSnapshot.DescribeFolder(Path.GetFileName(found))}."
+                : userFolder
+                    ? $"The folder chosen under More options has no Overture {target.Name}."
+                    : $"First, download Overture {target.Name} for your area.";
         }
 
         private async Task RefreshFieldMappingPreviewAsync()
         {
+            UpdateMatchSummary();
             var layerItem = SelectedInputLayer;
             if (layerItem?.Layer == null)
             {
@@ -967,7 +1112,7 @@ namespace DuckDBGeoparquet.Views
                 AddToLog($"Candidates reviewed: {result.CandidateCount:N0}; accepted matches: {result.AcceptedCount:N0}; held for review: {result.HeldForReviewCount:N0}.");
                 if (result.HeldForReviewCount > 0)
                 {
-                    AddToLog("Held links have gers_link_review = 'review'; gers_review_reason names both candidates. They are not in the bridge CSV. Show weak links on the map includes them.");
+                    AddToLog("Held links have gers_link_review = 'review'; gers_review_reason names both candidates. They are not in the bridge CSV. Show Needs Review includes them.");
                 }
                 AddToLog($"Output feature class: {result.OutputFeatureClassPath}");
                 AddToLog($"Candidate review CSV: {result.CandidateCsvPath}");
@@ -1073,6 +1218,14 @@ namespace DuckDBGeoparquet.Views
                 TryDelete(inputCsvPath);
                 IsRunning = false;
             }
+        }
+
+        private void ClearSourceTraceResults()
+        {
+            HasSourceTraceResults = false;
+            SourceTraceSamples.Clear();
+            SourceTraceSummaryText = string.Empty;
+            _lastSourceLookupCsvPath = null;
         }
 
         private void ApplySourceTraceResults(TraceSourcesResult result)
@@ -1191,6 +1344,7 @@ namespace DuckDBGeoparquet.Views
         {
             IsRunning = true;
             ClearLog();
+            ClearSourceTraceResults(); // a failed trace must not leave the last release on screen
             string inputCsvPath = null;
             try
             {
@@ -1443,10 +1597,7 @@ namespace DuckDBGeoparquet.Views
 
             BridgeTheme = result.TargetTheme;
             BridgeType = result.TargetDatasetType;
-            HasSourceTraceResults = false;
-            SourceTraceSamples.Clear();
-            SourceTraceSummaryText = string.Empty;
-            _lastSourceLookupCsvPath = null;
+            ClearSourceTraceResults();
             int unmatchedCount = Math.Max(0, result.InputCount - result.AcceptedCount - result.HeldForReviewCount);
             double weakCeiling = _lastAcceptScoreThreshold + GersifyMapReviewSql.WeakLinkScoreBuffer;
             int weakCount = result.AcceptedMatches?.Count(match =>
@@ -1682,16 +1833,8 @@ namespace DuckDBGeoparquet.Views
             return !IsRunning &&
                    SelectedInputLayer?.Layer != null &&
                    SelectedGersifyTarget != null &&
-                   !string.IsNullOrWhiteSpace(SelectedIdField) &&
-                   HasAnyGersifyMatchField() &&
+                   MissingMatchFields() == null &&
                    !string.IsNullOrWhiteSpace(OutputFolder);
-        }
-
-        private bool HasAnyGersifyMatchField()
-        {
-            return !string.IsNullOrWhiteSpace(SelectedNameField) ||
-                   !string.IsNullOrWhiteSpace(SelectedAddressField) ||
-                   !string.IsNullOrWhiteSpace(SelectedStreetNameField);
         }
 
         private bool CanRunTraceSources()
@@ -1719,6 +1862,13 @@ namespace DuckDBGeoparquet.Views
                 OutputFolder = folder;
         }
 
+        private bool IsReleaseFolderChosenByUser =>
+            _releaseFolderChosenByUser && !string.IsNullOrWhiteSpace(ReleaseFolderPath);
+
+        private static string FindReleaseFolder(string root, GersifyTargetType targetType, bool userFolder) =>
+            OvertureDataPaths.FindNewestFolderContaining(
+                root, folder => GersifyService.HasTargetData(folder, targetType), allowPlainRoot: userFolder);
+
         /// <summary>
         /// Newest download that actually contains the match target. Unless the user browsed
         /// to a folder, every download in the project is searched, so a later download
@@ -1726,10 +1876,9 @@ namespace DuckDBGeoparquet.Views
         /// </summary>
         private string ResolveReleaseFolder(GersifyTargetType targetType)
         {
-            bool userFolder = _releaseFolderChosenByUser && !string.IsNullOrWhiteSpace(ReleaseFolderPath);
+            bool userFolder = IsReleaseFolderChosenByUser;
             string root = userFolder ? ReleaseFolderPath : ProjectDataLocator.GetDataDirectory();
-            string found = OvertureDataPaths.FindNewestFolderContaining(
-                root, folder => GersifyService.HasTargetData(folder, targetType), allowPlainRoot: userFolder);
+            string found = FindReleaseFolder(root, targetType, userFolder);
             if (found != null)
                 AddToLog($"Using Overture data from {DownloadSnapshot.DescribeFolder(Path.GetFileName(found))} ({found}).");
             return found;
@@ -1964,14 +2113,18 @@ namespace DuckDBGeoparquet.Views
 
     public sealed class GersifyTargetOption
     {
-        public GersifyTargetOption(string name, GersifyTargetType targetType, string description)
+        public GersifyTargetOption(string name, string label, GersifyTargetType targetType, string description)
         {
             Name = name;
+            Label = label;
             TargetType = targetType;
             Description = description;
         }
 
+        /// <summary>The Overture dataset, used in messages.</summary>
         public string Name { get; }
+        /// <summary>What the user's layer holds, shown in the list.</summary>
+        public string Label { get; }
         public GersifyTargetType TargetType { get; }
         public string Description { get; }
         public string TargetTheme => TargetType == GersifyTargetType.Addresses ? "addresses" : "places";

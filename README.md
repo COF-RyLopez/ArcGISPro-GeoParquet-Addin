@@ -224,7 +224,7 @@ The add-in maintains detailed logs that can help diagnose issues:
 
 Open **Save options → Storage** in the GeoParquet Data Loader to see how much space downloads use.
 
-- **Remove old downloads…** deletes older repeats of the same area and data. It always keeps each folder's current download, the newest download of each area and data set, and anything a layer in the open project or a saved MFC uses. It lists what it will delete and asks first. Folders from older add-in versions (without a `snapshot.json`) are never touched.
+- **Remove old downloads…** deletes older repeats of the same area, filter and data. It always keeps each folder's current download, the newest download of each area, filter and data set, and anything a layer in the open project or an MFC made with this add-in uses. Downloads made with v0.9.1 or earlier are always kept. It lists what it will delete and asks first. Folders from older add-in versions (without a `snapshot.json`) are never touched.
 - **Clear Pro's Parquet cache…** (ArcGIS Pro 3.6+) empties the copy ArcGIS Pro keeps of small Parquet layers (`%LOCALAPPDATA%\ESRI\Local Caches\ParquetCacheV1`). Pro rebuilds it on the next draw. Your downloads are not touched.
 
 ## Recent Improvements
