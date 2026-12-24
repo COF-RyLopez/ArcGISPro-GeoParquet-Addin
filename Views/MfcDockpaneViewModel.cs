@@ -37,6 +37,9 @@ namespace DuckDBGeoparquet.Views
             return base.InitializeAsync();
         }
 
+        /// <summary>Pro calls this for the pane's ? button and F1.</summary>
+        protected override void OnHelpRequested() => PaneHelp.Open(PaneHelp.CreateMfc);
+
         internal static void Show() => DockPaneHelper.Activate<MfcDockpaneViewModel>(_dockPaneID);
 
         private bool _usePreviouslyLoadedData = true;
@@ -47,24 +50,19 @@ namespace DuckDBGeoparquet.Views
             {
                 SetProperty(ref _usePreviouslyLoadedData, value);
                 NotifyPropertyChanged(nameof(UseCustomDataFolder));
+                NotifyPropertyChanged(nameof(DataSourceIndex));
                 ((RelayCommand)CreateMfcCommand).RaiseCanExecuteChanged();
             }
         }
 
-        public bool UseCustomDataFolder
+        /// <summary>The Data list's position: 0 is the newest download, 1 the user's own folder.</summary>
+        public int DataSourceIndex
         {
-            get => !_usePreviouslyLoadedData;
-            set
-            {
-                if (_usePreviouslyLoadedData == value)
-                {
-                    _usePreviouslyLoadedData = !value;
-                    NotifyPropertyChanged(nameof(UsePreviouslyLoadedData));
-                    NotifyPropertyChanged(nameof(UseCustomDataFolder));
-                    ((RelayCommand)CreateMfcCommand).RaiseCanExecuteChanged();
-                }
-            }
+            get => UsePreviouslyLoadedData ? 0 : 1;
+            set { if (value >= 0) UsePreviouslyLoadedData = value == 0; }
         }
+
+        public bool UseCustomDataFolder => !_usePreviouslyLoadedData;
 
         private string _customDataFolderPath;
         public string CustomDataFolderPath
@@ -110,6 +108,14 @@ namespace DuckDBGeoparquet.Views
         {
             get => _mfcLogText;
             set => SetProperty(ref _mfcLogText, value);
+        }
+
+        private bool _isLogExpanded;
+        /// <summary>The log opens by itself only when creating the MFC failed.</summary>
+        public bool IsLogExpanded
+        {
+            get => _isLogExpanded;
+            set => SetProperty(ref _isLogExpanded, value);
         }
 
         private string _lastCreatedMfcFilePath;
@@ -258,6 +264,7 @@ namespace DuckDBGeoparquet.Views
             finally
             {
                 IsCreatingMfc = false;
+                IsLogExpanded = LastCreatedMfcFilePath == null;
                 ((RelayCommand)CreateMfcCommand).RaiseCanExecuteChanged();
             }
         }

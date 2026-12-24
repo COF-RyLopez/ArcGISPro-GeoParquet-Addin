@@ -4,6 +4,7 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:extensions="clr-namespace:ArcGIS.Desktop.Extensions;assembly=ArcGIS.Desktop.Extensions"
+             xmlns:ui="clr-namespace:ArcGIS.Desktop.Framework.Controls;assembly=ArcGIS.Desktop.Framework"
              xmlns:local="clr-namespace:DuckDBGeoparquet.Views"
              mc:Ignorable="d" 
              d:DesignHeight="600" d:DesignWidth="400"
@@ -20,88 +21,74 @@
     <Grid>
         <ScrollViewer VerticalScrollBarVisibility="Auto">
             <StackPanel Margin="16,12,16,12" Orientation="Vertical">
-                <TextBlock Text="Create Multifile Feature Connection" Style="{DynamicResource Esri_TextBlockH3}" Margin="0,0,0,12"/>
+                <Grid Margin="0,0,0,12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="Joins your downloaded files into one connection that ArcGIS Pro can use."
+                               TextWrapping="Wrap"/>
+                    <ui:InfoButton Grid.Column="1" VerticalAlignment="Top" Margin="6,0,0,0"
+                                   Header="Multifile feature connection (MFC)"
+                                   Description="An MFC lets ArcGIS Pro treat many GeoParquet files as one set of data, which makes large downloads easier to draw and analyze. Creating it can take a while, because every file's columns are read."/>
+                </Grid>
 
-                <Border Background="{DynamicResource Esri_DialogClientAreaBackgroundBrush}"
-                        BorderBrush="{DynamicResource Esri_BorderBrush}"
-                        BorderThickness="1"
-                        CornerRadius="2"
-                        Padding="8"
-                        Margin="0,0,0,12">
-                    <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource Esri_TextStyleDefaultBrush}">
-                        A Multifile Feature Connection (MFC) allows ArcGIS Pro to work efficiently with multiple GeoParquet files as a single dataset. This makes it easier to visualize and analyze the Overture Maps data.
-                        <LineBreak/><LineBreak/>
-                        Note: Creating an MFC can take some time as it inspects the GeoParquet schema for each dataset.
-                    </TextBlock>
-                </Border>
-
-                <TextBlock Text="MFC Settings" Style="{DynamicResource Esri_TextBlockH4}" Margin="0,0,0,4"/>
-                <Border 
-                        BorderBrush="{DynamicResource Esri_BorderBrush}"
-                        BorderThickness="1"
-                        CornerRadius="2"
-                        Padding="8"
-                        Margin="0,0,0,12">
-                    <StackPanel>
-                        <!-- Data Source Group -->
-                        <TextBlock Text="Data Source:" FontWeight="SemiBold" Margin="0,0,0,2"/>
-                        <RadioButton Content="Use previously loaded data (recommended)" IsChecked="{Binding UsePreviouslyLoadedData, Mode=TwoWay}" Margin="0,0,0,5"
-                                     ToolTipService.ToolTip="Create MFC from data downloaded by this add-in in the current session."/>
-                        <RadioButton Content="Use custom data folder" IsChecked="{Binding UseCustomDataFolder, Mode=TwoWay}"
-                                     ToolTipService.ToolTip="Create MFC from GeoParquet files you have in a different folder."/>
-                        <Grid Margin="20,5,0,5" IsEnabled="{Binding UseCustomDataFolder}">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBox Grid.Column="0" Text="{Binding CustomDataFolderPath, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,5,0"
-                                     ToolTipService.ToolTip="Path to your folder containing GeoParquet files."/>
-                            <Button Grid.Column="1" Content="Browse..." Command="{Binding BrowseCustomDataFolderCommand}"/>
-                        </Grid>
-                        <TextBlock Margin="20,2,0,10" IsEnabled="{Binding UseCustomDataFolder}" TextWrapping="Wrap">
-                            <Run Text="If using a custom folder, data should be organized with each dataset type in its own subfolder (e.g., YourFolder/buildings/building.parquet). "/>
-                        </TextBlock>
-
-                        <!-- MFC Output Location Group -->
-                        <TextBlock Text="MFC Output Folder:" FontWeight="SemiBold" Margin="0,10,0,2"/>
-                        <Grid Margin="0,0,0,5">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBox Grid.Column="0" Text="{Binding MfcOutputPath, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,5,0"
-                                     ToolTipService.ToolTip="Folder where OvertureData.mfc will be saved, or a full .mfc file path."/>
-                            <Button Grid.Column="1" Content="Browse..." Command="{Binding BrowseMfcLocationCommand}"/>
-                        </Grid>
-                    </StackPanel>
-                </Border>
-
-                <TextBlock Text="{Binding StatusText}" Foreground="{DynamicResource Esri_TextCaptionActiveBrush}" TextWrapping="Wrap" Margin="0,0,0,8" />
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,0,8">
-                    <Button Content="Open Folder" Command="{Binding OpenMfcFolderCommand}" Style="{DynamicResource Esri_Button}" Width="100" Margin="0,0,6,0"
-                            ToolTipService.ToolTip="Open the folder containing the generated MFC."/>
-                    <Button Content="Copy Path" Command="{Binding CopyMfcPathCommand}" Style="{DynamicResource Esri_Button}" Width="90" Margin="0,0,6,0"
-                            ToolTipService.ToolTip="Copy the generated MFC file path."/>
-                    <Button Content="Add to Project" Command="{Binding AddMfcToProjectCommand}" Style="{DynamicResource Esri_Button}" Width="110"
-                            ToolTipService.ToolTip="Open ArcGIS Pro's Add Multifile Feature Connection dialog. The generated path is copied to the clipboard."/>
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,2">
+                    <TextBlock Text="Data" VerticalAlignment="Center"/>
+                    <ui:InfoButton VerticalAlignment="Center" Margin="6,0,0,0"
+                                   Header="Data to connect"
+                                   Description="My newest download uses the last data this add-in saved in this project. For your own folder, put each dataset in its own subfolder, for example MyData\buildings\building.parquet."/>
                 </StackPanel>
-                <TextBox x:Name="MfcLogTextBox"
-                         Text="{Binding MfcLogText, Mode=OneWay}"
-                         Height="160"
-                         IsReadOnly="True"
-                         TextWrapping="Wrap"
-                         VerticalScrollBarVisibility="Auto"
-                         FontFamily="Consolas"
-                         Background="{DynamicResource Esri_DialogClientAreaBackgroundBrush}"
-                         Foreground="{DynamicResource Esri_TextControlBrush}"
-                         Margin="0,0,0,8"
-                         TextChanged="MfcLogTextBox_TextChanged"/>
-                
-                <!-- Action Buttons -->
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                    <Button Content="Create MFC" Command="{Binding CreateMfcCommand}" Style="{DynamicResource Esri_Button}" Width="120"
-                            ToolTipService.ToolTip="Creates the connection. This may take a while for large datasets."/>
-                </StackPanel>
+                <ComboBox SelectedIndex="{Binding DataSourceIndex, Mode=TwoWay}" AutomationProperties.Name="Data">
+                    <ComboBoxItem Content="My newest download"/>
+                    <ComboBoxItem Content="A folder I choose"/>
+                </ComboBox>
+                <Grid Margin="0,6,0,0" Visibility="{Binding UseCustomDataFolder, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBox Text="{Binding CustomDataFolderPath, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,4,0" VerticalContentAlignment="Center"
+                             AutomationProperties.Name="Data folder" ToolTip="The folder that holds your GeoParquet files."/>
+                    <Button Grid.Column="1" Content="Browse..." Command="{Binding BrowseCustomDataFolderCommand}" Style="{DynamicResource Esri_Button}"/>
+                </Grid>
+
+                <TextBlock Text="Save to" Margin="0,12,0,2"/>
+                <Grid Margin="0,0,0,12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBox Text="{Binding MfcOutputPath, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,4,0" VerticalContentAlignment="Center"
+                             AutomationProperties.Name="Save to" ToolTip="A folder, where OvertureData.mfc will be saved, or a full .mfc file path."/>
+                    <Button Grid.Column="1" Content="Browse..." Command="{Binding BrowseMfcLocationCommand}" Style="{DynamicResource Esri_Button}"/>
+                </Grid>
+
+                <Button Content="Create MFC" Command="{Binding CreateMfcCommand}" Style="{DynamicResource Esri_Button}" MinHeight="32"/>
+                <TextBlock Text="{Binding StatusText}" TextWrapping="Wrap" Margin="0,8,0,8"/>
+
+                <WrapPanel Visibility="{Binding HasCreatedMfc, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <Button Content="Add to Project" Command="{Binding AddMfcToProjectCommand}" Style="{DynamicResource Esri_Button}" Margin="0,0,6,6"
+                            ToolTip="Adds the MFC to this project's Catalog pane."/>
+                    <Button Content="Open Folder" Command="{Binding OpenMfcFolderCommand}" Style="{DynamicResource Esri_Button}" Margin="0,0,6,6"
+                            ToolTip="Opens the folder that holds the MFC."/>
+                    <Button Content="Copy Path" Command="{Binding CopyMfcPathCommand}" Style="{DynamicResource Esri_Button}" Margin="0,0,0,6"
+                            ToolTip="Copies the MFC's file path."/>
+                </WrapPanel>
+
+                <Expander Header="Log" IsExpanded="{Binding IsLogExpanded, Mode=TwoWay}" Style="{DynamicResource Esri_Expander}">
+                    <TextBox x:Name="MfcLogTextBox"
+                             Text="{Binding MfcLogText, Mode=OneWay}"
+                             Height="160"
+                             IsReadOnly="True"
+                             TextWrapping="Wrap"
+                             VerticalScrollBarVisibility="Auto"
+                             FontFamily="Consolas"
+                             Background="{DynamicResource Esri_DialogClientAreaBackgroundBrush}"
+                             Foreground="{DynamicResource Esri_TextControlBrush}"
+                             Margin="0,8,0,0"
+                             TextChanged="MfcLogTextBox_TextChanged"/>
+                </Expander>
             </StackPanel>
         </ScrollViewer>
     </Grid>

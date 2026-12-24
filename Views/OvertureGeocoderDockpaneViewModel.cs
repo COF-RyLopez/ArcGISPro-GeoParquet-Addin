@@ -27,7 +27,7 @@ namespace DuckDBGeoparquet.Views
         private readonly List<IDisposable> _selectionOverlays = [];
         private string _searchQuery;
         private GeocodeCandidate _selectedCandidate;
-        private string _statusText = "Load Addresses + Places first in Overture Maps Data Loader, then search here.";
+        private string _statusText = "Starting the geocoder...";
         private bool _isSearching;
         private bool _isBuildingLocator;
         private bool _isAddingToMap;
@@ -69,13 +69,44 @@ namespace DuckDBGeoparquet.Views
                 _geocoderService ??= new OvertureGeocoderService();
                 await _geocoderService.InitializeAsync();
                 RefreshLocatorStatus();
-                StatusText = "Geocoder ready. Search loaded Overture addresses and places.";
+                StatusText = "Ready to search.";
+                await RefreshDataStatusAsync();
             }
             catch (Exception ex)
             {
                 StatusText = $"Geocoder initialization failed: {ex.Message}";
             }
         }
+
+        protected override void OnShow(bool isVisible)
+        {
+            base.OnShow(isVisible);
+            if (isVisible)
+                _ = RefreshDataStatusAsync();
+        }
+
+        // Coming back from the Data Loader: pick up a download made since the last look.
+        protected override void OnActivate(bool isActive)
+        {
+            base.OnActivate(isActive);
+            if (isActive)
+                _ = RefreshDataStatusAsync();
+        }
+
+        private async Task RefreshDataStatusAsync()
+        {
+            try
+            {
+                NeedsOvertureDownload = !await Task.Run(OvertureGeocoderService.HasSearchableData);
+            }
+            catch (Exception ex)
+            {
+                AddinLog.Write($"Geocoder data check failed: {ex.Message}");
+            }
+        }
+
+        /// <summary>Pro calls this for the pane's ? button and F1.</summary>
+        protected override void OnHelpRequested() => PaneHelp.Open(PaneHelp.Geocoder);
 
         public static void Show() => DockPaneHelper.Activate<OvertureGeocoderDockpaneViewModel>(DockPaneId);
 
@@ -117,7 +148,16 @@ namespace DuckDBGeoparquet.Views
             set => SetProperty(ref _statusText, value);
         }
 
-        public bool IsResultListEmpty => Results.Count == 0;
+        public bool HasResults => Results.Count > 0;
+
+        private bool _needsOvertureDownload;
+        /// <summary>True when this project has no downloaded addresses or places to search.</summary>
+        public bool NeedsOvertureDownload
+        {
+            get => _needsOvertureDownload;
+            private set => SetProperty(ref _needsOvertureDownload, value);
+        }
+
         public string LocatorStatusText
         {
             get => _locatorStatusText;
@@ -139,6 +179,7 @@ namespace DuckDBGeoparquet.Views
             }
         }
 
+        public ICommand OpenDataLoaderCommand { get; private set; }
         public ICommand SearchAddressCommand { get; private set; }
         public ICommand ZoomToSelectedCommand { get; private set; }
         public ICommand ClearResultsCommand { get; private set; }
@@ -152,6 +193,7 @@ namespace DuckDBGeoparquet.Views
         {
             _geocoderService = new OvertureGeocoderService();
 
+            OpenDataLoaderCommand = new RelayCommand(() => WizardDockpaneViewModel.ShowFocused(null));
             SearchAddressCommand = new RelayCommand(async () => await SearchAsync(), () => !_isSearching && !_isAddingToMap && !_isGeocodingFile && !string.IsNullOrWhiteSpace(SearchQuery));
             ZoomToSelectedCommand = new RelayCommand(async () => await ZoomToSelectedAsync(), () => GetSelectedCandidatesForAction().Count > 0);
             ClearResultsCommand = new RelayCommand(ClearResults);
@@ -371,7 +413,7 @@ namespace DuckDBGeoparquet.Views
                     Results.Add(candidate);
                 }
 
-                NotifyPropertyChanged(nameof(IsResultListEmpty));
+                NotifyPropertyChanged(nameof(HasResults));
                 RaiseResultCommandStatesChanged();
 
                 if (Results.Count == 0)
@@ -598,7 +640,7 @@ namespace DuckDBGeoparquet.Views
             SelectedCandidate = null;
             ClearCandidateOverlays();
             ClearSelectionOverlays();
-            NotifyPropertyChanged(nameof(IsResultListEmpty));
+            NotifyPropertyChanged(nameof(HasResults));
             RaiseResultCommandStatesChanged();
             StatusText = "Cleared search results.";
         }

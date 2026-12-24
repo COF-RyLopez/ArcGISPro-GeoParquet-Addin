@@ -81,50 +81,77 @@ The add-in is not digitally signed. If your organization only allows signed add-
 3. Click a provider: **Overture Maps**, **OpenStreetMap**, **Source Cooperative** or **Custom Sources**. The GeoParquet Data Loader opens and shows that provider's data
 4. Choose the data and the area, then click **Add to map**
 
-To add your own GeoParquet URL, click **Add Data Source**. For proxy and memory limits, click **Settings**.
+To add your own GeoParquet URL, click **Add Data Source**. For proxy and memory limits, click **Settings**. You can also find every tool by typing its name in Pro's Command Search box.
 
-### Working with Overture Maps Data
+The tools open as tabs in the same group as Pro's Catalog pane. Pro remembers where you move a pane, so if you used an earlier version, a tool may still open in its old place. Drag its title onto the Catalog pane's tabs once to move it.
 
-#### Step 1: Select Data
-1. Click **Overture Maps** on the GeoParquet tab
+In each pane, the info icons explain a setting, and the **?** button (or F1) opens the matching section below.
+
+### GeoParquet Data Loader
+
+#### Step 1: What do you want?
+1. Click **Overture Maps** (or another provider) on the GeoParquet tab
 2. Check one or more themes or types (addresses, base, buildings, etc.)
 
-#### Step 2: Define Your Area of Interest
-Choose one:
-- **Current Map Extent**: the area the map shows now
-- **Custom Extent**: draw a rectangle
-- **Enter Coordinates**: type a WGS84 bounding box
-- **Layer Extent**: the extent of a layer in the map
-- **Drawn Polygon**: draw a polygon
-- **Selected Feature(s)**: use selected polygons, such as a city or county boundary
+#### Step 2: Where?
+Choose one from the list:
+- **Current map view**: the area the map shows now
+- **Rectangle I draw**
+- **Polygon I draw**
+- **Selected features**: selected polygons, such as a city or county boundary
+- **Extent of a layer**: the extent of a layer in the map
+- **Coordinates I type**: a WGS84 bounding box
 
-You can also type an attribute filter, for example `basic_category = 'restaurant'` for Overture Places.
-
-#### Step 3: Download
-1. Open **3. Save options** if you want a different folder, compression, or a file geodatabase
-2. Click **Add to map** to download directly, or use **Preview** first
+#### Step 3: Style and download
+1. For Overture data, pick a **Map style**, or leave it on ArcGIS Pro default. **Apply to layers already in the map** restyles layers you added earlier
+2. Click **Add to map**, or **Preview a sample first** to look at a small sample
 3. Follow the progress on the Status tab. The add-in:
    - Skips empty datasets for faster processing
    - Preserves complete source attributes and whole geometry in a separate source archive
    - Publishes versioned snapshots while retaining previous data
    - Adds display layers with WGS84 geometry and records the source release
 
+Optional sections below the button, closed until you need them:
+- **Filter and clip**: only download features that match a condition, for example `basic_category = 'restaurant'` for Overture Places, or cut features at the edge of a polygon. The filter stays set between downloads; the section title says "(on)" while it applies
+- **Save options**: a different folder, compression, a file geodatabase, a newer Overture release, and [storage](#storage)
+- **More data sources**: add or remove your own GeoParquet URLs, or list every provider
+
 #### Step 4: Visualization
 1. Data is automatically added to your map once processed
 2. Layers are named based on the Overture Maps theme and geometry type
 3. All attributes are preserved in their original structure
 
-#### Step 5: Multi-File Feature Connection (Optional)
-1. After loading data, click **Create MFC** on the GeoParquet tab
-2. Choose your preferred location for the MFC file
-3. This enables more efficient workflows when working with multiple related datasets
-4. Click **Add to Project** to see the MFC in the Catalog pane
+### Overture Geocoder
 
-### Other Tools
+Search the Overture addresses and places you downloaded.
 
-- **Overture Geocoder**: search the Overture addresses and places you downloaded, or geocode a file of addresses (first 500 rows)
-- **GERSify Your Data**: link your own point layer to Overture GERS IDs and review the matches. Your source layer is not changed
-- **NENA File GDB**: load a statewide NENA GeoPackage into NENA's NG9-1-1 file geodatabase template
+1. Download Overture **Addresses** and **Places** for your area with the Data Loader
+2. Type an address or place name and press Enter. Click a result to zoom to it
+3. **Add results to map** saves the selected results, or all of them, as a point layer
+4. **Geocode a file…** finds every address in a CSV, TXT or TSV file (first 500 rows)
+
+For faster searches, open **Faster search (locator)** and click **Build**. Rebuild it after you download new data.
+
+### GERSify Your Data
+
+Link your own point layer to Overture GERS IDs. The results go in a new layer; your source layer is not changed.
+
+1. Download Overture **Addresses** or **Places** for the same area with the Data Loader
+2. Pick your layer, say whether it holds places or address points, and check which fields will be matched
+3. Click **Run GERSify**
+4. Review the matches before you use them, and look at the ones that found no link
+
+### Create MFC
+
+A multifile feature connection (MFC) lets ArcGIS Pro treat many GeoParquet files as one set of data.
+
+1. Choose **My newest download**, or a folder of your own with each dataset in its own subfolder
+2. Choose where to save the MFC and click **Create MFC**. It can take a while, because every file's columns are read
+3. Click **Add to Project** to see the MFC in the Catalog pane
+
+### NENA File GDB
+
+Load a statewide NENA GeoPackage into NENA's NG9-1-1 file geodatabase template.
 
 ### Advanced Features
 
@@ -184,7 +211,7 @@ The add-in maintains detailed logs that can help diagnose issues:
 
 ### Storage
 
-Open **3. Save options → Storage** in the GeoParquet Data Loader to see how much space downloads use.
+Open **Save options → Storage** in the GeoParquet Data Loader to see how much space downloads use.
 
 - **Remove old downloads…** deletes older repeats of the same area, filter and data. It always keeps each folder's current download, the newest download of each area, filter and data set, and anything a layer in the open project or an MFC made with this add-in uses. Downloads made with v0.9.1 or earlier are always kept. It lists what it will delete and asks first. Folders from older add-in versions (without a `snapshot.json`) are never touched.
 - **Clear Pro's Parquet cache…** (ArcGIS Pro 3.6+) empties the copy ArcGIS Pro keeps of small Parquet layers (`%LOCALAPPDATA%\ESRI\Local Caches\ParquetCacheV1`). Pro rebuilds it on the next draw. Your downloads are not touched.

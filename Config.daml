@@ -50,7 +50,7 @@
 			<controls>
 				<button id="DuckDBGeoparquet_Views_OvertureGeocoderDockpane_ShowButton" caption="Overture Geocoder" className="DuckDBGeoparquet.Views.OvertureGeocoderShowButton" loadOnClick="true" smallImage="Images\OvertureGeocoder16.png" largeImage="Images\OvertureGeocoder32.png" keytip="G" extendedCaption="Search Loaded Overture Address and Place Data">
 					<tooltip heading="Overture Geocoder">
-                        Search loaded Overture address and place data
+                        Geocode an address, a place name or a file of addresses with your downloaded Overture data
 						<disabledText>Unable to open Overture Geocoder at this time</disabledText></tooltip>
 				</button>
 				<button id="DuckDBGeoparquet_Views_GersifyDockpane_ShowButton" caption="GERSify Your Data" className="DuckDBGeoparquet.Views.GersifyShowButton" loadOnClick="true" smallImage="Images\Gersify16.png" largeImage="Images\Gersify32.png" keytip="F" extendedCaption="Link Authoritative Data to Overture GERS IDs">
@@ -60,7 +60,7 @@
 				</button>
 				<button id="DuckDBGeoparquet_Views_MfcDockpane_ShowButton" caption="Create MFC" className="DuckDBGeoparquet.Views.MfcDockpane_ShowButton" loadOnClick="true" smallImage="Images\CreateMfc16.png" largeImage="Images\CreateMfc32.png" keytip="C" extendedCaption="Create Multifile Feature Connection">
 					<tooltip heading="Create MFC">
-                        Create an MFC from downloaded GeoParquet data
+                        Create a multifile feature connection (MFC) from downloaded GeoParquet data
 						<disabledText>Unable to open MFC tool at this time</disabledText></tooltip>
 				</button>
 				<button id="DuckDBGeoparquet_AddSourceButton" caption="Add Data Source" className="DuckDBGeoparquet.Views.AddSourceButton" loadOnClick="true" smallImage="Images\AddInDesktop16.png" largeImage="Images\AddInDesktop32.png" keytip="A" extendedCaption="Add any GeoParquet URL as a data source">
@@ -71,22 +71,22 @@
 				<!-- Per-provider entry points: each opens the GeoParquet Data Loader focused on that provider's group -->
 				<button id="DuckDBGeoparquet_DownloadOvertureButton" caption="Overture Maps" className="DuckDBGeoparquet.Views.DownloadOvertureButton" loadOnClick="true" smallImage="Images\Overture16.png" largeImage="Images\Overture32.png" keytip="V" extendedCaption="Download Overture Maps Data">
 					<tooltip heading="Overture Maps">
-                        Open the GeoParquet Data Loader with the Overture Maps themes
+                        Download Overture Maps buildings, addresses, places, roads, boundaries and other themes. Opens the GeoParquet Data Loader.
 						<disabledText>Unable to launch GeoParquet Data Loader at this time</disabledText></tooltip>
 				</button>
 				<button id="DuckDBGeoparquet_DownloadOsmButton" caption="OpenStreetMap" className="DuckDBGeoparquet.Views.DownloadOsmButton" loadOnClick="true" smallImage="Images\OsmProvider16.png" largeImage="Images\OsmProvider32.png" keytip="N" extendedCaption="Download OpenStreetMap LayerCake Extracts">
 					<tooltip heading="OpenStreetMap (LayerCake)">
-                        Open the GeoParquet Data Loader focused on the OpenStreetMap (LayerCake) community extracts
+                        Download OpenStreetMap buildings, highways, parks, points of interest and other LayerCake extracts. Opens the GeoParquet Data Loader.
 						<disabledText>Unable to launch GeoParquet Data Loader at this time</disabledText></tooltip>
 				</button>
 				<button id="DuckDBGeoparquet_DownloadSourceCoopButton" caption="Source Cooperative" className="DuckDBGeoparquet.Views.DownloadSourceCoopButton" loadOnClick="true" smallImage="Images\SourceCoopProvider16.png" largeImage="Images\SourceCoopProvider32.png" keytip="R" extendedCaption="Download Source Cooperative Datasets">
 					<tooltip heading="Source Cooperative">
-                        Open the GeoParquet Data Loader focused on the Source Cooperative datasets
+                        Download building, road, place and field boundary datasets from Source Cooperative. Opens the GeoParquet Data Loader.
 						<disabledText>Unable to launch GeoParquet Data Loader at this time</disabledText></tooltip>
 				</button>
 				<button id="DuckDBGeoparquet_DownloadCustomButton" caption="Custom Sources" className="DuckDBGeoparquet.Views.DownloadCustomSourcesButton" loadOnClick="true" smallImage="Images\FolderWithGISData16.png" largeImage="Images\FolderWithGISData32.png" keytip="U" extendedCaption="Download From Your Custom Sources">
 					<tooltip heading="Custom Sources">
-                        Open the GeoParquet Data Loader focused on your saved custom sources
+                        Download from the GeoParquet links you saved. Opens the GeoParquet Data Loader.
 						<disabledText>Unable to launch GeoParquet Data Loader at this time</disabledText></tooltip>
 				</button>
 				<button id="DuckDBGeoparquet_ShowSettingsButton" caption="Settings" className="DuckDBGeoparquet.Views.ShowSettingsButton" loadOnClick="true" smallImage="Images\GeoParquetSettings16.png" largeImage="Images\GeoParquetSettings32.png" keytip="I" extendedCaption="GeoParquet Add-in Settings">
@@ -96,33 +96,35 @@
 				</button>
 				<button id="DuckDBGeoparquet_NenaGdbButton" caption="NENA File GDB" className="DuckDBGeoparquet.Views.NenaGdbButton" loadOnClick="true" smallImage="Images\NenaGdb16.png" largeImage="Images\NenaGdb32.png" keytip="W" extendedCaption="Build a NENA NG9-1-1 File Geodatabase from a NENA GeoPackage">
 					<tooltip heading="NENA File Geodatabase">
-                        Load a statewide NENA GeoPackage into NENA's v3.0 file geodatabase template. Fields the export report lists as empty (agency-owned or missing in the source) are allowed empty, never filled in.
+                        Build a 911 (NG911, NG9-1-1) geodatabase: load a statewide NENA GeoPackage into NENA's v3.0 file geodatabase template. Fields the export report lists as empty (agency-owned or missing in the source) are allowed empty, never filled in.
 						<disabledText>A NENA file geodatabase is being built</disabledText></tooltip>
 				</button>
+				<!-- The Data Loader starts these two and uses what they draw, so Command Search doesn't list them. -->
 				<!-- Custom Extent Tool -->
-				<tool id="DuckDBGeoparquet_CustomExtentTool" className="DuckDBGeoparquet.Views.CustomExtentTool" caption="Draw Custom Extent" loadOnClick="true" smallImage="pack://application:,,,/ArcGIS.Desktop.Resources;component/Images/SelectTool16.png" largeImage="pack://application:,,,/ArcGIS.Desktop.Resources;component/Images/SelectTool32.png" condition="esri_mapping_mapPane" keytip="E">
+				<tool id="DuckDBGeoparquet_CustomExtentTool" hidden="true" className="DuckDBGeoparquet.Views.CustomExtentTool" caption="Draw Custom Extent" loadOnClick="true" smallImage="pack://application:,,,/ArcGIS.Desktop.Resources;component/Images/SelectTool16.png" largeImage="pack://application:,,,/ArcGIS.Desktop.Resources;component/Images/SelectTool32.png" condition="esri_mapping_mapPane" keytip="E">
 					<tooltip heading="Draw Custom Extent">
 						Draw a rectangle on the map to define a custom data extent
 						<disabledText>A map must be open to use this tool</disabledText></tooltip>
 				</tool>
 				<!-- Custom Polygon AOI Tool -->
-				<tool id="DuckDBGeoparquet_CustomPolygonTool" className="DuckDBGeoparquet.Views.CustomPolygonTool" caption="Draw Polygon Area" loadOnClick="true" smallImage="pack://application:,,,/ArcGIS.Desktop.Resources;component/Images/SelectTool16.png" largeImage="pack://application:,,,/ArcGIS.Desktop.Resources;component/Images/SelectTool32.png" condition="esri_mapping_mapPane" keytip="P">
+				<tool id="DuckDBGeoparquet_CustomPolygonTool" hidden="true" className="DuckDBGeoparquet.Views.CustomPolygonTool" caption="Draw Polygon Area" loadOnClick="true" smallImage="pack://application:,,,/ArcGIS.Desktop.Resources;component/Images/SelectTool16.png" largeImage="pack://application:,,,/ArcGIS.Desktop.Resources;component/Images/SelectTool32.png" condition="esri_mapping_mapPane" keytip="P">
 					<tooltip heading="Draw Polygon Area">
 						Draw a polygon on the map to define the download area
 						<disabledText>A map must be open to use this tool</disabledText></tooltip>
 				</tool>
 			</controls>
+			<!-- First shown as tabs beside Pro's Catalog pane, not in a column of their own. Pro remembers where the user moves a pane after that. -->
 			<dockPanes>
-				<dockPane id="DuckDBGeoparquet_Views_WizardDockpane_V2" caption="GeoParquet Data Loader" className="DuckDBGeoparquet.Views.WizardDockpaneViewModel" dock="right">
+				<dockPane id="DuckDBGeoparquet_Views_WizardDockpane_V2" caption="GeoParquet Data Loader" className="DuckDBGeoparquet.Views.WizardDockpaneViewModel" smallImage="Images\AddInDesktop16.png" dock="group" dockWith="esri_core_projectDockPane" hasHelp="true">
 					<content className="DuckDBGeoparquet.Views.WizardDockpaneView" />
 				</dockPane>
-				<dockPane id="DuckDBGeoparquet_Views_OvertureGeocoderDockpane_V2" caption="Overture Geocoder" className="DuckDBGeoparquet.Views.OvertureGeocoderDockpaneViewModel" dock="group" dockWith="DuckDBGeoparquet_Views_WizardDockpane_V2">
+				<dockPane id="DuckDBGeoparquet_Views_OvertureGeocoderDockpane_V2" caption="Overture Geocoder" className="DuckDBGeoparquet.Views.OvertureGeocoderDockpaneViewModel" smallImage="Images\OvertureGeocoder16.png" dock="group" dockWith="esri_core_projectDockPane" hasHelp="true">
 					<content className="DuckDBGeoparquet.Views.OvertureGeocoderDockpaneView" />
 				</dockPane>
-				<dockPane id="DuckDBGeoparquet_Views_GersifyDockpane_V2" caption="GERSify Your Data" className="DuckDBGeoparquet.Views.GersifyDockpaneViewModel" dock="group" dockWith="DuckDBGeoparquet_Views_WizardDockpane_V2">
+				<dockPane id="DuckDBGeoparquet_Views_GersifyDockpane_V2" caption="GERSify Your Data" className="DuckDBGeoparquet.Views.GersifyDockpaneViewModel" smallImage="Images\Gersify16.png" dock="group" dockWith="esri_core_projectDockPane" hasHelp="true">
 					<content className="DuckDBGeoparquet.Views.GersifyDockpaneView" />
 				</dockPane>
-				<dockPane id="DuckDBGeoparquet_Views_MfcDockpane_V2" caption="Create MFC" className="DuckDBGeoparquet.Views.MfcDockpaneViewModel" dock="group" dockWith="DuckDBGeoparquet_Views_WizardDockpane_V2">
+				<dockPane id="DuckDBGeoparquet_Views_MfcDockpane_V2" caption="Create MFC" className="DuckDBGeoparquet.Views.MfcDockpaneViewModel" smallImage="Images\CreateMfc16.png" dock="group" dockWith="esri_core_projectDockPane" hasHelp="true">
 					<content className="DuckDBGeoparquet.Views.MfcDockpaneView" />
 				</dockPane>
 			</dockPanes>

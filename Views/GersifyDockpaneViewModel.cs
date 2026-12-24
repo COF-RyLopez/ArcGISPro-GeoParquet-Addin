@@ -154,6 +154,9 @@ namespace DuckDBGeoparquet.Views
 
         public static void Show() => DockPaneHelper.Activate<GersifyDockpaneViewModel>(DockPaneId);
 
+        /// <summary>Pro calls this for the pane's ? button and F1.</summary>
+        protected override void OnHelpRequested() => PaneHelp.Open(PaneHelp.Gersify);
+
         public ObservableCollection<LayerSelectionItem> InputLayers { get; }
         public ObservableCollection<LayerSelectionItem> TraceLayers { get; }
         public ObservableCollection<GersifyTargetOption> GersifyTargets { get; }

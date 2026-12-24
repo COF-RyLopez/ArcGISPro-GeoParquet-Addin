@@ -186,6 +186,10 @@ namespace DuckDBGeoparquet.Services
                 .ToList();
         }
 
+        /// <summary>Whether this project has downloaded addresses or places to search. Reads folders; call it off the UI thread.</summary>
+        public static bool HasSearchableData() =>
+            ResolveParquetGlobPath("address") != null || ResolveParquetGlobPath("place") != null;
+
         private static string ResolveParquetGlobPath(string dataType)
         {
             string dataRoot = ResolveDataRootPath();

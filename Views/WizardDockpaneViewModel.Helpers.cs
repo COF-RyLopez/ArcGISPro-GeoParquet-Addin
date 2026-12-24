@@ -46,26 +46,16 @@ namespace DuckDBGeoparquet.Views
 
         private void UpdateThemePreview()
         {
-            string description = "Select a theme or sub-theme to see details.";
             string icon = "GlobeIcon"; // Default
 
             var itemForPreview = SelectedItemForPreview; // The item currently focused in TreeView
 
             if (itemForPreview != null)
             {
-                // Get description and icon from the parent theme typically
+                // The icon comes from the parent theme
                 string parentS3Key = itemForPreview.IsSelectable && itemForPreview.SubItems.Count == 0 && Themes.Any(t => t.ActualType == itemForPreview.ParentThemeForS3 && t.SubItems.Count == 0) ?
                                      itemForPreview.ActualType : // If it's a leaf parent (like "places")
                                      itemForPreview.ParentThemeForS3; // Otherwise, use the parent key
-
-                description = ThemeDescriptions.TryGetValue(parentS3Key, out var desc)
-                    ? desc
-                    : "No description available.";
-
-                if (itemForPreview.IsSelectable && itemForPreview.ParentThemeForS3 != itemForPreview.ActualType) // It's a sub-item
-                {
-                    description += "\nSub-theme: " + itemForPreview.DisplayName;
-                }
 
                 icon = ThemeIcons.TryGetValue(parentS3Key, out var iconName) ? iconName : "GlobeIcon";
             }
@@ -145,15 +135,11 @@ namespace DuckDBGeoparquet.Views
                 }
             }
 
-            ThemeDescription = description;
             ThemeIconText = icon;
             // EstimatedFeatures and EstimatedSize are set above
-            NotifyPropertyChanged(nameof(ThemeDescription));
             NotifyPropertyChanged(nameof(EstimatedFeatures));
             NotifyPropertyChanged(nameof(EstimatedSize));
             NotifyPropertyChanged(nameof(ThemeIconText));
-            NotifyPropertyChanged(nameof(SelectedLeafItemCount));
-            NotifyPropertyChanged(nameof(AllSelectedLeafItemsForPreview));
             UpdateIsSelectAllCheckedStatus(); // Ensure "Select All" checkbox reflects current state
         }
 
@@ -199,7 +185,7 @@ namespace DuckDBGeoparquet.Views
                 AddinLog.Write("SetCustomExtent method called");
                 AddToLog("SetCustomExtent method called - attempting to activate drawing tool");
 
-                // Ensure the custom extent radio button is selected
+                // Ensure the rectangle option is selected
                 UseCustomExtent = true;
 
                 // Make sure we're subscribed to the static event
@@ -468,7 +454,7 @@ namespace DuckDBGeoparquet.Views
                     var map = MapView.Active?.Map;
                     if (map == null)
                     {
-                        AddToLog("Unable to use selected features: no active map.");
+                        ReportSelectedFeatureProblem("Open a map and select one or more polygons first.");
                         return;
                     }
                     SpatialReference wgs84 = SpatialReferenceBuilder.CreateSpatialReference(ExtentResolution.Wgs84Wkid);
@@ -497,14 +483,14 @@ namespace DuckDBGeoparquet.Views
                     }
                     if (polygons.Count == 0)
                     {
-                        AddToLog("No selected polygon features found. Select one or more polygons on the map (e.g. a county boundary), then click Use Selected Features again.");
+                        ReportSelectedFeatureProblem("No selected polygons found. Select one or more polygons on the map, such as a county boundary, then click the button again.");
                         return;
                     }
 
                     Geometry combined = polygons.Count == 1 ? polygons[0] : GeometryEngine.Instance.Union(polygons);
                     if (combined is not Polygon aoi || aoi.IsEmpty)
                     {
-                        AddToLog("Could not combine the selected features into a polygon area.");
+                        ReportSelectedFeatureProblem("Could not combine the selected features into one area.");
                         return;
                     }
 
@@ -521,7 +507,7 @@ namespace DuckDBGeoparquet.Views
                         WktExportFlags.WktExportStripZs | WktExportFlags.WktExportStripMs, aoi);
                     if (!GeoParquetSql.IsValidAoiWkt(wkt))
                     {
-                        AddToLog("Could not convert the selected features to a usable polygon area.");
+                        ReportSelectedFeatureProblem("Could not turn the selected features into a usable area.");
                         return;
                     }
 
@@ -536,10 +522,20 @@ namespace DuckDBGeoparquet.Views
                 }
                 catch (Exception ex)
                 {
-                    AddToLog($"Error using the selected features: {ex.Message}");
+                    ReportSelectedFeatureProblem($"Could not use the selected features: {ex.Message}");
                     System.Diagnostics.Debug.WriteLine($"CaptureSelectedFeatures: {ex}");
                 }
             });
+        }
+
+        /// <summary>Shows a capture problem under the button; before, it was only in the
+        /// log on another tab. An area captured earlier stays in use.</summary>
+        private void ReportSelectedFeatureProblem(string message)
+        {
+            AddToLog(message);
+            SelectedFeatureAoiDisplay = HasSelectedFeatureAoi
+                ? $"{message} The area captured earlier is still in use."
+                : message;
         }
 
         private void ClearSelectedFeatureAoi()
@@ -596,8 +592,8 @@ namespace DuckDBGeoparquet.Views
 
         private void BrowseFileGeodatabase()
         {
-            string folder = UiActions.BrowseForFolder(
-                "Select a file geodatabase (.gdb) or a folder that should contain Overture.gdb",
+            string folder = UiActions.BrowseForGeodatabaseOrFolder(
+                "Select a file geodatabase, or a folder for Overture.gdb",
                 ResolveFileGeodatabaseBrowseStart());
             if (folder != null)
             {

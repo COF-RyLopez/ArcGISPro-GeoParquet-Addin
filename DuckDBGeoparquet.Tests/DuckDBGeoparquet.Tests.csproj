@@ -32,6 +32,8 @@
 		<Compile Include="..\Services\GeocodeResultLabels.cs" Link="Linked\GeocodeResultLabels.cs" />
 		<Compile Include="..\Services\ArcGisNameSanitizer.cs" Link="Linked\ArcGisNameSanitizer.cs" />
 		<Compile Include="..\Services\FileGeodatabaseOutput.cs" Link="Linked\FileGeodatabaseOutput.cs" />
+		<Compile Include="..\Services\BrowseLocation.cs" Link="Linked\BrowseLocation.cs" />
+		<Compile Include="..\Services\CommandSearchSuggestions.cs" Link="Linked\CommandSearchSuggestions.cs" />
 		<Compile Include="..\Services\FileGeodatabaseExporter.cs" Link="Linked\FileGeodatabaseExporter.cs" />
 		<Compile Include="..\Services\IGeoprocessingRunner.cs" Link="Linked\IGeoprocessingRunner.cs" />
 		<Compile Include="..\Services\NenaGdbBuilder.cs" Link="Linked\NenaGdbBuilder.cs" />
