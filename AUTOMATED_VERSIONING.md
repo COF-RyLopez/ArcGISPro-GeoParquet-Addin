@@ -109,6 +109,8 @@ Watch the "Build ArcGIS Pro GeoParquet Add-in" workflow. It will:
 
 #### 3. Review and Publish the Release
 
+If the repository variable `REQUIRE_SIGNED_ADDIN` is `true`, follow [docs/SIGNING.md](docs/SIGNING.md) instead of the steps below.
+
 1. Go to: https://github.com/COF-RyLopez/ArcGISPro-GeoParquet-Addin/releases
 2. Find your new release (will be in "Draft" mode)
 3. Edit the release notes if desired
