@@ -24,7 +24,6 @@ namespace DuckDBGeoparquet.Views
         private readonly string _addInFolder = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location) ?? ".";
         private CancellationTokenSource _listing;
         private CancellationTokenSource _build;
-        private bool _loading; // the geodatabase itself has been started
 
         public NenaBuildWindow()
         {
@@ -111,11 +110,15 @@ namespace DuckDBGeoparquet.Views
             {
                 if (MessageBox.Show($"{gdb} already exists. Replace it?", Title, MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
                     return;
+                if (NenaGdbBuilder.IsInUse(gdb)) // before the download; the builder checks again before it replaces it
+                {
+                    StatusBlock.Text = NenaGdbBuilder.InUseMessage(gdb);
+                    return;
+                }
                 overwrite = true;
             }
 
             SetBusy(true);
-            _loading = false;
             _build = new CancellationTokenSource();
             string work = Path.Combine(Path.GetTempPath(), "nena_recipe_" + Guid.NewGuid().ToString("N"));
             try
@@ -129,14 +132,14 @@ namespace DuckDBGeoparquet.Views
             catch (Exception ex) when (_build.IsCancellationRequested)
             {
                 AddinLog.Write($"NENA {recipe.Job} {area.Geoid}: cancelled ({ex.GetType().Name})");
-                StatusBlock.Text = "Cancelled." + DiscardPartial(gdb, overwrite);
+                StatusBlock.Text = "Cancelled." + Unchanged(overwrite);
             }
             catch (Exception ex)
             {
                 AddinLog.Write($"NENA {recipe.Job} {area.Geoid} failed: {ex}");
                 string hint = ex.Message.Contains("Out of Memory", StringComparison.OrdinalIgnoreCase)
                     ? " Raise Memory limit and Max memory in the add-in's settings, then build again." : "";
-                StatusBlock.Text = $"The build failed: {ex.Message}{hint}" + DiscardPartial(gdb, overwrite);
+                StatusBlock.Text = $"The build failed: {ex.Message}{hint}" + Unchanged(overwrite);
             }
             finally
             {
@@ -162,37 +165,31 @@ namespace DuckDBGeoparquet.Views
             if (data.GeoPackages.Count == 0)
                 return $"The agencies' services returned nothing for {area.Name}.";
 
-            _loading = true;
             var built = await new NenaGdbBuilder(new ArcGisGeoprocessingRunner()).BuildAsync(data.ReportPath,
                 layer => NenaGdbBuilder.GeoPackageTable(data.GeoPackages[layer], layer), gdb,
                 NenaGdbBuilder.BundledTemplatePath(_addInFolder), overwrite, progress, token);
-            string report = Path.ChangeExtension(gdb, ".report.json");
-            File.Copy(data.ReportPath, report, overwrite: true);
-            await File.WriteAllLinesAsync(Path.ChangeExtension(gdb, ".load.txt"), data.Warnings.Concat(built.Messages), CancellationToken.None);
-            OpenFolderButton.Visibility = Visibility.Visible;
-            if (!built.Succeeded)
+            if (!built.Succeeded) // the files beside an existing geodatabase still describe it, so they stay too
                 return built.Messages.LastOrDefault() ?? "The geodatabase could not be filled.";
+            OpenFolderButton.Visibility = Visibility.Visible;
+            string notes = string.Concat(built.Leftovers.Select(l => " " + l));
+            try
+            {
+                File.Copy(data.ReportPath, Path.ChangeExtension(gdb, ".report.json"), overwrite: true);
+                await File.WriteAllLinesAsync(Path.ChangeExtension(gdb, ".load.txt"),
+                    data.Reads.Concat(data.Warnings).Concat(built.Messages), CancellationToken.None);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                AddinLog.Write($"NENA report files for {gdb} were not written: {ex.Message}");
+                notes += $" The report files beside it could not be written: {ex.Message}";
+            }
             string counts = string.Join(", ", data.LayerCounts.Where(l => l.Value > 0).Select(l => $"{l.Key} {l.Value:N0}"));
             string warnings = data.Warnings.Count == 0 ? "" : $" {data.Warnings.Count} warning(s), see the report.";
-            return $"Built {Path.GetFileName(gdb)}: {counts}.{warnings}";
+            return $"Built {Path.GetFileName(gdb)}: {counts}.{warnings}{notes}";
         }
 
-        /// <summary>
-        /// Removes a half-filled geodatabase this build made. One that was being replaced is left, because the stop may
-        /// have come before its old contents were touched; the message says to check it.
-        /// </summary>
-        private string DiscardPartial(string gdb, bool overwrite)
-        {
-            if (!_loading || !Directory.Exists(gdb))
-                return string.Empty;
-            if (!overwrite)
-            {
-                DeleteWorkFolder(gdb);
-                if (!Directory.Exists(gdb))
-                    return string.Empty;
-            }
-            return $" {gdb} may be incomplete: build it again before you use it.";
-        }
+        /// <summary>What a stopped build adds to its message when it was to replace a geodatabase.</summary>
+        private static string Unchanged(bool overwrite) => overwrite ? " The geodatabase you had is unchanged." : string.Empty;
 
         private static void DeleteWorkFolder(string work)
         {

@@ -16,6 +16,8 @@ namespace DuckDBGeoparquet.Services
         public string ReportPath { get; init; }
         public IReadOnlyDictionary<string, long> LayerCounts { get; init; }
         public IReadOnlyList<string> Warnings { get; init; }
+        /// <summary>One line per layer read: the features received, all of the server's own count.</summary>
+        public IReadOnlyList<string> Reads { get; init; }
         /// <summary>Layer name to its GeoPackage; an empty layer has none.</summary>
         public IReadOnlyDictionary<string, string> GeoPackages { get; init; }
     }
@@ -55,6 +57,7 @@ namespace DuckDBGeoparquet.Services
             public CancellationToken Token { get; init; }
             public string Extent { get; set; }
             public List<string> Warnings { get; } = new();
+            public List<string> Reads { get; } = new();
 
             public string Text(string s) => Tokens.Aggregate(s, (t, kv) => t.Replace(kv.Key, kv.Value));
             public string Sql(string s) => Tokens.Aggregate(s, (t, kv) => t.Replace(kv.Key, GeoParquetSql.EscapeSqlLiteral(kv.Value)));
@@ -153,8 +156,12 @@ namespace DuckDBGeoparquet.Services
             try
             {
                 string url = await LayerUrlAsync(fetch.Url, run.Token).ConfigureAwait(false);
-                int n = await _reader.FetchAsync(url, path, fetch.Where, fetch.OutFields, query, fetch.Page, run.Token).ConfigureAwait(false);
-                run.Progress?.Report($"Read {n:N0} features ({what}).");
+                var n = await _reader.FetchAsync(url, path, fetch.Where, fetch.OutFields, query, fetch.Page, run.Token).ConfigureAwait(false);
+                string read = $"Received all {n.Total:N0} features the server counts for this area ({what}).";
+                run.Reads.Add(read);
+                run.Progress?.Report(read);
+                if (n.WithoutGeometry > 0)
+                    run.Warn($"{n.WithoutGeometry:N0} of {n.Total:N0} features have no location in the service, so they were left out ({what}, {url}).");
             }
             catch (Exception ex) when (fetch.Optional && ArcGisFeatureReader.IsNetworkFailure(ex) && !run.Token.IsCancellationRequested)
             {
@@ -257,9 +264,10 @@ namespace DuckDBGeoparquet.Services
                 problems,
                 dropped,
                 warnings = run.Warnings,
+                reads = run.Reads,
                 sources = recipe.Sources.Where(s => s.CoversArea(geoid)),
             }, new JsonSerializerOptions { WriteIndented = true }), run.Token).ConfigureAwait(false);
-            return new NenaRecipeResult { ReportPath = report, LayerCounts = counts, GeoPackages = files, Warnings = run.Warnings };
+            return new NenaRecipeResult { ReportPath = report, LayerCounts = counts, GeoPackages = files, Warnings = run.Warnings, Reads = run.Reads };
         }
 
         /// <summary>

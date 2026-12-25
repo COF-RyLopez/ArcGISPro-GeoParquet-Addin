@@ -87,7 +87,10 @@ namespace DuckDBGeoparquet.Services
         public bool Succeeded { get; init; }
         public string GeodatabasePath { get; init; }
         public int LoadedLayers { get; init; }
+        /// <summary>What happened, the outcome last.</summary>
         public IReadOnlyList<string> Messages { get; init; } = Array.Empty<string>();
+        /// <summary>Folders the user has to delete, because ArcGIS still held them. Also at the end of the last message.</summary>
+        public IReadOnlyList<string> Leftovers { get; init; } = Array.Empty<string>();
     }
 
     /// <summary>
@@ -96,7 +99,9 @@ namespace DuckDBGeoparquet.Services
     /// each layer and counts its rows. Layer and field names already match the template, so Append runs without a field
     /// map. The template marks those fields Required, and Alter Field changes nothing but the alias of a required field
     /// (without failing), after which Append drops every row that leaves one empty. So the template's schema goes
-    /// through an XML workspace document, where the fields are changed, into a new geodatabase. ArcGIS stays behind
+    /// through an XML workspace document, where the fields are changed, into a new geodatabase. Everything is built in a
+    /// temporary geodatabase beside the target, which takes the target's name only once it is complete, so a failed or
+    /// cancelled build, or a target that is open, leaves what was there as it was. ArcGIS stays behind
     /// <see cref="IGeoprocessingRunner"/> so the flow can be unit-tested.
     /// </summary>
     public sealed class NenaGdbBuilder
@@ -107,6 +112,7 @@ namespace DuckDBGeoparquet.Services
         public const string ImportXmlTool = "management.ImportXMLWorkspaceDocument";
         public const string AppendTool = "management.Append";
         public const string GetCountTool = "management.GetCount";
+        public const string DeleteTool = "management.Delete";
 
         private readonly IGeoprocessingRunner _geoprocessing;
 
@@ -164,6 +170,48 @@ namespace DuckDBGeoparquet.Services
         {
             var messages = new List<string>();
             void Say(string m) { messages.Add(m); progress?.Report(m); }
+
+            if (Directory.Exists(geodatabasePath) && !overwriteExisting)
+                return Failed($"{geodatabasePath} already exists.", geodatabasePath, progress);
+            if (IsInUse(geodatabasePath)) // before the long part; the swap checks again
+                return Failed(InUseMessage(geodatabasePath), geodatabasePath, progress);
+
+            string building = Beside(geodatabasePath, "building");
+            var leftovers = new List<string>();
+            NenaGdbResult built;
+            try
+            {
+                built = await FillAsync(reportPath, layerSource, building, templateZipPath, messages, Say, cancellationToken);
+                if (built.Succeeded)
+                {
+                    cancellationToken.ThrowIfCancellationRequested(); // the last chance: the swap isn't interrupted
+                    string problem = await SwapAsync(building, geodatabasePath, leftovers);
+                    Say(problem ?? $"NENA file geodatabase ready: {built.LoadedLayers} layer(s) in {geodatabasePath}.");
+                    built = new NenaGdbResult { Succeeded = problem == null, LoadedLayers = built.LoadedLayers };
+                }
+                else if (Directory.Exists(geodatabasePath))
+                    messages[^1] += " The geodatabase you had is unchanged.";
+            }
+            finally
+            {
+                if (!await RemoveAsync(building))
+                {
+                    leftovers.Add($"A temporary geodatabase could not be deleted: delete {building} after you close ArcGIS Pro.");
+                    progress?.Report(leftovers[^1]); // a cancelled build returns no messages
+                }
+            }
+            messages[^1] = string.Join(" ", leftovers.Prepend(messages[^1]));
+            return new NenaGdbResult
+            {
+                Succeeded = built.Succeeded, GeodatabasePath = geodatabasePath, LoadedLayers = built.LoadedLayers,
+                Messages = messages, Leftovers = leftovers,
+            };
+        }
+
+        /// <summary>Fills a new geodatabase at <paramref name="geodatabasePath"/> and checks that every feature arrived.</summary>
+        private async Task<NenaGdbResult> FillAsync(string reportPath, Func<string, string> layerSource, string geodatabasePath,
+            string templateZipPath, List<string> messages, Action<string> Say, CancellationToken cancellationToken)
+        {
             NenaGdbResult Fail(string m, int loaded = 0)
             {
                 Say(m);
@@ -192,15 +240,15 @@ namespace DuckDBGeoparquet.Services
             try
             {
                 if (plan.NullableFields.Count == 0)
-                    CopyTemplate(templateZipPath, geodatabasePath, overwriteExisting);
-                else if (await CreateRelaxedAsync(plan, templateZipPath, geodatabasePath, overwriteExisting, cancellationToken) is { } problem)
+                    CopyTemplate(templateZipPath, geodatabasePath);
+                else if (await CreateRelaxedAsync(plan, templateZipPath, geodatabasePath, cancellationToken) is { } problem)
                     return Fail(problem);
             }
             catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is UnauthorizedAccessException || ex is System.Xml.XmlException)
             {
                 return Fail($"Could not copy NENA's template to {geodatabasePath}: {ex.Message}");
             }
-            Say($"Copied NENA's v3.0 template to {geodatabasePath}.");
+            Say("Copied NENA's v3.0 template.");
 
             foreach (var (layer, field) in plan.NullableFields)
                 Say($"{layer}.{field} may be empty: the source left it empty (listed in the report).");
@@ -220,19 +268,21 @@ namespace DuckDBGeoparquet.Services
                 var counted = await _geoprocessing.ExecuteAsync(GetCountTool,
                     new object[] { Path.Combine(geodatabasePath, layer) }, overwriteOutput: false, cancellationToken);
                 if (!counted.Succeeded || !long.TryParse(counted.ReturnValue, NumberStyles.Integer, CultureInfo.InvariantCulture, out long rows))
+                {
+                    incomplete.Add($"{layer} could not be counted");
                     Say($"Loaded {layer}, but its rows could not be counted: {counted.Messages}");
+                }
                 else if (rows == plan.Counts[layer])
                     Say($"Loaded {layer}: {rows:N0} features.");
                 else
                 {
-                    incomplete.Add($"{layer} has {rows:N0} of {plan.Counts[layer]:N0}");
+                    incomplete.Add($"{layer} has {rows:N0} of {plan.Counts[layer]:N0} features");
                     Say($"{layer} has {rows:N0} of {plan.Counts[layer]:N0} features. Append said: {r.Messages}");
                 }
             }
 
             if (incomplete.Count > 0)
-                return Fail($"The geodatabase is incomplete: {string.Join(", ", incomplete)} features. Don't use it as it is.", loaded);
-            Say($"NENA file geodatabase ready: {loaded} layer(s) in {geodatabasePath}.");
+                return Fail($"The new geodatabase was incomplete, so it was not kept: {string.Join(", ", incomplete)}.", loaded);
             return new NenaGdbResult { Succeeded = true, GeodatabasePath = geodatabasePath, LoadedLayers = loaded, Messages = messages };
         }
 
@@ -241,16 +291,14 @@ namespace DuckDBGeoparquet.Services
         /// wrong, or null.
         /// </summary>
         private async Task<string> CreateRelaxedAsync(NenaGdbPlan plan, string templateZipPath, string geodatabasePath,
-            bool overwriteExisting, CancellationToken token)
+            CancellationToken token)
         {
-            if (Directory.Exists(geodatabasePath) && !overwriteExisting)
-                throw new IOException($"{geodatabasePath} already exists.");
             string folder = Path.GetDirectoryName(Path.GetFullPath(geodatabasePath)) ?? ".";
             string staging = Path.Combine(Path.GetTempPath(), "nena_schema_" + Guid.NewGuid().ToString("N"));
             try
             {
                 string template = Path.Combine(staging, "template.gdb"), xml = Path.Combine(staging, "schema.xml");
-                CopyTemplate(templateZipPath, template, overwriteExisting: false);
+                CopyTemplate(templateZipPath, template);
                 var r = await _geoprocessing.ExecuteAsync(ExportXmlTool,
                     new object[] { template, xml, "SCHEMA_ONLY", "NORMALIZED", "NO_METADATA" }, overwriteOutput: true, token);
                 if (!r.Succeeded)
@@ -259,8 +307,6 @@ namespace DuckDBGeoparquet.Services
 
                 token.ThrowIfCancellationRequested();
                 Directory.CreateDirectory(folder);
-                if (Directory.Exists(geodatabasePath))
-                    Directory.Delete(geodatabasePath, recursive: true);
                 r = await _geoprocessing.ExecuteAsync(CreateFileGdbTool,
                     new object[] { folder, Path.GetFileName(geodatabasePath) }, overwriteOutput: false, token);
                 if (!r.Succeeded)
@@ -306,16 +352,146 @@ namespace DuckDBGeoparquet.Services
             doc.Save(xmlPath, SaveOptions.DisableFormatting);
         }
 
-        /// <summary>Unzips the template's .gdb folder to <paramref name="geodatabasePath"/>.</summary>
-        public static void CopyTemplate(string templateZipPath, string geodatabasePath, bool overwriteExisting)
+        /// <summary>What to tell the user when <see cref="IsInUse"/> is true.</summary>
+        public static string InUseMessage(string geodatabasePath)
+            => $"{Path.GetFileName(geodatabasePath)} is open, so it was not replaced and nothing in it changed. Close its tables and remove its layers " +
+               "from every map in ArcGIS Pro, then build again. If it still says this, restart ArcGIS Pro.";
+
+        /// <summary>True when a program has a file of the geodatabase open, so it can't be replaced. Changes nothing.</summary>
+        public static bool IsInUse(string geodatabasePath)
         {
+            if (!Directory.Exists(geodatabasePath))
+                return false;
+            try
+            {
+                foreach (string file in Directory.GetFiles(geodatabasePath))
+                    using (new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.None))
+                    {
+                    }
+                return false;
+            }
+            catch (FileNotFoundException)
+            {
+                return true; // a lock file came and went: something is using it
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                return true;
+            }
+        }
+
+        /// <summary>An unused name for a temporary geodatabase in the same folder, so that it can be swapped in by a rename.</summary>
+        private static string Beside(string geodatabasePath, string purpose)
+            => Path.Combine(Path.GetDirectoryName(Path.GetFullPath(geodatabasePath)) ?? ".",
+                $"{Path.GetFileNameWithoutExtension(geodatabasePath)}_{purpose}_{Guid.NewGuid().ToString("N")[..8]}.gdb");
+
+        /// <summary>
+        /// Gives the finished geodatabase the target's name. The old one is renamed first, and only deleted once the new
+        /// one is in place. Returns what went wrong (the old one is then back under its name), or null.
+        /// </summary>
+        private static async Task<string> SwapAsync(string building, string geodatabasePath, List<string> leftovers)
+        {
+            string old = null;
             if (Directory.Exists(geodatabasePath))
             {
-                if (!overwriteExisting)
-                    throw new IOException($"{geodatabasePath} already exists.");
-                Directory.Delete(geodatabasePath, recursive: true);
+                old = Beside(geodatabasePath, "old");
+                for (int i = 1; !TryMoveUnused(geodatabasePath, old); i++)
+                {
+                    if (i == 3)
+                        return InUseMessage(geodatabasePath);
+                    await Task.Delay(500); // a virus scanner or indexer holds a file only for a moment
+                }
             }
 
+            try
+            {
+                MoveOrCopy(building, geodatabasePath);
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                string problem = $"The new geodatabase could not be saved as {geodatabasePath}: {ex.Message}";
+                try
+                {
+                    if (Directory.Exists(geodatabasePath))
+                        Directory.Delete(geodatabasePath, recursive: true); // a part copy
+                    if (old != null)
+                        Directory.Move(old, geodatabasePath);
+                    return problem + (old == null ? "" : " The old one was put back.");
+                }
+                catch (Exception undo) when (undo is IOException || undo is UnauthorizedAccessException)
+                {
+                    return problem + (old == null ? "" : $" The old one is complete, in {old}.");
+                }
+            }
+
+            try
+            {
+                if (old != null)
+                    Directory.Delete(old, recursive: true);
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                leftovers.Add($"What is left of the replaced geodatabase could not be deleted: delete {old} after you close ArcGIS Pro.");
+            }
+            return null;
+        }
+
+        private static bool TryMoveUnused(string from, string to)
+        {
+            if (IsInUse(from))
+                return false;
+            try
+            {
+                Directory.Move(from, to); // Windows refuses this while any file inside is open
+                return true;
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// Renames the finished geodatabase, or copies it when ArcGIS still holds a file in it after filling it. Its
+        /// lock files are left behind.
+        /// </summary>
+        private static void MoveOrCopy(string from, string to)
+        {
+            try
+            {
+                Directory.Move(from, to);
+            }
+            catch (Exception ex) when ((ex is IOException || ex is UnauthorizedAccessException) && Directory.Exists(from) && !Directory.Exists(to))
+            {
+                Directory.CreateDirectory(to);
+                foreach (string file in Directory.GetFiles(from).Where(f => !f.EndsWith(".lock", StringComparison.OrdinalIgnoreCase)))
+                    File.Copy(file, Path.Combine(to, Path.GetFileName(file)));
+            }
+        }
+
+        /// <summary>Removes the temporary geodatabase; ArcGIS deletes it itself when it still holds a file in it.</summary>
+        private async Task<bool> RemoveAsync(string building)
+        {
+            for (int i = 0; i < 2 && Directory.Exists(building); i++)
+            {
+                if (i == 1)
+                    await _geoprocessing.ExecuteAsync(DeleteTool, new object[] { building }, overwriteOutput: false, CancellationToken.None);
+                try
+                {
+                    if (Directory.Exists(building))
+                        Directory.Delete(building, recursive: true);
+                }
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+                {
+                    // tried once more, then reported
+                }
+            }
+            return !Directory.Exists(building);
+        }
+
+        /// <summary>Unzips the template's .gdb folder to <paramref name="geodatabasePath"/>, which must not exist.</summary>
+        public static void CopyTemplate(string templateZipPath, string geodatabasePath)
+        {
             string staging = Path.Combine(Path.GetTempPath(), "nena_template_" + Guid.NewGuid().ToString("N"));
             try
             {

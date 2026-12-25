@@ -63,16 +63,80 @@ namespace DuckDBGeoparquet.Tests
             var server = new FakeArcGis { Features = 5, MaxRecordCount = 2, FailFirst = 1 };
             string path = Path.Combine(dir.Path, "x.ndjson");
 
-            int n = await Reader(server).FetchAsync(Layer, path, "1=1", "*",
+            var n = await Reader(server).FetchAsync(Layer, path, "1=1", "*",
                 new Dictionary<string, string> { ["geometry"] = "1,2,3,4" }, null, CancellationToken.None);
 
-            Assert.Equal(4, n); // the fifth has no geometry
+            Assert.Equal(new NenaFetchCounts(5, 4), n); // the fifth has no geometry
+            Assert.Equal(1, n.WithoutGeometry);
             var lines = File.ReadAllLines(path).Select(l => JsonDocument.Parse(l).RootElement).ToList();
             Assert.Equal(new[] { "Pt 0", "Pt 1", "Pt 2", "Pt 3" }, lines.Select(l => l.GetProperty("p").GetProperty("NAME").GetString()));
             Assert.Equal("Point", JsonDocument.Parse(lines[0].GetProperty("g").GetString()).RootElement.GetProperty("type").GetString());
             var queries = server.Requests.Where(u => u.AbsolutePath.EndsWith("/query")).Select(u => HttpUtility.ParseQueryString(u.Query)).ToList();
             Assert.All(queries, q => Assert.Equal("1,2,3,4", q["geometry"]));
             Assert.All(queries.Where(q => q["resultOffset"] != null), q => Assert.Equal("OBJECTID", q["orderByFields"]));
+        }
+
+        [Theory]
+        [InlineData(0, false, 1)] // an empty page, once
+        [InlineData(1, false, 1)] // a short page, once
+        [InlineData(1, true, 99)] // the server always stops early and says so
+        [InlineData(1, false, 99)] // and doesn't say so
+        public async Task Reader_AsksAgainForWhatAPageLeftOut(int sent, bool saysSo, int times)
+        {
+            using var dir = new TempFolder();
+            var server = new FakeArcGis { Features = 4, MaxRecordCount = 3, ShortPage = sent, SaysLimitExceeded = saysSo, ShortTimes = times };
+            string path = Path.Combine(dir.Path, "x.ndjson");
+
+            var n = await Reader(server).FetchAsync(Layer, path, "1=1", "*", new Dictionary<string, string>(), null, CancellationToken.None);
+
+            Assert.Equal(new NenaFetchCounts(4, 4), n);
+            Assert.Equal(new[] { "Pt 0", "Pt 1", "Pt 2", "Pt 3" },
+                File.ReadAllLines(path).Select(l => JsonDocument.Parse(l).RootElement.GetProperty("p").GetProperty("NAME").GetString()));
+        }
+
+        [Fact]
+        public async Task Reader_StopsWhenTheServerSendsLessOrMoreThanItCounts()
+        {
+            using var dir = new TempFolder();
+            string path = Path.Combine(dir.Path, "x.ndjson");
+            Task Read(FakeArcGis server) => Reader(server).FetchAsync(Layer, path, "1=1", "*", new Dictionary<string, string>(), null, CancellationToken.None);
+
+            var less = await Assert.ThrowsAsync<IOException>(() => Read(new FakeArcGis { Features = 4, ShortPage = 0, ShortTimes = 99 }));
+            Assert.Contains("0 of the 4 features", less.Message);
+            var more = await Assert.ThrowsAsync<IOException>(() => Read(new FakeArcGis { Features = 4, MaxRecordCount = 2, IgnoresPaging = true }));
+            Assert.Contains("sent 8 features, but its own count is 4", more.Message);
+        }
+
+        [Fact]
+        public async Task Runner_StopsOnARequiredLayerWithAGap_AndLeavesAnOptionalOneEmpty()
+        {
+            using var dir = new TempFolder();
+            using var connection = new DuckDBConnection("DataSource=:memory:");
+            connection.Open();
+            FakeArcGis Server() => new() { Features = 4, ShortPage = 0, ShortTimes = 99 };
+            await Assert.ThrowsAsync<IOException>(() =>
+                new NenaRecipeRunner(connection, Reader(Server())).RunAsync(NenaRecipe.Parse(Recipe), "00001", dir.Path));
+
+            var result = await new NenaRecipeRunner(connection, Reader(Server()), thisYear: 2026)
+                .RunAsync(NenaRecipe.Parse(Recipe.Replace("\"optional\": false", "\"optional\": true").Replace("CREATE TABLE", "CREATE OR REPLACE TABLE")), "00001", dir.Path);
+            Assert.Contains(result.Warnings, w => w.StartsWith("SiteStructureAddressPoint") && w.Contains("0 of the 4 features"));
+            Assert.Empty(result.Reads);
+        }
+
+        [Fact]
+        public async Task Runner_ReportsWhatItReceived_AndFeaturesWithoutALocation()
+        {
+            using var dir = new TempFolder();
+            using var connection = new DuckDBConnection("DataSource=:memory:");
+            connection.Open();
+
+            var result = await new NenaRecipeRunner(connection, Reader(new FakeArcGis { Features = 5 }), thisYear: 2026)
+                .RunAsync(NenaRecipe.Parse(Recipe), "00001", dir.Path);
+
+            Assert.StartsWith("Received all 5 features", Assert.Single(result.Reads));
+            Assert.StartsWith("1 of 5 features have no location", result.Warnings[0]);
+            using var report = JsonDocument.Parse(File.ReadAllText(result.ReportPath));
+            Assert.Equal(1, report.RootElement.GetProperty("reads").GetArrayLength());
         }
 
         [Fact]
@@ -194,7 +258,9 @@ namespace DuckDBGeoparquet.Tests
             {
                 if (toolName == NenaGdbBuilder.AppendTool)
                     Appended.Add((string)values[0]);
-                return Task.FromResult(GeoprocessingToolResult.Success());
+                else if (toolName == NenaGdbBuilder.CreateFileGdbTool)
+                    Directory.CreateDirectory(Path.Combine((string)values[0], (string)values[1]));
+                return Task.FromResult(GeoprocessingToolResult.Success(returnValue: "1"));
             }
         }
 
@@ -213,6 +279,13 @@ namespace DuckDBGeoparquet.Tests
             public int Features { get; init; }
             public int MaxRecordCount { get; init; } = 1000;
             public int FailFirst { get; init; }
+            /// <summary>The first <see cref="ShortTimes"/> pages hold at most this many features.</summary>
+            public int ShortPage { get; init; }
+            public int ShortTimes { get; init; }
+            public bool SaysLimitExceeded { get; init; }
+            /// <summary>A server without paging: every page is the first one.</summary>
+            public bool IgnoresPaging { get; init; }
+            private int _pages;
             public string County { get; init; } = "00001";
             public ConcurrentQueue<Uri> Requests { get; } = new();
             private int _failed;
@@ -239,12 +312,15 @@ namespace DuckDBGeoparquet.Tests
                 int total = points ? Features : boundary ? 1 : 0;
                 if (q["returnCountOnly"] == "true")
                     return Answer($@"{{""count"": {total}}}");
-                var features = Enumerable.Range(int.Parse(q["resultOffset"]), int.Parse(q["resultRecordCount"])).Where(i => i < total)
+                int start = IgnoresPaging ? 0 : int.Parse(q["resultOffset"]), size = IgnoresPaging ? total : int.Parse(q["resultRecordCount"]);
+                bool cut = points && Interlocked.Increment(ref _pages) <= ShortTimes && size > ShortPage;
+                var features = Enumerable.Range(start, cut ? ShortPage : size).Where(i => i < total)
                     .Select(i => points
                         ? $@"{{""properties"": {{""NAME"": ""Pt {i}""}}, ""geometry"": {(i == 4 ? "null" : @"{""type"": ""Point"", ""coordinates"": [1, 2]}")}}}"
                         : @"{""properties"": {""GEOID"": ""00001"", ""NAME"": ""Beta County"", ""BASENAME"": ""Beta"", ""FUNCSTAT"": ""A"", ""CDUID"": ""00001"", ""CDNAME"": ""Beta"", ""CSDUID"": ""0000101"", ""CSDNAME"": ""Beta"", ""CSDTYPE"": ""CY""},
                              ""geometry"": {""type"": ""Polygon"", ""coordinates"": [[[-73.2, 44.0], [-73.0, 44.0], [-73.0, 44.2], [-73.2, 44.2], [-73.2, 44.0]]]}}".Replace("00001", County));
-                return Answer($@"{{""features"": [{string.Join(",", features)}]}}");
+                string flag = cut && SaysLimitExceeded ? @"""properties"": {""exceededTransferLimit"": true}, " : "";
+                return Answer($@"{{{flag}""features"": [{string.Join(",", features)}]}}");
             }
 
             private static Task<HttpResponseMessage> Answer(string body, HttpStatusCode status = HttpStatusCode.OK)

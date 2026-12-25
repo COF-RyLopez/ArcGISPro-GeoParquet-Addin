@@ -65,12 +65,15 @@ namespace DuckDBGeoparquet.Tests
 
             Assert.Equal(new[] { NenaGdbBuilder.ExportXmlTool, NenaGdbBuilder.CreateFileGdbTool, NenaGdbBuilder.ImportXmlTool },
                 runner.Calls.Take(3).Select(c => c.Tool));
-            Assert.Equal(new object[] { dir.Path, "us-vt.gdb" }, runner.Calls[1].Values);
+            Assert.Equal(dir.Path, runner.Calls[1].Values[0]);
+            string building = (string)runner.Calls[1].Values[1];
+            Assert.StartsWith("us-vt_building_", building);
             Assert.Equal(new[] { "Agency_ID", "ServiceURI", "AVcard_URI" }, FakeGeoprocessingRunner.Nullable(runner.ImportedXml, "FirePolygon"));
             Assert.Equal(new[] { "St_Name" }, FakeGeoprocessingRunner.Nullable(runner.ImportedXml, "RoadCenterLine"));
 
             var appends = runner.Calls.Where(c => c.Tool == NenaGdbBuilder.AppendTool).ToList();
-            Assert.Equal(new object[] { Path.Combine(gpkg, "main.FirePolygon"), Path.Combine(gdb, "FirePolygon"), "NO_TEST" }, appends[2].Values);
+            Assert.Equal(new object[] { Path.Combine(gpkg, "main.FirePolygon"), Path.Combine(dir.Path, building, "FirePolygon"), "NO_TEST" }, appends[2].Values);
+            Assert.Equal(new[] { gdb }, Directory.GetDirectories(dir.Path));
         }
 
         [Fact]
@@ -106,6 +109,84 @@ namespace DuckDBGeoparquet.Tests
             var replaced = await new NenaGdbBuilder(runner).BuildAsync(gpkg, gdb, dir.Template(), overwriteExisting: true);
             Assert.True(replaced.Succeeded);
             Assert.False(File.Exists(Path.Combine(gdb, "keep")));
+            Assert.Equal(new[] { gdb }, Directory.GetDirectories(dir.Path));
+        }
+
+        /// <summary>Open before the build starts, or opened while it runs: the old one keeps every file.</summary>
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task Build_LeavesAnOpenGeodatabaseAlone(bool openedDuringTheBuild)
+        {
+            using var dir = new TempDir();
+            string gpkg = dir.File("us-vt.gpkg", "gpkg");
+            File.WriteAllText(NenaGdbBuilder.ReportPath(gpkg), Report);
+            string gdb = NenaGdbBuilder.DefaultGeodatabasePath(gpkg);
+            Directory.CreateDirectory(gdb);
+            File.WriteAllText(Path.Combine(gdb, "a00000001.gdbtable"), "old");
+            File.WriteAllText(Path.Combine(gdb, "a0000000c.gdbtable"), "old");
+            FileStream open = null;
+            void Open() => open ??= new FileStream(Path.Combine(gdb, "a0000000c.gdbtable"), FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            var runner = new FakeGeoprocessingRunner { Handler = (tool, _) => { if (tool == NenaGdbBuilder.AppendTool) Open(); return null; } };
+            if (!openedDuringTheBuild)
+                Open();
+
+            NenaGdbResult result;
+            try
+            {
+                result = await new NenaGdbBuilder(runner).BuildAsync(gpkg, gdb, dir.Template(), overwriteExisting: true);
+            }
+            finally
+            {
+                open?.Dispose();
+            }
+
+            Assert.False(result.Succeeded);
+            Assert.Contains("us-vt.gdb is open", result.Messages.Last());
+            Assert.Equal(openedDuringTheBuild, runner.Calls.Count > 0);
+            Assert.Equal(new[] { gdb }, Directory.GetDirectories(dir.Path));
+            Assert.Equal(new[] { "old", "old" }, Directory.GetFiles(gdb).Select(File.ReadAllText));
+
+            var again = await new NenaGdbBuilder(runner).BuildAsync(gpkg, gdb, dir.Template(), overwriteExisting: true);
+            Assert.True(again.Succeeded, string.Join("\n", again.Messages));
+        }
+
+        [Fact]
+        public async Task Build_KeepsTheOldGeodatabase_WhenTheNewOneFailsOrIsCancelled()
+        {
+            using var dir = new TempDir();
+            string gpkg = dir.File("us-vt.gpkg", "gpkg");
+            File.WriteAllText(NenaGdbBuilder.ReportPath(gpkg), Report);
+            string gdb = NenaGdbBuilder.DefaultGeodatabasePath(gpkg);
+            Directory.CreateDirectory(gdb);
+            File.WriteAllText(Path.Combine(gdb, "keep"), "x");
+
+            var failed = await new NenaGdbBuilder(new FakeGeoprocessingRunner { Count = _ => 0 }).BuildAsync(gpkg, gdb, dir.Template(), true);
+            Assert.False(failed.Succeeded);
+            Assert.EndsWith("The geodatabase you had is unchanged.", failed.Messages.Last());
+
+            using var cancel = new CancellationTokenSource();
+            var runner = new FakeGeoprocessingRunner { Handler = (tool, _) => { if (tool == NenaGdbBuilder.GetCountTool) return null; cancel.Cancel(); return null; } };
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                new NenaGdbBuilder(runner).BuildAsync(gpkg, gdb, dir.Template(), true, null, cancel.Token));
+
+            Assert.Equal(new[] { gdb }, Directory.GetDirectories(dir.Path));
+            Assert.True(File.Exists(Path.Combine(gdb, "keep")));
+        }
+
+        [Fact]
+        public async Task Build_FailsWhenRowsCannotBeCounted()
+        {
+            using var dir = new TempDir();
+            string gpkg = dir.File("us-vt.gpkg", "gpkg");
+            File.WriteAllText(NenaGdbBuilder.ReportPath(gpkg), Report);
+            var runner = new FakeGeoprocessingRunner { CountFailure = GeoprocessingToolResult.Failure("ERROR 000732") };
+
+            var result = await new NenaGdbBuilder(runner).BuildAsync(gpkg, NenaGdbBuilder.DefaultGeodatabasePath(gpkg), dir.Template(), false);
+
+            Assert.False(result.Succeeded);
+            Assert.Contains("FirePolygon could not be counted", result.Messages.Last());
+            Assert.Empty(Directory.GetDirectories(dir.Path));
         }
 
         [Fact]
@@ -230,6 +311,7 @@ namespace DuckDBGeoparquet.Tests
             public Func<string, object[], GeoprocessingToolResult> Handler { get; set; }
             /// <summary>The rows a layer ends up with; null: as many as the report says.</summary>
             public Func<string, long?> Count { get; set; } = _ => null;
+            public GeoprocessingToolResult CountFailure { get; set; }
             public string ImportedXml { get; private set; }
 
             private static string Table(string name, params string[] fields)
@@ -259,6 +341,8 @@ namespace DuckDBGeoparquet.Tests
                     Directory.CreateDirectory(Path.Combine((string)v[0], (string)v[1]));
                 else if (toolName == NenaGdbBuilder.ImportXmlTool)
                     ImportedXml = File.ReadAllText((string)v[1]);
+                else if (toolName == NenaGdbBuilder.GetCountTool && CountFailure != null)
+                    return Task.FromResult(CountFailure);
                 else if (toolName == NenaGdbBuilder.GetCountTool)
                 {
                     string layer = Path.GetFileName((string)v[0]);

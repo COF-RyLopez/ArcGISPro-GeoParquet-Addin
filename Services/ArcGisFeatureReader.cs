@@ -57,10 +57,11 @@ namespace DuckDBGeoparquet.Services
         }
 
         /// <summary>
-        /// Every feature matching <paramref name="where"/>, in WGS84, to <paramref name="path"/>. Returns the features
-        /// written; one without a geometry is skipped.
+        /// Every feature matching <paramref name="where"/>, in WGS84, to <paramref name="path"/>. A feature without a
+        /// geometry is skipped and counted. Throws an <see cref="IOException"/> when the server sends fewer or more
+        /// features than its own count, so a gap is never taken for the whole layer.
         /// </summary>
-        public async Task<int> FetchAsync(string url, string path, string where, string outFields,
+        public async Task<NenaFetchCounts> FetchAsync(string url, string path, string where, string outFields,
             IReadOnlyDictionary<string, string> extra, int? pageCap, CancellationToken token)
         {
             var info = await LayerInfoAsync(url, token).ConfigureAwait(false);
@@ -78,18 +79,16 @@ namespace DuckDBGeoparquet.Services
             if (ObjectIdField(info) is { } oid)
                 query["orderByFields"] = oid; // stable paging
 
-            int written = 0;
+            int received = 0, written = 0;
             await using var writer = new StreamWriter(path, append: false, new UTF8Encoding(false));
             var offsets = Enumerable.Range(0, (total + page - 1) / page).Select(i => i * page).ToList();
             foreach (var batch in offsets.Chunk(ParallelPages))
             {
-                var pages = await Task.WhenAll(batch.Select(offset => GetJsonAsync(QueryUrl(url, new Dictionary<string, string>(query)
+                var pages = await Task.WhenAll(batch.Select(offset =>
+                    PageAsync(url, query, offset, Math.Min(page, total - offset), token))).ConfigureAwait(false);
+                foreach (var feature in pages.SelectMany(p => p))
                 {
-                    ["resultOffset"] = offset.ToString(CultureInfo.InvariantCulture),
-                    ["resultRecordCount"] = page.ToString(CultureInfo.InvariantCulture),
-                }), token))).ConfigureAwait(false);
-                foreach (var feature in pages.SelectMany(p => p.GetProperty("features").EnumerateArray()))
-                {
+                    received++;
                     if (!feature.TryGetProperty("geometry", out var geometry) || geometry.ValueKind != JsonValueKind.Object)
                         continue;
                     string properties = feature.TryGetProperty("properties", out var p) && p.ValueKind == JsonValueKind.Object
@@ -98,8 +97,49 @@ namespace DuckDBGeoparquet.Services
                     written++;
                 }
             }
-            return written;
+            if (received != total)
+                throw new IOException($"{url} sent {received:N0} features, but its own count is {total:N0}. Try again later.");
+            return new NenaFetchCounts(total, written);
         }
+
+        /// <summary>
+        /// The <paramref name="expected"/> features from <paramref name="offset"/> on. A server may send fewer: when it
+        /// says it reached its transfer limit, or sends the same number twice, the rest is asked for from there.
+        /// Otherwise the request is repeated, like a failed one, and after the last try this throws.
+        /// </summary>
+        private async Task<List<JsonElement>> PageAsync(string url, IReadOnlyDictionary<string, string> query, int offset, int expected,
+            CancellationToken token)
+        {
+            var features = new List<JsonElement>();
+            int tries = 0, lastShort = 0;
+            while (features.Count < expected)
+            {
+                var json = await GetJsonAsync(QueryUrl(url, new Dictionary<string, string>(query)
+                {
+                    ["resultOffset"] = (offset + features.Count).ToString(CultureInfo.InvariantCulture),
+                    ["resultRecordCount"] = (expected - features.Count).ToString(CultureInfo.InvariantCulture),
+                }), token).ConfigureAwait(false);
+                var sent = json.TryGetProperty("features", out var f) && f.ValueKind == JsonValueKind.Array
+                    ? f.EnumerateArray().ToList() : new List<JsonElement>();
+                if (sent.Count >= expected - features.Count || (sent.Count > 0 && (ExceededTransferLimit(json) || sent.Count == lastShort)))
+                {
+                    features.AddRange(sent);
+                    tries = lastShort = 0;
+                    continue;
+                }
+                lastShort = sent.Count;
+                if (++tries == Tries)
+                    throw new IOException($"{url} sent {features.Count + sent.Count:N0} of the {expected:N0} features asked for from number {offset + 1:N0} on, after {Tries} tries. Try again later.");
+                await Task.Delay(_firstWait * Math.Pow(2, tries - 1), token).ConfigureAwait(false);
+            }
+            return features;
+        }
+
+        /// <summary>The flag is at the top of the answer, or under "properties" in GeoJSON from newer servers.</summary>
+        private static bool ExceededTransferLimit(JsonElement json)
+            => (json.TryGetProperty("exceededTransferLimit", out var flag)
+                || (json.TryGetProperty("properties", out var p) && p.ValueKind == JsonValueKind.Object && p.TryGetProperty("exceededTransferLimit", out flag)))
+               && flag.ValueKind == JsonValueKind.True;
 
         /// <summary>The distinct (ID, name) pairs of a boundary layer, by name, without geometry.</summary>
         public async Task<IReadOnlyList<NenaArea>> ListAreasAsync(NenaRecipeAreas areas, CancellationToken token)
@@ -168,6 +208,12 @@ namespace DuckDBGeoparquet.Services
         /// <summary>A failed, cut off or timed-out answer from the server, rather than a mistake of ours.</summary>
         public static bool IsNetworkFailure(Exception ex)
             => ex is HttpRequestException or IOException or JsonException or TaskCanceledException;
+    }
+
+    /// <summary>The features a server has for a request, by its own count, all of them received; and those written, which have a geometry.</summary>
+    public sealed record NenaFetchCounts(int Total, int Written)
+    {
+        public int WithoutGeometry => Total - Written;
     }
 
     /// <summary>A county or census division a recipe can build.</summary>
