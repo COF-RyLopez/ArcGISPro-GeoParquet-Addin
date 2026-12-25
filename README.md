@@ -128,9 +128,20 @@ Search the Overture addresses and places you downloaded.
 1. Download Overture **Addresses** and **Places** for your area with the Data Loader
 2. Type an address or place name and press Enter. Click a result to zoom to it
 3. **Add results to map** saves the selected results, or all of them, as a point layer
-4. **Geocode a file…** finds every address in a CSV, TXT or TSV file (first 500 rows)
+4. **Geocode a file…** finds every address in a CSV or text file, an Excel sheet (`.xlsx`) or a geodatabase or GeoPackage table. There is no row limit
 
-For faster searches, open **Faster search (locator)** and click **Build**. Rebuild it after you download new data.
+A geocoded table becomes a new layer with every row and column you started with. Name the columns `address`, `city`, `state` and `zip`, or put the whole address in one `address` column. These fields are added:
+
+| Field | Meaning |
+|---|---|
+| `geocode_status` | `Matched` has a point on the map. `Review` has only a suggestion, for example when the unit or the street direction differs. `Unmatched` was not found |
+| `geocode_note` | Why, in plain words |
+| `geocode_score` | 0 to 100, for sorting. It is not a probability |
+| `geocode_address`, `geocode_lon`, `geocode_lat` | The Overture address that was matched or suggested |
+
+Some Overture addresses have no city. The first time you geocode a file or build a locator after a download, the add-in fills those in from Overture's city boundaries, which needs an internet connection.
+
+**ArcGIS locator.** **Build locator** makes an ArcGIS locator from your newest addresses and places, for Pro's Locate pane and geocoding tools. Build it again after you download new data. **Save locator…** saves a copy (`.loc`) for other projects or a package (`.gcpk`) to share. Check the [Overture attribution page](https://docs.overturemaps.org/attribution) before you share one.
 
 ### GERSify Your Data
 

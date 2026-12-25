@@ -77,6 +77,26 @@ namespace DuckDBGeoparquet.Views
             return dialog.ShowDialog() == true ? dialog.FileName : null;
         }
 
+        /// <summary>
+        /// Shows ArcGIS Pro's browse window for a table: a text file, an Excel sheet, or a
+        /// geodatabase table or feature class. Returns its path, or null when cancelled.
+        /// </summary>
+        public static string BrowseForTable(string title)
+        {
+            var filter = new BrowseProjectFilter();
+            foreach (string id in new[] { ItemFilters.Tables_All, ItemFilters.TextFiles, ItemFilters.File_Excel, ItemFilters.FeatureClasses_All })
+                filter.AddFilter(WithoutPortal(new BrowseProjectFilter(id)));
+            var dialog = new OpenItemDialog { Title = title, MultiSelect = false, BrowseFilter = WithoutPortal(filter) };
+            return dialog.ShowDialog() == true ? dialog.Items?.FirstOrDefault()?.Path : null;
+        }
+
+        /// <summary>Asks where to save a file and returns the path, or null when cancelled.</summary>
+        public static string BrowseToSaveFile(string title, string filter, string fileName)
+        {
+            var dialog = new Microsoft.Win32.SaveFileDialog { Title = title, Filter = filter, FileName = fileName };
+            return dialog.ShowDialog() == true ? dialog.FileName : null;
+        }
+
         /// <summary>Opens a folder, file or web link with its Windows default app.</summary>
         public static void OpenInShell(string pathOrUrl)
         {

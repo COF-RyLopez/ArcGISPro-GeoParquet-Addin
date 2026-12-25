@@ -51,7 +51,13 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 - **Command Search.** Clicking Pro's search box while the GeoParquet tab is active suggests the add-in's five main tools. Button tips now say what each one downloads, so searches such as "buildings", "geocode", "multifile" or "911" find them. The two area drawing tools, which only work from the Data Loader, are no longer listed.
 
 ### Fixed
+- **The proxy in Settings now covers every web request.** Downloads used it, but the check for the newest Overture release and the data catalog went around it, so they failed behind a proxy that Windows doesn't know about.
 - **A clipped download is now recorded as clipped.** `snapshot.json` always said `whole_intersecting_features`, even with **Clip features to the area** ticked. It now says `clipped_to_area`, and the log says so too.
+
+### Changed (Geocoder)
+- **Geocode a file reads more and keeps everything.** CSV and text files, Excel sheets (`.xlsx`), and geodatabase, GeoPackage and dBASE tables, with no row limit. The result layer has every input row and column plus `geocode_` fields that say what was found and why. Only sure matches get a point; near misses are marked `Review` with a suggestion. This replaces the JSON review report.
+- **Addresses with a city, state or ZIP are found.** Downloads now keep Overture's city and state (`address_locality`, `address_region`), and matching understands abbreviations, units, and city, state and ZIP in one or several columns. Addresses without a city get it from Overture's city boundaries.
+- **One ArcGIS locator for addresses and places**, built with Esri's documented role fields. **Save locator…** saves a `.loc` copy or a `.gcpk` package. **Rebuild** is gone; **Build locator** always builds from the newest downloads.
 
 ### Added (developer tooling)
 - **Static ribbon and pane checks** (`AddinContractTests`, any OS): every DAML `className` has a class, every `refID` resolves, every button or tool is reachable, ribbon buttons have distinct captions and icons (current shared Overture icons are listed as known debt), keytips are unique, ribbon images ship in light and dark themes, and every XAML `Command` binding exists on its view model.

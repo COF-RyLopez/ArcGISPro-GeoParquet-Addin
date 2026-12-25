@@ -255,7 +255,7 @@ namespace DuckDBGeoparquet.Tests
             TestSpatialExtension.Load(manager.Connection);
             var candidates = await manager.RunAsync(() => new GeocoderEngine(manager).SearchAddressCandidatesAsync(file, "12 main st fresno ca 93721"));
             Assert.Single(candidates);
-            Assert.NotNull(GeocodeAcceptance.Evaluate("12 Main St, Fresno CA 93721", candidates).Match);
+            Assert.Equal("12 Main St, Fresno, CA, 93721", candidates[0].DisplayLabel);
         }
 
         [SkippableFact]

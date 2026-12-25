@@ -66,7 +66,7 @@ namespace DuckDBGeoparquet.Views
             settings.MemoryLimit = MemoryLimit;
             settings.MaxMemory = MaxMemory;
             AddinSettingsStore.Save(settings);
-            ReleaseValidator.RefreshHttpClient();
+            OvertureHttp.Refresh();
             RefreshDetectedProxyDisplay(settings);
             IsModified = false;
             return WizardDockpaneViewModel.ReapplyEngineSettingsAsync();

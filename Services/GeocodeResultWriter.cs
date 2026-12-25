@@ -24,14 +24,10 @@ namespace DuckDBGeoparquet.Services
     {
         /// <param name="candidates">Results to persist (WGS84 lon/lat).</param>
         /// <param name="featureClassName">Output feature class / layer name.</param>
-        /// <param name="sourceQueries">Optional per-candidate input query
-        /// (parallel to <paramref name="candidates"/>), written to a 'query'
-        /// field for file-geocoding output.</param>
         /// <returns>The output feature class path.</returns>
         public static async Task<string> WriteToFeatureClassAsync(
             IReadOnlyList<GeocodeCandidate> candidates,
-            string featureClassName,
-            IReadOnlyList<string> sourceQueries = null)
+            string featureClassName)
         {
             if (candidates == null || candidates.Count == 0)
             {
@@ -40,13 +36,11 @@ namespace DuckDBGeoparquet.Services
 
             string csvPath = Path.Combine(Path.GetTempPath(), $"{featureClassName}.csv");
             var sb = new StringBuilder();
-            sb.AppendLine("query,label,longitude,latitude,source,match,confidence,score");
+            sb.AppendLine("label,longitude,latitude,source,match,confidence,score");
             for (int i = 0; i < candidates.Count; i++)
             {
                 var c = candidates[i];
-                string query = sourceQueries != null && i < sourceQueries.Count ? sourceQueries[i] : string.Empty;
                 sb.AppendLine(string.Join(",",
-                    Csv(query),
                     Csv(c.DisplayLabel),
                     c.Longitude.ToString("G", CultureInfo.InvariantCulture),
                     c.Latitude.ToString("G", CultureInfo.InvariantCulture),
@@ -70,28 +64,47 @@ namespace DuckDBGeoparquet.Services
                         string.Join(" | ", result.Messages.Select(m => m.Text)));
                 }
 
-                int outputCount = await CountFeaturesAsync(outputPath);
-                if (outputCount != candidates.Count)
-                {
-                    throw new Exception(
-                        $"Output feature class contains {outputCount} row(s), but {candidates.Count} geocode result(s) were expected.");
-                }
-
-                var activeMap = Views.ActiveMapResolver.GetMap();
-                await QueuedTask.Run(() =>
-                {
-                    var map = activeMap;
-                    if (map != null)
-                    {
-                        LayerFactory.Instance.CreateLayer(new Uri(outputPath), map, layerName: featureClassName);
-                    }
-                });
-
+                await CheckAndAddToMapAsync(outputPath, featureClassName, candidates.Count);
                 return outputPath;
             }
             finally
             {
                 try { File.Delete(csvPath); } catch { /* temp file; best effort */ }
+            }
+        }
+
+        /// <summary>
+        /// Copies a geocoded table (see <see cref="GeocodeOutput"/>) into the project's default
+        /// geodatabase and adds it to the map. Rows without a match are kept, without a point.
+        /// </summary>
+        public static async Task<string> CopyToProjectAsync(string scratchGeodatabase, string featureClassName, int rowCount)
+        {
+            string outputPath = Path.Combine(Project.Current.DefaultGeodatabasePath, featureClassName);
+            var result = await Geoprocessing.ExecuteToolAsync("conversion.ExportFeatures",
+                Geoprocessing.MakeValueArray(Path.Combine(scratchGeodatabase, GeocodeOutput.LayerName), outputPath),
+                null, flags: GPExecuteToolFlags.None);
+            if (result.IsFailed)
+            {
+                throw new Exception("Export Features failed: " + string.Join(" | ", result.Messages.Select(m => m.Text)));
+            }
+            await CheckAndAddToMapAsync(outputPath, featureClassName, rowCount);
+            return outputPath;
+        }
+
+        private static async Task CheckAndAddToMapAsync(string outputPath, string featureClassName, int expectedCount)
+        {
+            int outputCount = await CountFeaturesAsync(outputPath);
+            if (outputCount != expectedCount)
+            {
+                throw new Exception(
+                    $"Output feature class contains {outputCount} row(s), but {expectedCount} geocode result(s) were expected.");
+            }
+
+            var map = Views.ActiveMapResolver.GetMap();
+            if (map != null)
+            {
+                await QueuedTask.Run(() =>
+                    LayerFactory.Instance.CreateLayer(new Uri(outputPath), map, layerName: featureClassName));
             }
         }
 

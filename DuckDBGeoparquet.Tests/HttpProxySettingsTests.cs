@@ -1,3 +1,6 @@
+using System.Net.Http;
+using System.Net.Sockets;
+using System.Threading.Tasks;
 using DuckDBGeoparquet.Models;
 using DuckDBGeoparquet.Services;
 using System;
@@ -134,6 +137,33 @@ namespace DuckDBGeoparquet.Tests
                 new Uri(HttpProxySettings.DefaultS3TargetUrl));
 
             Assert.False(settings.IsConfigured);
+        }
+
+        [Fact]
+        public async Task MetadataRequests_UseTheProxyFromSettings()
+        {
+            // The server answers, so only a request that skips the unusable proxy could succeed.
+            using var server = new TcpListener(IPAddress.Loopback, 0);
+            server.Start();
+            _ = Task.Run(async () =>
+            {
+                using var connection = await server.AcceptTcpClientAsync();
+                await connection.GetStream().WriteAsync("HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok"u8.ToArray());
+            });
+            using var client = OvertureHttp.CreateClient(new AddinSettings { HttpProxy = "http://127.0.0.1:9" });
+            await Assert.ThrowsAsync<HttpRequestException>(() => client.GetStringAsync($"http://127.0.0.1:{((IPEndPoint)server.LocalEndpoint).Port}/"));
+        }
+
+        [Fact]
+        public void MetadataRequests_UseTheCredentialsFromSettings_AndWindowsProxyWhenBlank()
+        {
+            using var handler = OvertureHttp.CreateHandler(new AddinSettings { HttpProxy = "http://proxy.example:8080", HttpProxyUsername = "user", HttpProxyPassword = "secret" });
+            Assert.Equal(new Uri("http://proxy.example:8080/"), handler.Proxy.GetProxy(new Uri(OvertureReleaseDiscovery.CatalogUrl)));
+            Assert.Equal("user", ((NetworkCredential)handler.Proxy.Credentials).UserName);
+
+            using var blank = OvertureHttp.CreateHandler(new AddinSettings());
+            Assert.True(blank.UseProxy);
+            Assert.Null(blank.Proxy);
         }
 
         private sealed class FakeWebProxy : IWebProxy

@@ -652,7 +652,7 @@ namespace DuckDBGeoparquet.Views
                 var dataProcessor = Instance?._dataProcessor;
                 if (dataProcessor != null)
                     await dataProcessor.ApplySessionSettingsAsync();
-                ReleaseValidator.RefreshHttpClient();
+                OvertureHttp.Refresh();
             }
             catch (Exception ex)
             {

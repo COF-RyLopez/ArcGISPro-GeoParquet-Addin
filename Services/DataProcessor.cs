@@ -508,6 +508,10 @@ namespace DuckDBGeoparquet.Services
             return results;
         }
 
+        /// <summary>Runs work that needs the DuckDB connection in the job queue, like every other query.</summary>
+        public Task<T> RunWithConnectionAsync<T>(Func<DuckDBConnection, Task<T>> work, CancellationToken token = default)
+            => _duckDb.RunAsync(() => work(_connection), token);
+
         // Geocoding moved to GeocoderEngine (Phase 2c stage 2); these
         // wrappers preserve the public API for existing callers.
         public Task<List<GeocodeCandidate>> SearchAddressCandidatesAsync(string parquetGlobPath, string normalizedQuery, ExtentBounds extent = null, int maxResults = 25, CancellationToken cancellationToken = default)
