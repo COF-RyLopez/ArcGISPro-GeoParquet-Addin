@@ -13,7 +13,6 @@ namespace DuckDBGeoparquet.Models
         public static List<MapStylePack> StylePacks { get; } = new()
         {
             CreateOpenBasemapPack(),
-            CreateExperimentalPack(),
         };
 
         public static List<MapStyleDefinition> AllStyles { get; } = StylePacks
@@ -34,25 +33,6 @@ namespace DuckDBGeoparquet.Models
                     CreateStreetsStyle(),
                     CreateStreetsNightStyle(),
                     CreateLightGrayCanvasStyle(),
-                }
-            };
-
-            ApplyPackMetadata(pack);
-            return pack;
-        }
-
-        private static MapStylePack CreateExperimentalPack()
-        {
-            var pack = new MapStylePack
-            {
-                Id = "community_experimental",
-                DisplayName = "Community Experimental",
-                Description = "Artist-inspired and in-progress style experiments.",
-                Category = "Experimental",
-                IsExperimental = true,
-                Styles = new List<MapStyleDefinition>
-                {
-                    CreateNewAmsterdamStylxStyle(),
                 }
             };
 
@@ -370,62 +350,6 @@ namespace DuckDBGeoparquet.Models
                 RoadClassColors = roadClassColors,
                 RoadClassWidths = roadClassWidths,
             };
-        }
-
-        private static MapStyleDefinition CreateNewAmsterdamStylxStyle()
-        {
-            // Keep the existing Streets palette as a fallback when a style item cannot be resolved
-            // from the .stylx source.
-            var style = CreateStreetsStyle();
-            style.Id = "new_amsterdam_stylx";
-            style.DisplayName = "New Amsterdam";
-            style.Description = "Stylx-based cartography inspired by John Nelson's New Amsterdam style.";
-            style.ThumbnailResourceKey = "StyleThumb_NewAmsterdam";
-            style.ThumbnailUri = "pack://application:,,,/DuckDBGeoparquet;component/Images/Styles/streets_thumb.png";
-
-            style.UseStylxSymbols = true;
-            style.StylxPath = "NewAmsterdam.stylx";
-
-            style.StylxTypeGeometrySymbolKeys = new Dictionary<string, string>
-            {
-                { "place:point", "Place" },
-                // Force fallback to palette markers for ultra-dense point themes.
-                { "address:point", "" },
-                { "connector:point", "" },
-                { "infrastructure:point", "" },
-                { "land:point", "" },
-                { "division:point", "" },
-                { "division_boundary:line", "Boundary" },
-                // Performance safe mode: use palette fallback for dense polygon themes by default.
-                { "water:polygon", "" },
-                { "building:polygon", "" },
-                { "building_part:polygon", "" },
-                { "division_area:polygon", "" },
-                { "land_use:polygon", "" },
-                { "land_cover:polygon", "" },
-                { "bathymetry:polygon", "" },
-                { "land:polygon", "" },
-                { "infrastructure:polygon", "" },
-            };
-
-            style.StylxSegmentClassSymbolKeys = new Dictionary<string, string>();
-
-            // No default stylx symbol fallback; use stylx only for explicit type/geometry mappings above.
-            style.StylxDefaultPointSymbolKey = null;
-            style.StylxDefaultLineSymbolKey = null;
-            style.StylxDefaultPolygonSymbolKey = null;
-
-            // Tone down dense point layers in this theme.
-            style.AddressPointColor = "#6E6E6E";
-            style.AddressPointSize = 1.6;
-            style.ConnectorColor = "#6B6B6B";
-            style.ConnectorSize = 1.8;
-            style.PlaceDefaultColor = "#6E5842";
-            style.PlaceDefaultSize = 3.0;
-            style.LabelColor = "#6E5842";
-            style.DivisionLabelColor = "#6E5842";
-
-            return style;
         }
 
         private static void ApplyPackMetadata(MapStylePack pack)
