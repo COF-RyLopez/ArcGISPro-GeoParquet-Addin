@@ -24,12 +24,41 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 - DuckDB `httpfs` now applies `http_proxy`, `http_proxy_username`, and `http_proxy_password` so S3 and Overture reads work behind corporate proxies. The Windows system proxy is auto-detected for the Overture S3 URL (`WebRequest.GetSystemWebProxy` / WinHTTP); an optional manual proxy can be set under Add-in Settings. Proxy passwords are never written to logs.
 - `memory_limit` and `max_memory` are configurable in Add-in Settings (defaults remain `2GB` / `4GB`).
 
+### Changed (simpler GERSify pane)
+- **GERSify Your Data is now three steps and a Run button.** Pick your layer, confirm whether it holds places or address points, and check one sentence that says which fields will be matched. The pane suggests Places or Address points from the layer's fields (it used to always start on Addresses). All field mapping, folders, match strictness and previews are still there, under **Change fields** and **More options**, which start closed. Change fields opens by itself when a needed field can't be found.
+- **It says up front whether the Overture data is there.** If the project has no matching download, a button opens the Data Loader; the line updates when you come back to the pane.
+- **Shorter results.** Counts and the map review buttons (**Show Unmatched**, **Show Needs Review**, **Show All**) come first; CSV files and source tracing are under **Files and source records**. The log and the Trace Sources bridge settings are collapsed too.
+- Generate stable link IDs no longer stays on after switching from a layer that only has OBJECTID to one with a real ID field.
+
 ### Changed (ribbon and Data Loader simplification)
 - **One ribbon group per provider, no generic Download Data button.** The GeoParquet group and its Download Data button are gone; each provider's own button opens the Data Loader. The Overture Maps group shows Overture Maps large, with Overture Geocoder, GERSify and Create MFC as medium buttons. The Settings button has its own **Settings** group at the end of the tab. DAML ids of the remaining buttons are unchanged.
 - **Every ribbon button has its own icon.** New light and dark glyphs for Overture Geocoder, GERSify, Create MFC and NENA File GDB, drawn by `tools/icons/make_tool_icons.py`. The contract test's shared-icon allowlist is now empty.
-- **Storage section replaces the Cache tab.** Save options → Storage shows how much space downloads use and offers **Remove old downloads…**, which keeps each folder's current download, the newest download per provider, area and data set, and anything a project layer or saved `.mfc` uses, and lists what it will delete before asking. A download with any file still open in ArcGIS Pro is skipped whole, never half deleted. Pro's Parquet cache (3.6+) can be cleared from the same place. The old tab only showed Pro's cache and could not be reached from the wizard.
+- **Storage section replaces the Cache tab.** Save options → Storage shows how much space downloads use and offers **Remove old downloads…**, which keeps each folder's current download, the newest download per provider, area, filter and data set, anything a project layer or an `.mfc` made with the add-in uses, and downloads whose filter was not recorded (made before this version), and lists what it will delete before asking. A download with any file still open in ArcGIS Pro is skipped whole, never half deleted. If only its empty folders are still held after the files are deleted, the download counts as removed and the add-in clears those folders later. Pro's Parquet cache (3.6+) can be cleared from the same place. The old tab only showed Pro's cache and could not be reached from the wizard.
 - **One add-source form.** The Data Loader's Custom Sources section opens the ribbon's Add Data Source dialog instead of its own inline name and URL fields.
 - The Create MFC pane caption is now "Create MFC", matching its ribbon button.
+
+### Changed (simpler panes)
+- **Panes open beside Catalog.** The Data Loader, Overture Geocoder, GERSify Your Data and Create MFC now first appear as tabs in the same group as Pro's Catalog pane (`dockWith="esri_core_projectDockPane"`). The Data Loader used to dock on its own at the right edge, and the other three joined it there, which made a second column. Each tab has an icon. DAML ids are unchanged, so Pro keeps the saved position of a pane you have already opened; drag it onto the Catalog tabs once.
+- **Clicking a provider's button again keeps your choices.** It brings the Data Loader forward instead of clearing it. A different provider, or a finished download, still starts over.
+- **Data Loader: three questions and one button.** What do you want, where, and map style, then **Add to map**. One **Where?** list replaces six radio buttons, and only the chosen option's controls show. The filter, save options and custom sources sit in closed sections below; a filter that is still set shows as "(on)". A problem with the selected features now shows under the button, not only in the log.
+- **Map style is a list** starting with ArcGIS Pro default. Clear Selection is gone (pick the default), and so is Repair Symbology, which did the same as **Apply to layers already in the map**.
+- **Overture Geocoder** uses Pro's search box, says when the project has nothing to search and opens the Data Loader for you, and shows result buttons only when there are results. The locator controls are in a closed section.
+- **Create MFC** shows Add to Project, Open Folder and Copy Path once there is an MFC, and opens the log by itself only when something fails.
+- **Explanations moved into Pro's info buttons**, and each pane has Pro's **?** button (and F1), which opens that tool's section in the README.
+- Messages that still said "Overture Maps Data Loader" now say GeoParquet Data Loader.
+
+### Changed (works like the rest of ArcGIS Pro)
+- **Pro's own browse window for folders and geodatabases.** Every folder Browse button (Data Loader, GERSify, Create MFC) opens ArcGIS Pro's browse window, with the project's folders and databases, instead of the Windows folder picker. The file geodatabase one lists file geodatabases first and folders under its type list. Single files (addresses to geocode, a NENA GeoPackage) still use the Windows window.
+- **Command Search.** Clicking Pro's search box while the GeoParquet tab is active suggests the add-in's five main tools. Button tips now say what each one downloads, so searches such as "buildings", "geocode", "multifile" or "911" find them. The two area drawing tools, which only work from the Data Loader, are no longer listed.
+
+### Fixed
+- **The proxy in Settings now covers every web request.** Downloads used it, but the check for the newest Overture release and the data catalog went around it, so they failed behind a proxy that Windows doesn't know about.
+- **A clipped download is now recorded as clipped.** `snapshot.json` always said `whole_intersecting_features`, even with **Clip features to the area** ticked. It now says `clipped_to_area`, and the log says so too.
+
+### Changed (Geocoder)
+- **Geocode a file reads more and keeps everything.** CSV and text files, Excel sheets (`.xlsx`), and geodatabase, GeoPackage and dBASE tables, with no row limit. The result layer has every input row and column plus `geocode_` fields that say what was found and why. Only sure matches get a point; near misses are marked `Review` with a suggestion. This replaces the JSON review report.
+- **Addresses with a city, state or ZIP are found.** Downloads now keep Overture's city and state (`address_locality`, `address_region`), and matching understands abbreviations, units, and city, state and ZIP in one or several columns. Addresses without a city get it from Overture's city boundaries.
+- **One ArcGIS locator for addresses and places**, built with Esri's documented role fields. **Save locator…** saves a `.loc` copy or a `.gcpk` package. **Rebuild** is gone; **Build locator** always builds from the newest downloads.
 
 ### Added (developer tooling)
 - **Static ribbon and pane checks** (`AddinContractTests`, any OS): every DAML `className` has a class, every `refID` resolves, every button or tool is reachable, ribbon buttons have distinct captions and icons (current shared Overture icons are listed as known debt), keytips are unique, ribbon images ship in light and dark themes, and every XAML `Command` binding exists on its view model.
@@ -69,7 +98,7 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 - When bundled `spatial` and `httpfs` extensions are present, DuckDB never attempts a network `INSTALL`.
 - Blocked or offline S3/Overture reads show "Can't reach Overture S3. Check the proxy or network." instead of a raw DuckDB error.
 - Bumped DuckDB.NET.Data.Full from 1.5.3 to 1.5.6.1 (DuckDB engine v1.5.6; stays on the 1.5 line, not 2.0). CI and `Extensions/README.txt` now fetch bundled `spatial` and `httpfs` from `https://extensions.duckdb.org/v1.5.6/...`. Patch-line notes between 1.5.3 and 1.5.6 report no breaking changes to the add-in's SQL (`ST_*` spatial functions, `read_parquet`, `SET s3_region` / httpfs settings). The test project runs the same engine.
-- GERSify Trace Sources no longer falls back to a fixed Overture release, which stopped working once Overture deleted it. It uses the release your data was matched against, or the newest published release when that isn't known or the Release box is blank, and shows which one it used.
+- GERSify Trace Sources no longer falls back to a fixed Overture release, which stopped working once Overture deleted it. It uses the release your data was matched against, or the newest published release when that isn't known or the Release box is blank, and shows which one it used. The Trace Sources tab now shows that summary and the upstream links itself, instead of only the GERSify Your Data tab.
 - **Overture Maps Schema v2 Support**: Updated to support Overture Maps schema v2 (releases 2026-09-23 and later)
   - Place `categories` field renamed to `taxonomy` with structured `primary`, `hierarchy`, and `alternates` fields
   - Added support for new `basic_category` field in Places

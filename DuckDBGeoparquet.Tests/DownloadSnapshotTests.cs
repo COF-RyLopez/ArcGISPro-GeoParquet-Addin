@@ -37,6 +37,19 @@ namespace DuckDBGeoparquet.Tests
             File.SetLastWriteTimeUtc(Path.Combine(path, DownloadSnapshot.ManifestName), manifestTimeUtc);
             return path;
         }
+        [Theory]
+        [InlineData(false, "whole_intersecting_features")]
+        [InlineData(true, "clipped_to_area")]
+        public void Manifest_SaysWhetherFeaturesWereClipped(bool clipped, string expected)
+        {
+            using var snapshot = Create();
+            if (clipped)
+                snapshot.Manifest.GeometryPolicy = SnapshotManifest.ClippedFeatures;
+            Complete(snapshot);
+            string json = File.ReadAllText(Path.Combine(snapshot.Commit(), DownloadSnapshot.ManifestName));
+            Assert.Contains($"\"GeometryPolicy\": \"{expected}\"", json);
+        }
+
         private static bool HasPlaces(string folder) => Directory.Exists(Path.Combine(folder, "place"));
 
         [Fact]

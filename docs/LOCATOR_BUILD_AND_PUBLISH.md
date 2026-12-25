@@ -5,17 +5,19 @@ This guide describes how to build the hybrid Overture locator and publish it for
 ## Scope
 
 - Local hybrid search inside the add-in uses Overture `address` and `place` parquet data.
-- Locator build/rebuild is triggered from the geocoder dockpane.
+- The locator build is triggered from the geocoder dockpane.
 - Publishing supports:
   - ArcGIS Online/Portal locator package item updates.
   - ArcGIS Server geocode service publication (stand-alone server workflow).
 
 ## 1) Build the Hybrid Locator in ArcGIS Pro
 
-1. Load Overture `address` and `place` data with the add-in.
-2. Open **Overture ROI Geocoder** dockpane.
-3. Click **Build Locator** (or **Rebuild Locator**).
-4. Confirm status text reports locator readiness.
+1. Download Overture **Addresses** with the Data Loader, and **Places** if place names should be found too. They can come from different downloads.
+2. Open the **Overture Geocoder** pane and its **ArcGIS locator** section.
+3. Click **Build locator**. The text below the buttons says when it is ready, or what went wrong.
+4. Click **Save locator…** and save it as a package (`.gcpk`) for step 2 or as a locator (`.loc`) for step 3.
+
+The locator has two roles, Point Address and POI, in one `.loc`. `Services/LocatorInput.cs` holds the field mapping. If ArcGIS rejects the full mapping, the add-in builds with the core address fields only and says so. It never falls back to a locator that knows only street names.
 
 The add-in writes locator metadata to:
 
@@ -64,7 +66,7 @@ python ./.github/workflows/publish-geocode-server.py \
 
 - Hybrid search returns both **Address** and **Place** candidates.
 - Locator build succeeds after loading ROI data.
-- Rebuild succeeds after refreshing Overture data.
+- Building again after a new Overture download succeeds.
 - AGOL/Portal locator package upload updates the expected item.
 - ArcGIS Server publish script produces and uploads `.sd` successfully.
 

@@ -97,6 +97,12 @@ namespace DuckDBGeoparquet.Services
             string unitExpr = FirstExistingExpression(availableColumns, "unit", "address_unit", "suite");
             string localityExpr = FirstExistingExpression(availableColumns, "postal_city", "city", "locality", "district", "admin2", "subregion");
             string regionExpr = FirstExistingExpression(availableColumns, "region", "state", "province", "admin1");
+            if (string.Equals(sourceType, "Address", StringComparison.OrdinalIgnoreCase))
+            {
+                // postal_city exists but is empty in most of the US; the derived columns hold the city and state.
+                if (availableColumns.Contains("address_locality")) localityExpr = $"coalesce(nullif({localityExpr}, ''), address_locality)";
+                if (availableColumns.Contains("address_region")) regionExpr = $"coalesce(nullif({regionExpr}, ''), address_region)";
+            }
             string postalExpr = FirstExistingExpression(availableColumns, "postcode", "postal_code", "zip");
             string countryExpr = FirstExistingExpression(availableColumns, "country", "country_code");
             // Overture 'names' struct: casting the whole struct produced JSON-ish display labels — use the primary member.

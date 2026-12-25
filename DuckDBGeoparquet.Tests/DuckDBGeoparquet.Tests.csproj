@@ -10,16 +10,22 @@
 		     installed. Anything linked here must stay free of ArcGIS types. -->
 		<Compile Include="..\Services\OvertureHttp.cs" Link="Linked\OvertureHttp.cs" />
 		<Compile Include="..\Services\OvertureReleaseDiscovery.cs" Link="Linked\OvertureReleaseDiscovery.cs" />
-		<Compile Include="..\Services\GeocodeFileParser.cs" Link="Linked\GeocodeFileParser.cs" />
 		<Compile Include="..\Services\SnapshotLayerPlan.cs" Link="Linked\SnapshotLayerPlan.cs" />
+		<Compile Include="..\Services\AddressText.cs" Link="Linked\AddressText.cs" />
+		<Compile Include="..\Services\AddressMatcher.cs" Link="Linked\AddressMatcher.cs" />
+		<Compile Include="..\Services\OvertureAddressSource.cs" Link="Linked\OvertureAddressSource.cs" />
+		<Compile Include="..\Services\GeocodeInputTable.cs" Link="Linked\GeocodeInputTable.cs" />
+		<Compile Include="..\Services\GeocodeFileReader.cs" Link="Linked\GeocodeFileReader.cs" />
+		<Compile Include="..\Services\LocatorInput.cs" Link="Linked\LocatorInput.cs" />
+		<Compile Include="..\Services\GeocodeOutput.cs" Link="Linked\GeocodeOutput.cs" />
 		<Compile Include="..\Services\GeocoderEngine.cs" Link="Linked\GeocoderEngine.cs" />
-		<Compile Include="..\Services\GeocodeAcceptance.cs" Link="Linked\GeocodeAcceptance.cs" />
 		<Compile Include="..\Services\OvertureCatalog.cs" Link="Linked\OvertureCatalog.cs" />
 		<Compile Include="..\Services\GeographicBounds.cs" Link="Linked\GeographicBounds.cs" />
 		<Compile Include="..\Services\DuckDBJobQueue.cs" Link="Linked\DuckDBJobQueue.cs" />
 		<Compile Include="..\Services\DuckDBManager.cs" Link="Linked\DuckDBManager.cs" />
 		<Compile Include="..\Services\DownloadSnapshot.cs" Link="Linked\DownloadSnapshot.cs" />
 		<Compile Include="..\Services\DownloadStorage.cs" Link="Linked\DownloadStorage.cs" />
+		<Compile Include="..\Services\MfcReferenceStore.cs" Link="Linked\MfcReferenceStore.cs" />
 		<Compile Include="..\Models\DatasetLoadResult.cs" Link="Linked\DatasetLoadResult.cs" />
 		<Compile Include="..\Models\GeocodeCandidate.cs" Link="Linked\GeocodeCandidate.cs" />
 		<Compile Include="..\Models\ExtentBounds.cs" Link="Linked\ExtentBounds.cs" />
@@ -31,16 +37,18 @@
 		<Compile Include="..\Services\GeocodeResultLabels.cs" Link="Linked\GeocodeResultLabels.cs" />
 		<Compile Include="..\Services\ArcGisNameSanitizer.cs" Link="Linked\ArcGisNameSanitizer.cs" />
 		<Compile Include="..\Services\FileGeodatabaseOutput.cs" Link="Linked\FileGeodatabaseOutput.cs" />
+		<Compile Include="..\Services\BrowseLocation.cs" Link="Linked\BrowseLocation.cs" />
+		<Compile Include="..\Services\CommandSearchSuggestions.cs" Link="Linked\CommandSearchSuggestions.cs" />
 		<Compile Include="..\Services\FileGeodatabaseExporter.cs" Link="Linked\FileGeodatabaseExporter.cs" />
 		<Compile Include="..\Services\IGeoprocessingRunner.cs" Link="Linked\IGeoprocessingRunner.cs" />
 		<Compile Include="..\Services\NenaGdbBuilder.cs" Link="Linked\NenaGdbBuilder.cs" />
 		<Compile Include="..\Services\NenaRecipe.cs" Link="Linked\NenaRecipe.cs" />
 		<Compile Include="..\Services\NenaRecipeRunner.cs" Link="Linked\NenaRecipeRunner.cs" />
 		<Compile Include="..\Services\ArcGisFeatureReader.cs" Link="Linked\ArcGisFeatureReader.cs" />
-		<Compile Include="..\Services\GeocodeFileQueryBuilder.cs" Link="Linked\GeocodeFileQueryBuilder.cs" />
 		<Compile Include="..\Services\GeocodeTextNormalizer.cs" Link="Linked\GeocodeTextNormalizer.cs" />
 		<Compile Include="..\Services\GersSql.cs" Link="Linked\GersSql.cs" />
 		<Compile Include="..\Services\GersifyRecordIdPolicy.cs" Link="Linked\GersifyRecordIdPolicy.cs" />
+		<Compile Include="..\Services\GersifySetupGuide.cs" Link="Linked\GersifySetupGuide.cs" />
 		<Compile Include="..\Services\GersifyMapReviewSql.cs" Link="Linked\GersifyMapReviewSql.cs" />
 		<Compile Include="..\Services\GersifyOutputPaths.cs" Link="Linked\GersifyOutputPaths.cs" />
 		<Compile Include="..\Services\GersSourceEditResolver.cs" Link="Linked\GersSourceEditResolver.cs" />

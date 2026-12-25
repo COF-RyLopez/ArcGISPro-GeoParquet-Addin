@@ -3,6 +3,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
@@ -10,13 +12,33 @@ namespace DuckDBGeoparquet.Services
 {
     public sealed record SnapshotManifest
     {
+        /// <summary>Features that touch the area are kept whole.</summary>
+        public const string WholeFeatures = "whole_intersecting_features";
+        /// <summary>Lines and polygons are cut at the edge of the drawn or selected area.</summary>
+        public const string ClippedFeatures = "clipped_to_area";
+
         public int FormatVersion { get; init; } = 1;
         public string Release { get; init; }
         public DateTime CreatedUtc { get; init; } = DateTime.UtcNow;
         public ExtentBounds Area { get; init; }
-        public string GeometryPolicy { get; init; } = "whole_intersecting_features";
+        public string GeometryPolicy { get; set; } = WholeFeatures;
         public string EngineVersion { get; set; }
         public string Compression { get; init; }
+
+        // What was asked for besides the area box. ClipToArea is null in downloads made
+        // before these were recorded, so nothing can claim those repeat another download.
+        public string AttributeFilter { get; set; }
+        public string AreaPolygonSha256 { get; set; }
+        public bool? ClipToArea { get; set; }
+
+        public void RecordSelection(string attributeFilter, string areaPolygonWkt, bool clipToArea)
+        {
+            AttributeFilter = string.IsNullOrWhiteSpace(attributeFilter) ? null : attributeFilter;
+            AreaPolygonSha256 = string.IsNullOrWhiteSpace(areaPolygonWkt) ? null
+                : Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(areaPolygonWkt)));
+            ClipToArea = clipToArea;
+        }
+
         public List<DatasetLoadResult> Datasets { get; init; } = new();
     }
 

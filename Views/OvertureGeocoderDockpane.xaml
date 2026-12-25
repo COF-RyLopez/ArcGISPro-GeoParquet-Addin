@@ -4,6 +4,7 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:extensions="clr-namespace:ArcGIS.Desktop.Extensions;assembly=ArcGIS.Desktop.Extensions"
+             xmlns:ui="clr-namespace:ArcGIS.Desktop.Framework.Controls;assembly=ArcGIS.Desktop.Framework"
              xmlns:local="clr-namespace:DuckDBGeoparquet.Views"
              mc:Ignorable="d"
              d:DesignHeight="500"
@@ -26,146 +27,118 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <Border Grid.Row="0"
-                BorderBrush="{DynamicResource Esri_BorderBrush}"
-                BorderThickness="1"
-                CornerRadius="2"
-                Padding="8"
-                Margin="0,0,0,10">
-            <StackPanel>
-                <TextBlock Text="How to use this geocoder"
-                           FontWeight="SemiBold"
-                           Margin="0,0,0,4"/>
-                <TextBlock Text="1) Open Overture Maps Data Loader and load at least Addresses and Places."
-                           TextWrapping="Wrap"
-                           Foreground="{DynamicResource Esri_TextStyleSubduedBrush}"/>
-                <TextBlock Text="2) Search covers the loaded Overture datasets, not just the current map view."
-                           TextWrapping="Wrap"
-                           Foreground="{DynamicResource Esri_TextStyleSubduedBrush}"/>
-                <TextBlock Text="3) Select one or more candidates to zoom or add selected results to the map."
-                           TextWrapping="Wrap"
-                           Foreground="{DynamicResource Esri_TextStyleSubduedBrush}"/>
-            </StackPanel>
-        </Border>
-
-        <Grid Grid.Row="1" Margin="0,0,0,10">
+        <Grid Grid.Row="0" Margin="0,0,0,8">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
-            <TextBox Grid.Column="0"
-                     Margin="0,0,8,0"
-                     Text="{Binding SearchQuery, UpdateSourceTrigger=PropertyChanged}"
-                     KeyDown="SearchTextBox_KeyDown" />
-            <Button Grid.Column="1"
-                    Content="Search"
-                    Width="80"
-                    Command="{Binding SearchAddressCommand}"
-                    Style="{DynamicResource Esri_Button}" />
+            <ui:SearchTextBox InfoText="Address or place"
+                              Text="{Binding SearchQuery, UpdateSourceTrigger=PropertyChanged}"
+                              SearchMode="Manual"
+                              Search="SearchTextBox_Search"
+                              AutomationProperties.Name="Address or place"/>
+            <ui:InfoButton Grid.Column="1"
+                           Header="Overture Geocoder"
+                           Description="Type an address or place name and press Enter. The search covers your newest download of Overture addresses and of places in this project, not only the current map view. Click a result to zoom to it. Select several with Ctrl."
+                           VerticalAlignment="Center"
+                           Margin="6,0,0,0"/>
         </Grid>
 
-        <Border Grid.Row="2"
-                BorderBrush="{DynamicResource Esri_BorderBrush}"
-                BorderThickness="1"
-                CornerRadius="2"
-                Padding="8"
-                Margin="0,0,0,10">
-            <StackPanel>
-                <CheckBox Content="Prefer ArcGIS Locator search when available"
-                          IsChecked="{Binding UseLocatorSearch}"
-                          Margin="0,0,0,6"/>
-                <StackPanel Orientation="Horizontal">
-                    <Button Content="Build Locator"
-                            Width="100"
-                            Command="{Binding BuildLocatorCommand}"
-                            Style="{DynamicResource Esri_Button}" />
-                    <Button Content="Rebuild Locator"
-                            Width="110"
-                            Margin="8,0,0,0"
-                            Command="{Binding RebuildLocatorCommand}"
-                            Style="{DynamicResource Esri_Button}" />
-                    <Button Content="Refresh Status"
-                            Width="105"
-                            Margin="8,0,0,0"
-                            Command="{Binding RefreshLocatorStatusCommand}"
-                            Style="{DynamicResource Esri_Button}" />
-                </StackPanel>
-                <TextBlock Margin="0,6,0,0"
-                           Text="{Binding LocatorStatusText}"
-                           TextWrapping="Wrap"
-                           Foreground="{DynamicResource Esri_TextStyleSubduedBrush}"/>
-            </StackPanel>
-        </Border>
+        <StackPanel Grid.Row="1" Margin="0,0,0,8" Visibility="{Binding NeedsOvertureDownload, Converter={StaticResource BooleanToVisibilityConverter}}">
+            <TextBlock Text="Download Overture Addresses and Places for your area first. Then search them here."
+                       TextWrapping="Wrap"
+                       Margin="0,0,0,6"/>
+            <Button Content="Download Overture data…"
+                    HorizontalAlignment="Left"
+                    Command="{Binding OpenDataLoaderCommand}"
+                    Style="{DynamicResource Esri_Button}"
+                    ToolTip="Opens the GeoParquet Data Loader with the Overture themes."/>
+        </StackPanel>
 
-        <Border Grid.Row="3"
-                BorderBrush="{DynamicResource Esri_BorderBrush}"
-                BorderThickness="1"
-                CornerRadius="2"
-                Padding="8">
-            <Grid>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="*"/>
-                    <RowDefinition Height="Auto"/>
-                </Grid.RowDefinitions>
-                <ListBox x:Name="ResultsListBox"
-                         Grid.Row="0"
-                         ItemsSource="{Binding Results}"
-                         SelectedItem="{Binding SelectedCandidate, Mode=TwoWay}"
-                         SelectionMode="Extended"
-                         SelectionChanged="ResultsListBox_SelectionChanged">
-                    <ListBox.ItemTemplate>
-                        <DataTemplate>
-                            <StackPanel Margin="0,2,0,4">
-                                <TextBlock Text="{Binding DisplayLabel}"
-                                           TextWrapping="Wrap"
-                                           FontWeight="SemiBold"/>
-                                <TextBlock Text="{Binding MatchSummary, StringFormat='Match: {0}'}"
-                                           Foreground="{DynamicResource Esri_TextStyleSubduedBrush}"/>
-                                <TextBlock Text="{Binding SourceType, StringFormat='Source: {0}'}"
-                                           Foreground="{DynamicResource Esri_TextStyleSubduedBrush}"/>
-                                <TextBlock Text="{Binding ConfidenceSummary, StringFormat='Confidence: {0}'}"
-                                           Foreground="{DynamicResource Esri_TextStyleSubduedBrush}"/>
-                            </StackPanel>
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
-                </ListBox>
-                <TextBlock Grid.Row="1"
-                           Margin="0,8,0,0"
-                           Text="No candidates yet. Search for an address to start."
-                           Visibility="{Binding IsResultListEmpty, Converter={StaticResource BooleanToVisibilityConverter}}"
-                           Foreground="{DynamicResource Esri_TextStyleSubduedBrush}"/>
-            </Grid>
-        </Border>
+        <TextBlock Grid.Row="2"
+                   Margin="0,0,0,8"
+                   Text="{Binding StatusText}"
+                   TextWrapping="Wrap"
+                   Foreground="{DynamicResource Esri_TextStyleSubduedBrush}"/>
 
-        <StackPanel Grid.Row="4" Margin="0,10,0,0">
-            <StackPanel Orientation="Horizontal">
-                <Button Content="Zoom To Selected"
-                        Width="130"
+        <ListBox x:Name="ResultsListBox"
+                 Grid.Row="3"
+                 Visibility="{Binding HasResults, Converter={StaticResource BooleanToVisibilityConverter}}"
+                 ItemsSource="{Binding Results}"
+                 SelectedItem="{Binding SelectedCandidate, Mode=TwoWay}"
+                 SelectionMode="Extended"
+                 SelectionChanged="ResultsListBox_SelectionChanged">
+            <ListBox.ItemTemplate>
+                <DataTemplate>
+                    <StackPanel Margin="0,2,0,4">
+                        <TextBlock Text="{Binding DisplayLabel}"
+                                   TextWrapping="Wrap"
+                                   FontWeight="SemiBold"/>
+                        <TextBlock Text="{Binding MatchSummary, StringFormat='Match: {0}'}"
+                                   Foreground="{DynamicResource Esri_TextStyleSubduedBrush}"/>
+                        <TextBlock Text="{Binding SourceType, StringFormat='Source: {0}'}"
+                                   Foreground="{DynamicResource Esri_TextStyleSubduedBrush}"/>
+                        <TextBlock Text="{Binding ConfidenceSummary, StringFormat='Confidence: {0}'}"
+                                   Foreground="{DynamicResource Esri_TextStyleSubduedBrush}"/>
+                    </StackPanel>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+
+        <StackPanel Grid.Row="4" Margin="0,8,0,0">
+            <WrapPanel Visibility="{Binding HasResults, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <Button Content="Zoom to selected"
+                        Margin="0,0,6,6"
                         Command="{Binding ZoomToSelectedCommand}"
                         Style="{DynamicResource Esri_Button}" />
-                <Button Content="Clear Results"
-                        Width="110"
-                        Margin="8,0,0,0"
-                        Command="{Binding ClearResultsCommand}"
-                        Style="{DynamicResource Esri_Button}" />
-            </StackPanel>
-            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                <Button Content="Add Results to Map"
-                        Width="130"
+                <Button Content="Add results to map"
+                        Margin="0,0,6,6"
                         Command="{Binding AddResultsToMapCommand}"
                         Style="{DynamicResource Esri_Button}"
-                        ToolTip="Save selected results, or all results if none are selected, as a point feature class in the project geodatabase and add it to the map"/>
-                <Button Content="Geocode File..."
-                        Width="110"
-                        Margin="8,0,0,0"
-                        Command="{Binding GeocodeFileCommand}"
-                        ToolTip="Geocode a delimited text file of addresses (auto-detects common address columns such as address, city, state, and ZIP) and add the matches to the map"
+                        ToolTip="Saves the selected results, or all of them if none are selected, as a point layer in the project geodatabase."/>
+                <Button Content="Clear results"
+                        Margin="0,0,0,6"
+                        Command="{Binding ClearResultsCommand}"
                         Style="{DynamicResource Esri_Button}" />
-            </StackPanel>
-            <TextBlock Margin="0,8,0,0"
-                       Text="{Binding StatusText}"
-                       TextWrapping="Wrap"
-                       Foreground="{DynamicResource Esri_TextStyleSubduedBrush}"/>
+            </WrapPanel>
+            <Button Content="Geocode a file…"
+                    HorizontalAlignment="Left"
+                    Margin="0,0,0,8"
+                    Command="{Binding GeocodeFileCommand}"
+                    ToolTip="Finds every address in a CSV or text file, an Excel sheet (.xlsx) or a geodatabase table, and adds the whole table to the map. Uses columns named address, city, state and ZIP."
+                    Style="{DynamicResource Esri_Button}" />
+            <Expander Header="ArcGIS locator" IsExpanded="False" Style="{DynamicResource Esri_Expander}">
+                <StackPanel Margin="4,8,4,4">
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                        <CheckBox Content="Use the locator when it is ready"
+                                  IsChecked="{Binding UseLocatorSearch}"
+                                  VerticalAlignment="Center"/>
+                        <ui:InfoButton Header="Locator"
+                                       Description="An ArcGIS locator built from your downloaded addresses and places. Use it here, in Pro's Locate pane and in Pro's geocoding tools, or save a copy for other projects. Build it again after you download new data. Without it, search still works on the downloaded files."
+                                       VerticalAlignment="Center"
+                                       Margin="6,0,0,0"/>
+                    </StackPanel>
+                    <WrapPanel>
+                        <Button Content="Build locator"
+                                Margin="0,0,6,6"
+                                Command="{Binding BuildLocatorCommand}"
+                                Style="{DynamicResource Esri_Button}"
+                                ToolTip="Builds the locator from your newest downloads, replacing the one built before."/>
+                        <Button Content="Save locator…"
+                                Margin="0,0,6,6"
+                                Command="{Binding SaveLocatorCommand}"
+                                Style="{DynamicResource Esri_Button}"
+                                ToolTip="Saves a copy (.loc) to use in any project, or a package (.gcpk) to share."/>
+                        <Button Content="Refresh status"
+                                Margin="0,0,0,6"
+                                Command="{Binding RefreshLocatorStatusCommand}"
+                                Style="{DynamicResource Esri_Button}" />
+                    </WrapPanel>
+                    <TextBlock Text="{Binding LocatorStatusText}"
+                               TextWrapping="Wrap"
+                               Foreground="{DynamicResource Esri_TextStyleSubduedBrush}"/>
+                </StackPanel>
+            </Expander>
         </StackPanel>
     </Grid>
 </UserControl>

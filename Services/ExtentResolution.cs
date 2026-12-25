@@ -1,3 +1,6 @@
+using System.Collections.Generic;
+using System.Linq;
+
 namespace DuckDBGeoparquet.Services
 {
     /// <summary>Which configured source a data load takes its extent from.</summary>
@@ -10,6 +13,22 @@ namespace DuckDBGeoparquet.Services
         Layer,
         Polygon,
         SelectedFeature
+    }
+
+    /// <summary>One entry in the Data Loader's "Where?" list.</summary>
+    public sealed record AreaOption(ExtentSource Source, string Label)
+    {
+        public static IReadOnlyList<AreaOption> All { get; } =
+        [
+            new(ExtentSource.Map, "Current map view"),
+            new(ExtentSource.Custom, "Rectangle I draw"),
+            new(ExtentSource.Polygon, "Polygon I draw"),
+            new(ExtentSource.SelectedFeature, "Selected features"),
+            new(ExtentSource.Layer, "Extent of a layer"),
+            new(ExtentSource.Typed, "Coordinates I type")
+        ];
+
+        public static AreaOption For(ExtentSource source) => All.First(option => option.Source == source);
     }
 
     /// <summary>
@@ -26,9 +45,9 @@ namespace DuckDBGeoparquet.Services
 
         /// <summary>
         /// Mirrors the ViewModel's precedence: each AOI option counts only when
-        /// its radio is on and its prerequisite exists (an active map, a drawn
+        /// it is the chosen one and its prerequisite exists (an active map, a drawn
         /// rectangle, a parseable typed bbox, a chosen layer, a drawn polygon).
-        /// The radio buttons are mutually exclusive in the UI, so at most one
+        /// The options are mutually exclusive in the UI, so at most one
         /// use* flag is true; the ordering here is just a stable tie-break.
         /// </summary>
         public static ExtentSource ChooseSource(

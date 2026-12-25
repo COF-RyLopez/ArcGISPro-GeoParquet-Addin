@@ -1,6 +1,6 @@
 using System.Linq;
+using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Input;
 using DuckDBGeoparquet.Models;
 
 namespace DuckDBGeoparquet.Views
@@ -21,15 +21,15 @@ namespace DuckDBGeoparquet.Views
             }
         }
 
-        private void SearchTextBox_KeyDown(object sender, KeyEventArgs e)
+        /// <summary>Pro's search box raises this on Enter and on its magnifier.</summary>
+        private void SearchTextBox_Search(object sender, RoutedEventArgs e)
         {
-            if (e.Key == Key.Return &&
-                DataContext is OvertureGeocoderDockpaneViewModel viewModel &&
-                viewModel.SearchAddressCommand.CanExecute(null))
-            {
+            if (DataContext is not OvertureGeocoderDockpaneViewModel viewModel)
+                return;
+            if (sender is TextBox box)
+                viewModel.SearchQuery = box.Text;
+            if (viewModel.SearchAddressCommand.CanExecute(null))
                 viewModel.SearchAddressCommand.Execute(null);
-                e.Handled = true;
-            }
         }
     }
 }

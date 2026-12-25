@@ -108,21 +108,23 @@ namespace DuckDBGeoparquet.Views
                 if (SetProperty(ref _selectedTabIndex, value))
                 {
                     UpdateNavigation();
-                    NotifyPropertyChanged(nameof(IsSelectDataTab));
+                    NotifyPropertyChanged(nameof(IsFooterVisible));
                 }
             }
         }
 
-        public bool IsSelectDataTab => SelectedTabIndex == (int)WizardTab.SelectData;
+        /// <summary>Select Data has its own Add to map button, so the footer shows
+        /// there only while something is running and can be cancelled.</summary>
+        public bool IsFooterVisible => SelectedTabIndex != (int)WizardTab.SelectData || IsWorking;
 
-        private string _nextButtonText = "Preview >";
+        private string _nextButtonText = "Add to map";
         public string NextButtonText
         {
             get => _nextButtonText;
             set => SetProperty(ref _nextButtonText, value);
         }
 
-        private bool _isNextButtonVisible = true;
+        private bool _isNextButtonVisible = false;
         public bool IsNextButtonVisible
         {
             get => _isNextButtonVisible;
@@ -142,13 +144,12 @@ namespace DuckDBGeoparquet.Views
             {
                 case WizardTab.SelectData:
                     IsBackButtonVisible = false;
-                    IsNextButtonVisible = true;
-                    NextButtonText = "Preview >";
+                    IsNextButtonVisible = false;
                     break;
                 case WizardTab.Preview:
                     IsBackButtonVisible = true;
                     IsNextButtonVisible = true;
-                    NextButtonText = "Download Data";
+                    NextButtonText = "Add to map";
                     break;
                 case WizardTab.Status:
                     IsBackButtonVisible = false;
@@ -199,7 +200,7 @@ namespace DuckDBGeoparquet.Views
         }
 
         /// <summary>
-        /// Keeps the six AOI radio options mutually exclusive. Setting a flag
+        /// Keeps the six area options mutually exclusive. Setting a flag
         /// to false never cascades (each setter only clears others on true), so
         /// this cannot recurse.
         /// </summary>
@@ -218,7 +219,44 @@ namespace DuckDBGeoparquet.Views
             (SetCustomExtentCommand as RelayCommand)?.RaiseCanExecuteChanged();
             (DrawPolygonCommand as RelayCommand)?.RaiseCanExecuteChanged();
             (UseSelectedFeaturesCommand as RelayCommand)?.RaiseCanExecuteChanged();
+            NotifyPropertyChanged(nameof(SelectedAreaOption));
+            NotifyPropertyChanged(nameof(FilterSectionHeader));
         }
+
+        public IReadOnlyList<AreaOption> AreaOptions => AreaOption.All;
+
+        /// <summary>The "Where?" list's choice, kept in the Use*Extent flags the
+        /// download reads.</summary>
+        public AreaOption SelectedAreaOption
+        {
+            get => AreaOption.For(
+                UseCustomExtent ? ExtentSource.Custom
+                : UseTypedExtent ? ExtentSource.Typed
+                : UseLayerExtent ? ExtentSource.Layer
+                : UsePolygonExtent ? ExtentSource.Polygon
+                : UseSelectedFeatureExtent ? ExtentSource.SelectedFeature
+                : ExtentSource.Map);
+            set
+            {
+                if (value == null || value == SelectedAreaOption) return;
+                switch (value.Source)
+                {
+                    case ExtentSource.Map: UseCurrentMapExtent = true; break;
+                    case ExtentSource.Custom: UseCustomExtent = true; break;
+                    case ExtentSource.Typed: UseTypedExtent = true; break;
+                    case ExtentSource.Layer: UseLayerExtent = true; break;
+                    case ExtentSource.Polygon: UsePolygonExtent = true; break;
+                    case ExtentSource.SelectedFeature: UseSelectedFeatureExtent = true; break;
+                }
+            }
+        }
+
+        /// <summary>The filter stays set between downloads, so the closed section
+        /// says when it will change what is downloaded.</summary>
+        public string FilterSectionHeader =>
+            !string.IsNullOrWhiteSpace(AttributeFilter) || (ClipToAoiPolygon && IsPolygonAoiMode)
+                ? "Filter and clip (on)"
+                : "Filter and clip";
 
         private string _attributeFilter = "";
         /// <summary>Optional WHERE-clause fragment applied to downloads and
@@ -227,7 +265,7 @@ namespace DuckDBGeoparquet.Views
         public string AttributeFilter
         {
             get => _attributeFilter;
-            set => SetProperty(ref _attributeFilter, value);
+            set { if (SetProperty(ref _attributeFilter, value)) NotifyPropertyChanged(nameof(FilterSectionHeader)); }
         }
 
         private bool _useCustomExtent = false;
@@ -357,7 +395,7 @@ namespace DuckDBGeoparquet.Views
         public bool ClipToAoiPolygon
         {
             get => _clipToAoiPolygon;
-            set => SetProperty(ref _clipToAoiPolygon, value);
+            set { if (SetProperty(ref _clipToAoiPolygon, value)) NotifyPropertyChanged(nameof(FilterSectionHeader)); }
         }
 
         private bool _hasAoiPolygon;
@@ -455,13 +493,6 @@ namespace DuckDBGeoparquet.Views
         {
             get => _customExtentDisplay;
             set => SetProperty(ref _customExtentDisplay, value);
-        }
-
-        private string _themeDescription = "Select a theme to see description";
-        public string ThemeDescription
-        {
-            get => _themeDescription;
-            set => SetProperty(ref _themeDescription, value);
         }
 
         private string _estimatedFeatures = "--";
@@ -621,7 +652,7 @@ namespace DuckDBGeoparquet.Views
                 var dataProcessor = Instance?._dataProcessor;
                 if (dataProcessor != null)
                     await dataProcessor.ApplySessionSettingsAsync();
-                ReleaseValidator.RefreshHttpClient();
+                OvertureHttp.Refresh();
             }
             catch (Exception ex)
             {
@@ -630,7 +661,25 @@ namespace DuckDBGeoparquet.Views
         }
 
         // Map purpose / cartography properties
-        public List<CartographicProfile> AvailableCartographicProfiles { get; } = CartographicProfileCatalog.AllProfiles;
+        private static readonly CartographicProfile ProDefaultStyle = new()
+        {
+            DisplayName = "ArcGIS Pro default",
+            Description = "Leaves new layers with ArcGIS Pro's own symbols."
+        };
+
+        /// <summary>The "Map style" list: Pro's default first, then every map purpose.</summary>
+        public List<CartographicProfile> MapStyleOptions { get; } = [ProDefaultStyle, .. CartographicProfileCatalog.AllProfiles];
+
+        /// <summary>The list's choice; the default entry means no profile.</summary>
+        public CartographicProfile SelectedMapStyleOption
+        {
+            get => SelectedCartographicProfile ?? ProDefaultStyle;
+            set
+            {
+                if (value != null)
+                    SelectedCartographicProfile = value == ProDefaultStyle ? null : value;
+            }
+        }
 
         private CartographicProfile _selectedCartographicProfile;
         /// <summary>
@@ -644,50 +693,14 @@ namespace DuckDBGeoparquet.Views
                 if (_selectedCartographicProfile == value) return;
                 SetProperty(ref _selectedCartographicProfile, value);
                 NotifyPropertyChanged(nameof(IsMapStyleSelected));
-                NotifyPropertyChanged(nameof(SelectedMapStyleDescription));
-                NotifyPropertyChanged(nameof(SelectedMapStyleCaption));
-                (ClearMapStyleCommand as RelayCommand)?.RaiseCanExecuteChanged();
+                NotifyPropertyChanged(nameof(SelectedMapStyleOption));
                 (ApplyMapStyleCommand as RelayCommand)?.RaiseCanExecuteChanged();
-                (RepairMapSymbologyCommand as RelayCommand)?.RaiseCanExecuteChanged();
             }
         }
 
         public bool IsMapStyleSelected => _selectedCartographicProfile != null;
-        public string SelectedMapStyleDescription
-        {
-            get
-            {
-                if (_selectedCartographicProfile == null)
-                    return "No map purpose selected. Layers will use default ArcGIS Pro symbology.";
 
-                return _selectedCartographicProfile.Description;
-            }
-        }
-
-        public string SelectedMapStyleCaption
-        {
-            get
-            {
-                if (_selectedCartographicProfile == null)
-                    return "Tip: Choose a map purpose when you want Overture layers styled around a specific cartographic focus.";
-
-                string baseStyleName = MapStyleCatalog.AllStyles
-                    .FirstOrDefault(style => string.Equals(style.Id, _selectedCartographicProfile.BaseStyleId, StringComparison.OrdinalIgnoreCase))
-                    ?.DisplayName
-                    ?? _selectedCartographicProfile.BaseStyleId
-                    ?? "Default";
-
-                string category = string.IsNullOrWhiteSpace(_selectedCartographicProfile.Category)
-                    ? "Purpose"
-                    : _selectedCartographicProfile.Category;
-
-                return $"Purpose: {category}. Foundation: {baseStyleName}.";
-            }
-        }
-
-        public ICommand ClearMapStyleCommand { get; private set; }
         public ICommand ApplyMapStyleCommand { get; private set; }
-        public ICommand RepairMapSymbologyCommand { get; private set; }
 
         private async Task ApplyMapStyleToExistingLayersAsync()
         {
@@ -719,45 +732,6 @@ namespace DuckDBGeoparquet.Views
             });
 
             AddToLog($"Map purpose applied to {applied} layer(s). {skipped} layer(s) unchanged (non-Overture or unrecognized).");
-        }
-
-        private async Task RepairMapSymbologyAsync()
-        {
-            var mapView = ActiveMapResolver.GetMapView();
-            if (mapView == null)
-            {
-                AddToLog("No active map view. Open a map first.");
-                return;
-            }
-
-            var profile = SelectedCartographicProfile
-                          ?? CartographicProfileCatalog.GetById("analyst_canvas")
-                          ?? AvailableCartographicProfiles.FirstOrDefault();
-
-            if (profile == null)
-            {
-                AddToLog("No map purposes are available to repair symbology.");
-                return;
-            }
-
-            AddToLog($"Repairing map symbology with '{profile.DisplayName}' map purpose...");
-
-            int applied = 0;
-            int skipped = 0;
-
-            await QueuedTask.Run(() =>
-            {
-                var map = mapView.Map;
-                foreach (var layer in map.GetLayersAsFlattenedList().OfType<FeatureLayer>())
-                {
-                    if (CartographyService.ApplyStyleToExistingLayer(layer, profile))
-                        applied++;
-                    else
-                        skipped++;
-                }
-            });
-
-            AddToLog($"Symbology repair complete. Applied to {applied} layer(s). {skipped} layer(s) unchanged.");
         }
 
         /// <summary>Saved map view extent (map's SR) before adding layers; restored after add to prevent zoom-out.</summary>
