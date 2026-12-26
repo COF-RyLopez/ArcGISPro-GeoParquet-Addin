@@ -54,6 +54,7 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 - **The bundled `NewAmsterdam.stylx` and its hidden `New Amsterdam` style.** We could not confirm the right to redistribute that file, and no Map style option used it. The four Map style choices are unchanged: their symbols are built in code when a layer is styled, so the add-in no longer ships any ArcGIS style file. A test keeps it that way.
 
 ### Fixed
+- **Local builds no longer package files the project has dropped.** Leftovers from an earlier build in the same folder, such as `NewAmsterdam.stylx`, stayed in the `.esriAddInX`.
 - **The proxy in Settings now covers every web request.** Downloads used it, but the check for the newest Overture release and the data catalog went around it, so they failed behind a proxy that Windows doesn't know about.
 - **A clipped download is now recorded as clipped.** `snapshot.json` always said `whole_intersecting_features`, even with **Clip features to the area** ticked. It now says `clipped_to_area`, and the log says so too.
 
