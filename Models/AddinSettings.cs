@@ -37,6 +37,10 @@ namespace DuckDBGeoparquet.Models
         public const string DefaultCompression = "ZSTD";
         public static readonly string[] CompressionOptions = { "ZSTD", "SNAPPY", "GZIP" };
 
+        /// <summary>The options this version of ArcGIS Pro can read: Pro 3.5 can't read ZSTD, 3.6 and later can.</summary>
+        public static string[] CompressionOptionsFor(bool proReadsZstd) =>
+            proReadsZstd ? CompressionOptions : Array.FindAll(CompressionOptions, o => o != "ZSTD");
+
         /// <summary>
         /// Folder the user picked for downloads. Null means the default
         /// per-release folder under the project's add-in data folder.
@@ -54,9 +58,12 @@ namespace DuckDBGeoparquet.Models
 
         public string FileGeodatabasePath { get; set; }
 
-        public string EffectiveCompression =>
-            Array.Find(CompressionOptions, o => string.Equals(o, Compression?.Trim(), StringComparison.OrdinalIgnoreCase))
-            ?? DefaultCompression;
+        /// <summary>The saved compression, or the first one offered when it isn't available.</summary>
+        public string EffectiveCompression(bool proReadsZstd)
+        {
+            string[] options = CompressionOptionsFor(proReadsZstd);
+            return Array.Find(options, o => string.Equals(o, Compression?.Trim(), StringComparison.OrdinalIgnoreCase)) ?? options[0];
+        }
 
         /// <summary>
         /// Where downloads go: the user's chosen folder, else {basePath}/Data/{release}.

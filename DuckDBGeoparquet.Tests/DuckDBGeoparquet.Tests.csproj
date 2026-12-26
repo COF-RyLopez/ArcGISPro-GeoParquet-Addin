@@ -1,6 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
 	<PropertyGroup>
-		<TargetFramework>net10.0</TargetFramework>
+		<!-- As the add-in: .NET 8 for Pro 3.5 and 3.6. Pro 3.7 and later run it on .NET 10, so the tests do too where
+		     .NET 8 isn't installed. CI runs both. -->
+		<TargetFramework>net8.0</TargetFramework>
+		<RollForward>Major</RollForward>
 		<IsPackable>false</IsPackable>
 	</PropertyGroup>
 	<ItemGroup>
