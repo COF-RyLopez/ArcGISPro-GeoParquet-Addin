@@ -523,7 +523,7 @@ namespace DuckDBGeoparquet.Views
             set => SetProperty(ref _dataOutputPath, value);
         }
 
-        private string _selectedCompression = "ZSTD";
+        private string _selectedCompression = new AddinSettings().EffectiveCompression(ArcGISProVersionHelper.IsPro36OrLater);
         public string SelectedCompression
         {
             get => _selectedCompression;
@@ -579,7 +579,7 @@ namespace DuckDBGeoparquet.Views
         }
 
         // Available compression options for binding
-        public List<string> CompressionOptions => new List<string>(AddinSettings.CompressionOptions);
+        public List<string> CompressionOptions => new List<string>(AddinSettings.CompressionOptionsFor(ArcGISProVersionHelper.IsPro36OrLater));
 
         /// <summary>Folder the user browsed to for downloads; null follows the default per-release folder.</summary>
         private string _customDataOutputPath;
@@ -603,7 +603,7 @@ namespace DuckDBGeoparquet.Views
                 var settings = AddinSettingsStore.Load();
                 // Save preferences survive Finish and restarts.
                 _customDataOutputPath = settings.CustomDataOutputPath;
-                SelectedCompression = settings.EffectiveCompression;
+                SelectedCompression = settings.EffectiveCompression(ArcGISProVersionHelper.IsPro36OrLater);
                 if (GeoParquetVersionOptions.Contains(settings.GeoParquetVersion ?? string.Empty))
                     SelectedGeoParquetVersion = settings.GeoParquetVersion;
                 AddSourceProvenanceFields = settings.AddSourceProvenanceFields;

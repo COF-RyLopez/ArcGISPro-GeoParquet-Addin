@@ -79,6 +79,17 @@ namespace DuckDBGeoparquet.Tests
         }
 
         [Fact]
+        public void OldestSupportedPro_IsTheOneTheAddinIsBuiltFor()
+        {
+            // Pro can't load an add-in built with a newer SDK or .NET than its own, whatever desktopVersion says.
+            var project = XDocument.Load(Path.Combine(Root, "DuckDBGeoparquet.csproj"));
+            string sdk = (string)project.Descendants("PackageReference").Single(e => (string)e.Attribute("Include") == "Esri.ArcGISPro.Extensions30").Attribute("Version");
+            Assert.Equal("3.5", (string)Config.Descendants(Daml + "AddInInfo").Single().Attribute("desktopVersion"));
+            Assert.StartsWith("3.5.", sdk);
+            Assert.Equal("net8.0-windows", project.Descendants("TargetFramework").Single().Value);
+        }
+
+        [Fact]
         public void EveryRefId_PointsAtSomethingDefined()
         {
             var defined = Config.Descendants().Select(e => (string)e.Attribute("id")).Where(id => id != null).ToHashSet();

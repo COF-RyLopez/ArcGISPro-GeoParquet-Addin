@@ -77,6 +77,9 @@ namespace DuckDBGeoparquet.Views
             return dialog.ShowDialog() == true ? dialog.FileName : null;
         }
 
+        /// <summary>Pro's Excel filter; ItemFilters.File_Excel names it only in newer SDKs than the one this add-in is built with.</summary>
+        private const string ExcelFilter = "esri_browseDialogFilters_excel_files";
+
         /// <summary>
         /// Shows ArcGIS Pro's browse window for a table: a text file, an Excel sheet, or a
         /// geodatabase table or feature class. Returns its path, or null when cancelled.
@@ -84,7 +87,7 @@ namespace DuckDBGeoparquet.Views
         public static string BrowseForTable(string title)
         {
             var filter = new BrowseProjectFilter();
-            foreach (string id in new[] { ItemFilters.Tables_All, ItemFilters.TextFiles, ItemFilters.File_Excel, ItemFilters.FeatureClasses_All })
+            foreach (string id in new[] { ItemFilters.Tables_All, ItemFilters.TextFiles, ExcelFilter, ItemFilters.FeatureClasses_All })
                 filter.AddFilter(WithoutPortal(new BrowseProjectFilter(id)));
             var dialog = new OpenItemDialog { Title = title, MultiSelect = false, BrowseFilter = WithoutPortal(filter) };
             return dialog.ShowDialog() == true ? dialog.Items?.FirstOrDefault()?.Path : null;

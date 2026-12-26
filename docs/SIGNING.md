@@ -24,7 +24,7 @@ stored in GitHub. Never commit them.
   RSA-HSM key), or a USB token. Commercial certificates no longer come as `.pfx`
   files.
 - Key Vault signatures are recognized by ArcGIS Pro 3.6 and later. This add-in
-  needs 3.8, so that is not a limit here.
+  also supports 3.5, so test a Key Vault-signed build there before relying on it.
 - Azure Artifact Signing (formerly Trusted Signing) does not fit. It does not
   release the certificate to other tools, and `ArcGISSignAddIn.exe` has no option
   for it.

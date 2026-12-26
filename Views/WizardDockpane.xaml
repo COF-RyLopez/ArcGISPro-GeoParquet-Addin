@@ -279,7 +279,7 @@
                                     </Grid.RowDefinitions>
                                     <TextBlock Text="Compression" VerticalAlignment="Center"/>
                                     <ui:InfoButton Grid.Column="1" Header="Compression" VerticalAlignment="Center" Margin="6,0,8,0"
-                                                   Description="ZSTD makes the smallest files and is recommended. SNAPPY is faster but larger. GZIP is in between."/>
+                                                   Description="ZSTD makes the smallest files and is recommended. SNAPPY is faster but larger. GZIP is in between. ArcGIS Pro 3.5 can't read ZSTD, so it isn't offered there."/>
                                     <ComboBox Grid.Column="2" ItemsSource="{Binding CompressionOptions}" SelectedItem="{Binding SelectedCompression}" VerticalAlignment="Center" AutomationProperties.Name="Compression"/>
                                     <TextBlock Grid.Row="1" Text="GeoParquet version" VerticalAlignment="Center" Margin="0,6,0,0"/>
                                     <ui:InfoButton Grid.Row="1" Grid.Column="1" Header="GeoParquet version" VerticalAlignment="Center" Margin="6,6,8,0"
