@@ -167,7 +167,7 @@ namespace DuckDBGeoparquet.Services
                         CREATE OR REPLACE TABLE current_table AS
                         SELECT
                             {projectedColumnList},
-                            ST_GeometryType(geometry) AS {GeoParquetSql.InternalGeometryTypeColumn}
+                            {GeoParquetSql.GeometryTypeVarchar("geometry")} AS {GeoParquetSql.InternalGeometryTypeColumn}
                         FROM {readParquet}
                         {spatialFilter}";
                 }
@@ -188,7 +188,7 @@ namespace DuckDBGeoparquet.Services
                         SELECT
                             * EXCLUDE(clipped_geometry),
                             clipped_geometry AS geometry,
-                            ST_GeometryType(clipped_geometry) AS {GeoParquetSql.InternalGeometryTypeColumn},
+                            {GeoParquetSql.GeometryTypeVarchar("clipped_geometry")} AS {GeoParquetSql.InternalGeometryTypeColumn},
                             CASE
                                 WHEN clipped_geometry IS NOT NULL THEN struct_pack(
                                     xmin := ST_XMin(clipped_geometry),
@@ -213,7 +213,7 @@ namespace DuckDBGeoparquet.Services
                         SELECT
                             * EXCLUDE(clipped_geometry),
                             clipped_geometry AS geometry,
-                            ST_GeometryType(clipped_geometry) AS {GeoParquetSql.InternalGeometryTypeColumn}
+                            {GeoParquetSql.GeometryTypeVarchar("clipped_geometry")} AS {GeoParquetSql.InternalGeometryTypeColumn}
                         FROM clipped";
             }
 
@@ -221,7 +221,7 @@ namespace DuckDBGeoparquet.Services
                         CREATE OR REPLACE TABLE current_table AS
                         SELECT
                             {projectedColumnList},
-                            ST_GeometryType(geometry) AS {GeoParquetSql.InternalGeometryTypeColumn}
+                            {GeoParquetSql.GeometryTypeVarchar("geometry")} AS {GeoParquetSql.InternalGeometryTypeColumn}
                         FROM {readParquet}
                         {spatialFilter}";
         }

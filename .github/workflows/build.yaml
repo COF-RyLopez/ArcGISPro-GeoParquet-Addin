@@ -48,9 +48,8 @@ jobs:
       shell: powershell
       run: |
         # Must match the DuckDB engine version shipped by DuckDB.NET.Data.Full
-        # in DuckDBGeoparquet.csproj (package 1.5.6.1 is built on DuckDB v1.5.6).
-        # Do not use the NuGet patch suffix — v1.5.6.1 is not a DuckDB extension path.
-        $duckdbVersion = "1.5.6"
+        # in DuckDBGeoparquet.csproj (package 2.0.1 is built on DuckDB v2.0.1).
+        $duckdbVersion = "2.0.1"
         $platform = "windows_amd64"
         New-Item -Path "Extensions" -ItemType Directory -Force | Out-Null
         foreach ($ext in @("spatial", "httpfs")) {

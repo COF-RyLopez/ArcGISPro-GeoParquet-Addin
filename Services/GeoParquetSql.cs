@@ -1,6 +1,7 @@
 using DuckDBGeoparquet.Models;
 using System;
 using System.Globalization;
+using System.Numerics;
 using System.Text.RegularExpressions;
 
 namespace DuckDBGeoparquet.Services
@@ -38,7 +39,7 @@ namespace DuckDBGeoparquet.Services
 
         /// <summary>
         /// DuckDB 1.4.1 added GEOPARQUET_VERSION including V2 (PR 19246).
-        /// The add-in ships DuckDB.NET 1.5.3, which is well above this floor.
+        /// The add-in ships DuckDB.NET 2.0.1, which is well above this floor.
         /// </summary>
         public static readonly Version MinimumDuckDbVersionForGeoParquetV2 = new Version(1, 4, 1);
 
@@ -150,6 +151,34 @@ namespace DuckDBGeoparquet.Services
         /// <summary>Formats a coordinate for SQL with invariant culture.</summary>
         public static string FormatCoordinate(double value) =>
             value.ToString("G", CultureInfo.InvariantCulture);
+
+        /// <summary>
+        /// Reads a DuckDB integer scalar. DuckDB.NET 2.0 maps HUGEINT (including
+        /// some aggregates) to <see cref="Int128"/>, which <see cref="Convert"/>
+        /// cannot unbox.
+        /// </summary>
+        public static long ToInt64(object value) => value switch
+        {
+            null or DBNull => 0,
+            int intValue => intValue,
+            long longValue => longValue,
+            ulong ulongValue => ulongValue > long.MaxValue ? long.MaxValue : (long)ulongValue,
+            Int128 int128Value => int128Value > long.MaxValue
+                ? long.MaxValue
+                : int128Value < long.MinValue ? long.MinValue : (long)int128Value,
+            BigInteger bigIntegerValue => bigIntegerValue > long.MaxValue
+                ? long.MaxValue
+                : bigIntegerValue < long.MinValue ? long.MinValue : (long)bigIntegerValue,
+            _ => Convert.ToInt64(value, CultureInfo.InvariantCulture)
+        };
+
+        public static int ToInt32(object value)
+        {
+            long n = ToInt64(value);
+            if (n > int.MaxValue) return int.MaxValue;
+            if (n < int.MinValue) return int.MinValue;
+            return (int)n;
+        }
 
         public const int MaxAttributeFilterLength = 2000;
 
@@ -326,6 +355,14 @@ namespace DuckDBGeoparquet.Services
             $"ST_GeomFromText('{EscapeSqlLiteral(wkt)}')";
 
         /// <summary>
+        /// DuckDB 2.0's <c>ST_GeometryType</c> returns a <c>GEOMETRY_TYPE</c>
+        /// enum. Cast to VARCHAR so COPY filters, cached ingest columns, and
+        /// ADO.NET <c>GetString</c> keep seeing "POINT" / "LINESTRING" / etc.
+        /// </summary>
+        public static string GeometryTypeVarchar(string geometryExpression) =>
+            $"CAST(ST_GeometryType({geometryExpression}) AS VARCHAR)";
+
+        /// <summary>
         /// Builds the bbox-column overlap predicate (no WHERE keyword). This
         /// is the fast pushdown filter: DuckDB can skip row groups whose bbox
         /// statistics don't overlap the extent, so it runs before any
@@ -344,7 +381,7 @@ namespace DuckDBGeoparquet.Services
             string escapedGeomType = EscapeSqlLiteral(geometryType);
             string geometryTypeFilter = hasCachedGeometryType
                 ? $"{InternalGeometryTypeColumn} = '{escapedGeomType}'"
-                : $"ST_GeometryType(geometry) = '{escapedGeomType}'";
+                : $"{GeometryTypeVarchar("geometry")} = '{escapedGeomType}'";
             string excludedColumns = currentTableHasBbox
                 ? hasCachedGeometryType ? $"geometry, bbox, {InternalGeometryTypeColumn}" : "geometry, bbox"
                 : hasCachedGeometryType ? $"geometry, {InternalGeometryTypeColumn}" : "geometry";
