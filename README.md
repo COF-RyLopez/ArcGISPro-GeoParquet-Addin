@@ -160,9 +160,13 @@ A multifile feature connection (MFC) lets ArcGIS Pro treat many GeoParquet files
 2. Choose where to save the MFC and click **Create MFC**. It can take a while, because every file's columns are read
 3. Click **Add to Project** to see the MFC in the Catalog pane
 
+### Build NENA Data
+
+Pick a state and county, and the add-in builds its NENA NG9-1-1 file geodatabase from the agencies' own web services (address points, roads, and PSAP, police, fire and EMS boundaries where they are published). It covers the states and provinces the [open-ng911-addresses](https://github.com/COF-RyLopez/open-ng911-addresses) pipeline has worked out; each one is a recipe file in `Nena/recipes` that holds the services and cleanup rules, not data. Fields only the agency can fill stay empty and are listed in the report beside the geodatabase, and unique IDs use a placeholder domain (`.unclaimed.invalid`) until the agency supplies its own. Check each source's licence, shown in the dialog, before sharing the result.
+
 ### NENA File GDB
 
-Load a statewide NENA GeoPackage into NENA's NG9-1-1 file geodatabase template.
+Load a statewide NENA GeoPackage you already have into NENA's NG9-1-1 file geodatabase template.
 
 ### Advanced Features
 

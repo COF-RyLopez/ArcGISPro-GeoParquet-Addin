@@ -42,6 +42,9 @@
 		<Compile Include="..\Services\FileGeodatabaseExporter.cs" Link="Linked\FileGeodatabaseExporter.cs" />
 		<Compile Include="..\Services\IGeoprocessingRunner.cs" Link="Linked\IGeoprocessingRunner.cs" />
 		<Compile Include="..\Services\NenaGdbBuilder.cs" Link="Linked\NenaGdbBuilder.cs" />
+		<Compile Include="..\Services\NenaRecipe.cs" Link="Linked\NenaRecipe.cs" />
+		<Compile Include="..\Services\NenaRecipeRunner.cs" Link="Linked\NenaRecipeRunner.cs" />
+		<Compile Include="..\Services\ArcGisFeatureReader.cs" Link="Linked\ArcGisFeatureReader.cs" />
 		<Compile Include="..\Services\GeocodeTextNormalizer.cs" Link="Linked\GeocodeTextNormalizer.cs" />
 		<Compile Include="..\Services\GersSql.cs" Link="Linked\GersSql.cs" />
 		<Compile Include="..\Services\GersifyRecordIdPolicy.cs" Link="Linked\GersifyRecordIdPolicy.cs" />

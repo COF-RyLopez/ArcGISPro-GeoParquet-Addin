@@ -11,19 +11,22 @@ namespace DuckDBGeoparquet.Services
     /// </summary>
     public sealed class GeoprocessingToolResult
     {
-        public GeoprocessingToolResult(bool succeeded, string messages = null, Exception exception = null)
+        public GeoprocessingToolResult(bool succeeded, string messages = null, Exception exception = null, string returnValue = null)
         {
             Succeeded = succeeded;
             Messages = messages ?? string.Empty;
             Exception = exception;
+            ReturnValue = returnValue;
         }
 
         public bool Succeeded { get; }
         public string Messages { get; }
         public Exception Exception { get; }
+        /// <summary>The tool's own result, such as Get Count's number; null when the runner gives none.</summary>
+        public string ReturnValue { get; }
 
-        public static GeoprocessingToolResult Success(string messages = null)
-            => new(true, messages);
+        public static GeoprocessingToolResult Success(string messages = null, string returnValue = null)
+            => new(true, messages, returnValue: returnValue);
 
         public static GeoprocessingToolResult Failure(string messages, Exception exception = null)
             => new(false, messages, exception);

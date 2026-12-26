@@ -25,6 +25,8 @@
 		<Content Include="Images\Gersify32.png" />
 		<Content Include="Images\CreateMfc16.png" />
 		<Content Include="Images\CreateMfc32.png" />
+		<Content Include="Images\NenaBuild16.png" />
+		<Content Include="Images\NenaBuild32.png" />
 		<Content Include="Images\NenaGdb16.png" />
 		<Content Include="Images\NenaGdb32.png" />
 		<Content Include="Images\GeoParquetSettings16.png" />
@@ -45,6 +47,8 @@
 		<Content Include="DarkImages\Gersify32.png" />
 		<Content Include="DarkImages\CreateMfc16.png" />
 		<Content Include="DarkImages\CreateMfc32.png" />
+		<Content Include="DarkImages\NenaBuild16.png" />
+		<Content Include="DarkImages\NenaBuild32.png" />
 		<Content Include="DarkImages\NenaGdb16.png" />
 		<Content Include="DarkImages\NenaGdb32.png" />
 		<Content Include="DarkImages\GeoParquetSettings16.png" />
@@ -71,6 +75,10 @@
 		<!-- NENA's NG9-1-1 GIS Data Model v3.0 file geodatabase template (Apache-2.0, Nena/LICENSE-NENA.md), copied
 		     unchanged from NENA911/NG911GISDataModel; the NENA File Geodatabase button copies it, so no download. -->
 		<Content Include="Nena\NG911_GISDataModelTemplate_v3.0.gdb.zip">
+			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+		</Content>
+		<!-- What open-ng911-addresses knows about each state: its agencies' services and cleanup rules, no data. -->
+		<Content Include="Nena\recipes\*.json">
 			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
 		</Content>
 		<Content Include="Nena\LICENSE-NENA.md">
