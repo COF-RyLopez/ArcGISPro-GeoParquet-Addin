@@ -62,9 +62,6 @@
 		<Resource Include="Images\Styles\mobility_focus_thumb.png" />
 		<Resource Include="Images\Styles\urban_form_thumb.png" />
 		<Resource Include="Images\Styles\environment_thumb.png" />
-		<Content Include="NewAmsterdam.stylx">
-			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-		</Content>
 		<Content Include="Views\PreviewMap\preview.html">
 			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
 		</Content>
@@ -100,4 +97,9 @@
 		<PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4022.49" />
 	</ItemGroup>
 	<!-- Disable local targets import to avoid local .NET 10 preview build conflicts -->
+	<!-- Esri's packaging target means to empty its staging folder first but checks a property it never sets, so a
+	     file dropped from the project stays in every later .esriAddInX built from the same obj folder. -->
+	<Target Name="ClearAddInStaging" BeforeTargets="PackageArcGISContents">
+		<RemoveDir Directories="$(IntermediateOutputPath)temp_archive" />
+	</Target>
 </Project>

@@ -266,6 +266,17 @@ namespace DuckDBGeoparquet.Tests
             Assert.Empty(withCommands.Except(covered));
         }
 
+        /// <summary>
+        /// Map styles are built in code. A bundled .stylx is a binary whose origin and
+        /// redistribution rights can't be reviewed in a diff, so none may ship.
+        /// </summary>
+        [Fact]
+        public void NoArcGisStyleFile_IsShipped()
+        {
+            Assert.DoesNotContain(".stylx", File.ReadAllText(Path.Combine(Root, "DuckDBGeoparquet.csproj")), StringComparison.OrdinalIgnoreCase);
+            Assert.Empty(Directory.EnumerateFiles(Root, "*.stylx"));
+        }
+
         private static bool ExistsIgnoreCase(string path)
         {
             if (File.Exists(path)) return true;
