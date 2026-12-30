@@ -197,9 +197,10 @@ namespace DuckDBGeoparquet.Views
                 string sourceDataPath;
                 if (UsePreviouslyLoadedData)
                 {
-                    // Newest release folder under <project>\OvertureProAddinData\Data —
-                    // the folder that directly holds the per-type subfolders the MFC needs.
-                    sourceDataPath = ProjectDataLocator.GetNewestLoadedReleaseFolder();
+                    // Newest download in the project's data folder or the folder picked under
+                    // Save options: the folder that directly holds the per-type subfolders the MFC needs.
+                    sourceDataPath = ProjectDataLocator.GetNewestLoadedReleaseFolder()
+                        ?? throw new InvalidOperationException("No downloaded data was found. Download data with the Data Loader first, or choose a folder.");
                 }
                 else
                 {

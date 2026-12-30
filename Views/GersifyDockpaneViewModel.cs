@@ -109,7 +109,8 @@ namespace DuckDBGeoparquet.Views
             _targetChosenByUser = false;
 
             string addinDataBase = ProjectDataLocator.GetAddinDataBase();
-            ReleaseFolderPath = ProjectDataLocator.GetNewestLoadedReleaseFolder();
+            try { ReleaseFolderPath = ProjectDataLocator.GetNewestLoadedReleaseFolder(); }
+            catch (Exception ex) { AddinLog.Write($"GERSify could not read the newest download: {ex.Message}"); } // the pane must still open
             _releaseFolderChosenByUser = false;
             OutputFolder = Path.Combine(addinDataBase, "GERSify");
 
@@ -1867,7 +1868,8 @@ namespace DuckDBGeoparquet.Views
 
         private static string FindReleaseFolder(string root, GersifyTargetType targetType, bool userFolder) =>
             OvertureDataPaths.FindNewestFolderContaining(
-                root, folder => GersifyService.HasTargetData(folder, targetType), allowPlainRoot: userFolder);
+                root, folder => GersifyService.HasTargetData(folder, targetType), allowPlainRoot: userFolder,
+                downloadFolder: userFolder ? null : ProjectDataLocator.GetCustomDownloadFolder());
 
         /// <summary>
         /// Newest download that actually contains the match target. Unless the user browsed

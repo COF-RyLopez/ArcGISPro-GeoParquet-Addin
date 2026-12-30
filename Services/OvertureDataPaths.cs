@@ -19,7 +19,24 @@ namespace DuckDBGeoparquet.Services
         /// that MFC generation consumes. Returns null when the directory is
         /// missing or has no subfolders.
         /// </summary>
-        public static string ResolveNewestReleaseFolder(string dataDirectory)
+        /// <param name="downloadFolder">The folder picked under Save options, or null. Its current
+        /// download is used when it is newer than the one in <paramref name="dataDirectory"/>.</param>
+        public static string ResolveNewestReleaseFolder(string dataDirectory, string downloadFolder = null)
+        {
+            string inProject = ResolveNewestIn(dataDirectory);
+            if (string.IsNullOrWhiteSpace(downloadFolder) || !Directory.Exists(downloadFolder)) return inProject;
+            string inDownloadFolder = DownloadSnapshot.ResolveCurrent(downloadFolder);
+            if (inDownloadFolder == null) return inProject;
+            return inProject == null || Stamp(inDownloadFolder) > Stamp(inProject) ? inDownloadFolder : inProject;
+        }
+
+        private static DateTime Stamp(string folder)
+        {
+            string manifest = Path.Combine(folder, DownloadSnapshot.ManifestName);
+            return File.Exists(manifest) ? File.GetLastWriteTimeUtc(manifest) : Directory.GetLastWriteTimeUtc(folder);
+        }
+
+        private static string ResolveNewestIn(string dataDirectory)
         {
             if (string.IsNullOrWhiteSpace(dataDirectory) || !Directory.Exists(dataDirectory))
                 return null;
@@ -49,11 +66,13 @@ namespace DuckDBGeoparquet.Services
         /// <paramref name="root"/> itself is tried; the project data folder passes false so a
         /// first download still in staging is never read. Null when none match.
         /// </summary>
-        public static string FindNewestFolderContaining(string root, Func<string, bool> hasData, bool allowPlainRoot = true)
+        /// <param name="downloadFolder">The folder picked under Save options, or null. Downloads are
+        /// saved directly in it, so only snapshots directly under it count: the rest of the
+        /// folder is the user's own.</param>
+        public static string FindNewestFolderContaining(string root, Func<string, bool> hasData, bool allowPlainRoot = true,
+            string downloadFolder = null)
         {
             if (hasData == null) throw new ArgumentNullException(nameof(hasData));
-            if (string.IsNullOrWhiteSpace(root) || !Directory.Exists(root))
-                return null;
 
             var candidates = new List<(string Path, DateTime Stamp)>();
             void AddSnapshotsAndLegacy(DirectoryInfo parent)
@@ -66,14 +85,24 @@ namespace DuckDBGeoparquet.Services
                 }
             }
 
-            var rootInfo = new DirectoryInfo(root);
-            string rootManifest = Path.Combine(root, DownloadSnapshot.ManifestName);
-            if (File.Exists(rootManifest)) candidates.Add((rootInfo.FullName, File.GetLastWriteTimeUtc(rootManifest)));
-            AddSnapshotsAndLegacy(rootInfo);
-            foreach (var release in rootInfo.EnumerateDirectories().Where(d => !d.Name.StartsWith(".") &&
-                         !File.Exists(Path.Combine(d.FullName, DownloadSnapshot.ManifestName))))
-                AddSnapshotsAndLegacy(release);
-            if (candidates.Count == 0 && allowPlainRoot) candidates.Add((rootInfo.FullName, rootInfo.LastWriteTimeUtc)); // a plain folder the user picked
+            if (!string.IsNullOrWhiteSpace(root) && Directory.Exists(root))
+            {
+                var rootInfo = new DirectoryInfo(root);
+                string rootManifest = Path.Combine(root, DownloadSnapshot.ManifestName);
+                if (File.Exists(rootManifest)) candidates.Add((rootInfo.FullName, File.GetLastWriteTimeUtc(rootManifest)));
+                AddSnapshotsAndLegacy(rootInfo);
+                foreach (var release in rootInfo.EnumerateDirectories().Where(d => !d.Name.StartsWith(".") &&
+                             !File.Exists(Path.Combine(d.FullName, DownloadSnapshot.ManifestName))))
+                    AddSnapshotsAndLegacy(release);
+                if (candidates.Count == 0 && allowPlainRoot) candidates.Add((rootInfo.FullName, rootInfo.LastWriteTimeUtc)); // a plain folder the user picked
+            }
+
+            if (!string.IsNullOrWhiteSpace(downloadFolder) && Directory.Exists(downloadFolder))
+                foreach (var dir in new DirectoryInfo(downloadFolder).EnumerateDirectories().Where(d => !d.Name.StartsWith(".")))
+                {
+                    string manifest = Path.Combine(dir.FullName, DownloadSnapshot.ManifestName);
+                    if (File.Exists(manifest)) candidates.Add((dir.FullName, File.GetLastWriteTimeUtc(manifest)));
+                }
 
             return candidates
                 .GroupBy(c => c.Path, StringComparer.OrdinalIgnoreCase).Select(g => g.First())
