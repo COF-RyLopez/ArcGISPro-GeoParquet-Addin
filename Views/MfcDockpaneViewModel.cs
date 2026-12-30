@@ -1,4 +1,5 @@
 using ArcGIS.Desktop.Core;
+using ArcGIS.Desktop.Core.Events;
 using ArcGIS.Desktop.Framework;
 using ArcGIS.Desktop.Framework.Threading.Tasks;
 using ArcGIS.Desktop.Framework.Contracts;
@@ -29,8 +30,22 @@ namespace DuckDBGeoparquet.Views
 
             // Default output under the add-in's data base, matching the wizard
             // (<project>\OvertureProAddinData\Connections, MyDocuments fallback).
-            MfcOutputPath = Path.Combine(ProjectDataLocator.GetAddinDataBase(), "Connections");
+            UseProjectOutputFolder();
+            ProjectOpenedEvent.Subscribe(OnProjectOpened);
         }
+
+        private string _projectOutputPath;
+
+        private void UseProjectOutputFolder()
+        {
+            string projectPath = Path.Combine(ProjectDataLocator.GetAddinDataBase(), "Connections");
+            if (MfcOutputPath == _projectOutputPath) MfcOutputPath = projectPath; // else the user picked one
+            _projectOutputPath = projectPath;
+        }
+
+        // The pane outlives the project it was opened in.
+        private void OnProjectOpened(ProjectEventArgs args) =>
+            FrameworkApplication.Current.Dispatcher.InvokeAsync(UseProjectOutputFolder);
 
         protected override Task InitializeAsync()
         {

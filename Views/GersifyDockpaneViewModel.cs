@@ -1,3 +1,4 @@
+using ArcGIS.Desktop.Core.Events;
 using ArcGIS.Core.Data;
 using ArcGIS.Core.Data.Exceptions;
 using ArcGIS.Core.Geometry;
@@ -108,11 +109,8 @@ namespace DuckDBGeoparquet.Views
             SelectedGersifyTarget = GersifyTargets.FirstOrDefault();
             _targetChosenByUser = false;
 
-            string addinDataBase = ProjectDataLocator.GetAddinDataBase();
-            try { ReleaseFolderPath = ProjectDataLocator.GetNewestLoadedReleaseFolder(); }
-            catch (Exception ex) { AddinLog.Write($"GERSify could not read the newest download: {ex.Message}"); } // the pane must still open
-            _releaseFolderChosenByUser = false;
-            OutputFolder = Path.Combine(addinDataBase, "GERSify");
+            UseProjectFolders();
+            ProjectOpenedEvent.Subscribe(OnProjectOpened);
 
             RefreshLayersCommand = new RelayCommand(async () => await RefreshLayersAsync(), () => !IsRunning);
             BrowseReleaseFolderCommand = new RelayCommand(() => BrowseReleaseFolder(), () => !IsRunning);
@@ -132,6 +130,31 @@ namespace DuckDBGeoparquet.Views
             OpenTraceEditUrlCommand = new RelayCommand(OpenTraceEditUrl, parameter => parameter is GersSourceTraceRecord);
             TraceSelectionOnMapCommand = new RelayCommand(async () => await TraceSelectionOnMapAsync(), CanTraceSelectionOnMap);
         }
+
+        private string _projectOutputFolder;
+
+        private void UseProjectFolders()
+        {
+            if (!IsReleaseFolderChosenByUser)
+            {
+                try { ReleaseFolderPath = ProjectDataLocator.GetNewestLoadedReleaseFolder(); }
+                catch (Exception ex) { AddinLog.Write($"GERSify could not read the newest download: {ex.Message}"); } // the pane must still open
+                _releaseFolderChosenByUser = false;
+            }
+            string projectFolder = Path.Combine(ProjectDataLocator.GetAddinDataBase(), "GERSify");
+            if (OutputFolder == _projectOutputFolder) OutputFolder = projectFolder; // else the user picked one
+            _projectOutputFolder = projectFolder;
+        }
+
+        // The pane outlives the project it was opened in.
+        private void OnProjectOpened(ProjectEventArgs args) => FrameworkApplication.Current.Dispatcher.InvokeAsync(() =>
+        {
+            if (IsRunning) return;
+            UseProjectFolders();
+            SelectedInputLayer = null;
+            SelectedTraceLayer = null;
+            _ = RefreshLayersAsync();
+        });
 
         protected override async Task InitializeAsync()
         {
@@ -1869,7 +1892,7 @@ namespace DuckDBGeoparquet.Views
         private static string FindReleaseFolder(string root, GersifyTargetType targetType, bool userFolder) =>
             OvertureDataPaths.FindNewestFolderContaining(
                 root, folder => GersifyService.HasTargetData(folder, targetType), allowPlainRoot: userFolder,
-                downloadFolder: userFolder ? null : ProjectDataLocator.GetCustomDownloadFolder());
+                downloadFolders: userFolder ? null : ProjectDataLocator.GetDownloadFolders());
 
         /// <summary>
         /// Newest download that actually contains the match target. Unless the user browsed

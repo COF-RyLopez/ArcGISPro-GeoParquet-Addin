@@ -53,6 +53,7 @@ namespace DuckDBGeoparquet.Views
         public ICommand UseSelectedFeaturesCommand { get; private set; }
         public ICommand RefreshExtentLayersCommand { get; private set; }
         public ICommand BrowseDataLocationCommand { get; private set; }
+        public ICommand UseProjectDownloadFolderCommand { get; private set; }
         public ICommand BrowseFileGeodatabaseCommand { get; private set; }
         public ICommand ApplyManualReleaseCommand { get; private set; }
         public ICommand CancelCommand { get; private set; }

@@ -321,7 +321,7 @@ namespace DuckDBGeoparquet.Services
             {
                 string dir = Path.Combine(folder, dataType);
                 return Directory.Exists(dir) && Directory.EnumerateFiles(dir, "*.parquet").Any();
-            }, allowPlainRoot: false, downloadFolder: ProjectDataLocator.GetCustomDownloadFolder());
+            }, allowPlainRoot: false, downloadFolders: ProjectDataLocator.GetDownloadFolders());
         }
 
         /// <summary>The newest downloaded file of a type, preferring the original over the display copy.</summary>

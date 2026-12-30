@@ -257,7 +257,7 @@
                                 <StackPanel Orientation="Horizontal" Margin="0,0,0,2">
                                     <TextBlock Text="Save downloads in" VerticalAlignment="Center"/>
                                     <ui:InfoButton Header="Saved downloads" VerticalAlignment="Center" Margin="6,0,0,0"
-                                                   Description="Each download gets its own folder with whole features for your area. The original attributes and geometry stay in its _source folder. Your choices here are remembered for next time."/>
+                                                   Description="Each download gets its own folder with whole features for your area. The original attributes and geometry stay in its _source folder. Your choices here are remembered for next time, and a folder you pick is used in every project."/>
                                 </StackPanel>
                                 <Grid Margin="0,0,0,8">
                                     <Grid.ColumnDefinitions>
@@ -267,6 +267,9 @@
                                     <TextBox Text="{Binding DataOutputPath}" VerticalAlignment="Center" IsReadOnly="True" Margin="0,0,4,0" ToolTip="{Binding DataOutputPath}" AutomationProperties.Name="Download folder"/>
                                     <Button Grid.Column="1" Content="Browse..." Style="{DynamicResource Esri_Button}" Command="{Binding BrowseDataLocationCommand}" Width="70"/>
                                 </Grid>
+                                <Button Content="Use the project folder" Style="{DynamicResource Esri_Button}" HorizontalAlignment="Left" Margin="0,0,0,8"
+                                        Command="{Binding UseProjectDownloadFolderCommand}" ToolTip="Save each project's downloads in that project's own folder again"
+                                        Visibility="{Binding HasCustomDownloadFolder, Converter={StaticResource BooleanToVisibilityConverter}}"/>
                                 <Grid Margin="0,0,0,8">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto"/>

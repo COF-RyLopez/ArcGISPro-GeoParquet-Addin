@@ -71,10 +71,10 @@ namespace DuckDBGeoparquet.Tests
                 string missing = Path.Combine(picked, "no-project-data");
                 string download = AddSnapshot(picked, "Overture_a", "address", daysAgo: 1, current: true);
 
-                Assert.Equal(download, OvertureDataPaths.FindNewestFolderContaining(missing, Has("address"), false, picked));
-                Assert.Equal(download, OvertureDataPaths.ResolveNewestReleaseFolder(missing, picked));
-                Assert.Null(OvertureDataPaths.FindNewestFolderContaining(missing, Has("place"), false, picked));
-                Assert.Null(OvertureDataPaths.ResolveNewestReleaseFolder(missing, Path.Combine(picked, "gone")));
+                Assert.Equal(download, OvertureDataPaths.FindNewestFolderContaining(missing, Has("address"), false, [picked]));
+                Assert.Equal(download, OvertureDataPaths.ResolveNewestReleaseFolder(missing, [picked]));
+                Assert.Null(OvertureDataPaths.FindNewestFolderContaining(missing, Has("place"), false, [picked]));
+                Assert.Null(OvertureDataPaths.ResolveNewestReleaseFolder(missing, [null, Path.Combine(picked, "gone")]));
             }
             finally { Directory.Delete(picked, recursive: true); }
         }
@@ -92,8 +92,8 @@ namespace DuckDBGeoparquet.Tests
                 string inPicked = AddSnapshot(picked, "Overture_c", "address", pickedDaysAgo, current: true);
                 string expected = expectPicked ? inPicked : inProject;
 
-                Assert.Equal(expected, OvertureDataPaths.FindNewestFolderContaining(project, Has("address"), false, picked));
-                Assert.Equal(expected, OvertureDataPaths.ResolveNewestReleaseFolder(project, picked));
+                Assert.Equal(expected, OvertureDataPaths.FindNewestFolderContaining(project, Has("address"), false, [picked]));
+                Assert.Equal(expected, OvertureDataPaths.ResolveNewestReleaseFolder(project, [picked]));
             }
             finally { Directory.Delete(project, recursive: true); Directory.Delete(picked, recursive: true); }
         }
@@ -107,10 +107,28 @@ namespace DuckDBGeoparquet.Tests
                 string own = Directory.CreateDirectory(Path.Combine(picked, "my data", "address")).FullName;
                 File.WriteAllText(Path.Combine(own, "mine.parquet"), "x");
 
-                Assert.Null(OvertureDataPaths.FindNewestFolderContaining(null, Has("address"), false, picked));
-                Assert.Null(OvertureDataPaths.ResolveNewestReleaseFolder(null, picked));
+                Assert.Null(OvertureDataPaths.FindNewestFolderContaining(null, Has("address"), false, [picked]));
+                Assert.Null(OvertureDataPaths.ResolveNewestReleaseFolder(null, [picked]));
             }
             finally { Directory.Delete(picked, recursive: true); }
+        }
+
+        [Fact]
+        public void ProjectRemembersFoldersItDownloadedTo_ButNotItsOwn()
+        {
+            string projectBase = CreateTempDir(), picked = CreateTempDir();
+            try
+            {
+                Assert.Empty(OvertureDataPaths.ReadDownloadFolders(projectBase));
+                OvertureDataPaths.RememberDownloadFolder(projectBase, Path.Combine(projectBase, "Data", "2026-12-16.0"));
+                OvertureDataPaths.RememberDownloadFolder(projectBase, picked);
+                OvertureDataPaths.RememberDownloadFolder(projectBase, picked + Path.DirectorySeparatorChar);
+                Assert.Equal(new[] { picked }, OvertureDataPaths.ReadDownloadFolders(projectBase));
+
+                File.WriteAllText(Path.Combine(projectBase, "download-folders.json"), "not json");
+                Assert.Empty(OvertureDataPaths.ReadDownloadFolders(projectBase));
+            }
+            finally { Directory.Delete(projectBase, recursive: true); Directory.Delete(picked, recursive: true); }
         }
 
         private static Func<string, bool> Has(string type) => folder => Directory.Exists(Path.Combine(folder, type));

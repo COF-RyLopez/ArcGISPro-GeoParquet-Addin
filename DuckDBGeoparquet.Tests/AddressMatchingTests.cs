@@ -163,6 +163,41 @@ namespace DuckDBGeoparquet.Tests
         public void SplitsPathsFromTheBrowseWindow(string path, string file, string table) =>
             Assert.Equal((file, table), GeocodeFileReader.SplitPath(path));
 
+        // Every value is text, so GDAL doesn't see the first row as column names.
+        [SkippableTheory]
+        [InlineData("('Address', 'Postcode'), ('1 Main St', '93706'), ('9 Main St', '93721')", "Address,Postcode")]
+        [InlineData("(NULL, NULL), ('Address', 'Postcode'), ('1 Main St', '93706'), ('9 Main St', '93721')", "Address,Postcode")]
+        [InlineData("('Address', 'address'), ('1 Main St', 'a'), ('9 Main St', 'b')", "Address,address_2")]
+        [InlineData("('Address', NULL), ('1 Main St', 'a'), ('9 Main St', 'b')", "Address,Column2")]
+        [InlineData("('1 Main St', '93706'), ('9 Main St', '93721')", "Column1,Column2")]
+        public async Task ReadsExcelSheetsOfText(string rows, string columns)
+        {
+            TestSpatialExtension.Load(_connection);
+            WriteSheet("text.xlsx", rows);
+            foreach (string path in new[] { InFolder("text.xlsx"), InFolder("text.xlsx") + "/Sheet1$" })
+            {
+                var table = await GeocodeFileReader.ReadAsync(_connection, path);
+                Assert.Equal(columns, string.Join(",", table.Columns.Select(c => c.Name)));
+                Assert.Equal(new[] { "1 Main St", "9 Main St" }, Enumerable.Range(0, table.Rows.Count).Select(i => table.GetAddress(i).Line));
+            }
+        }
+
+        [SkippableFact]
+        public async Task ExcelProblems_AreExplained()
+        {
+            TestSpatialExtension.Load(_connection);
+            WriteSheet("other.xlsx", "('Site', 'Postcode'), ('A', '93706')");
+            Assert.Contains("Columns found: Site, Postcode", (await Assert.ThrowsAsync<InvalidOperationException>(
+                () => GeocodeFileReader.ReadAsync(_connection, InFolder("other.xlsx")))).Message);
+            // Asking st_read for a missing sheet would crash the process.
+            Assert.Contains("Pick one of these: Sheet1", (await Assert.ThrowsAsync<InvalidOperationException>(
+                () => GeocodeFileReader.ReadAsync(_connection, InFolder("other.xlsx") + "/MyRange"))).Message);
+        }
+
+        /// <summary>A sheet with these rows and no column names of its own.</summary>
+        private void WriteSheet(string name, string rows) =>
+            Sql($"COPY (SELECT * FROM (VALUES {rows}) v(\"Field1\", \"Field2\")) TO '{InFolder(name)}' WITH (FORMAT GDAL, DRIVER 'XLSX', LAYER_NAME 'Sheet1', LAYER_CREATION_OPTIONS 'HEADERS=NO')");
+
         [SkippableTheory]
         [InlineData("XLSX", "in.xlsx")]
         [InlineData("GPKG", "in.gpkg")]

@@ -520,8 +520,15 @@ namespace DuckDBGeoparquet.Views
         public string DataOutputPath
         {
             get => _dataOutputPath;
-            set => SetProperty(ref _dataOutputPath, value);
+            set
+            {
+                SetProperty(ref _dataOutputPath, value);
+                NotifyPropertyChanged(nameof(HasCustomDownloadFolder));
+            }
         }
+
+        /// <summary>Whether downloads go to a folder the user picked, which every project then uses.</summary>
+        public bool HasCustomDownloadFolder => !string.IsNullOrWhiteSpace(_customDataOutputPath);
 
         private string _selectedCompression = new AddinSettings().EffectiveCompression(ArcGISProVersionHelper.IsPro36OrLater);
         public string SelectedCompression

@@ -1,3 +1,4 @@
+using ArcGIS.Desktop.Core.Events;
 using ArcGIS.Core.CIM;
 using ArcGIS.Core.Geometry;
 using ArcGIS.Desktop.Framework;
@@ -60,7 +61,15 @@ namespace DuckDBGeoparquet.Views
             }
 
             InitializeRuntime();
+            ProjectOpenedEvent.Subscribe(OnProjectOpened);
         }
+
+        // The pane outlives the project it was opened in: its data and locator belong to the new one.
+        private void OnProjectOpened(ProjectEventArgs args) => FrameworkApplication.Current.Dispatcher.InvokeAsync(() =>
+        {
+            RefreshLocatorStatus();
+            _ = RefreshDataStatusAsync();
+        });
 
         protected override async Task InitializeAsync()
         {
