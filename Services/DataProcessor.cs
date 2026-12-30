@@ -183,7 +183,7 @@ namespace DuckDBGeoparquet.Services
                 var rowCountStopwatch = Stopwatch.StartNew();
                 command.CommandText = "SELECT COUNT(*) FROM current_table";
                 var count = await command.ExecuteScalarAsync(cancellationToken);
-                _lastRowCount = Convert.ToInt64(count);
+                _lastRowCount = GeoParquetSql.ToInt64(count);
                 _lastSourceColumns = columnNames;
                 rowCountStopwatch.Stop();
                 progress?.Report($"Successfully loaded {count:N0} rows from S3");
@@ -192,7 +192,7 @@ namespace DuckDBGeoparquet.Services
                     $"[perf][ingest:{typeLabel}] row-count rows={count} provenance={includeSourceProvenance} elapsed={FormatElapsed(rowCountStopwatch.Elapsed)}");
 
                 // Early exit for empty datasets to avoid unnecessary processing
-                if (Convert.ToInt64(count) == 0)
+                if (GeoParquetSql.ToInt64(count) == 0)
                 {
                     progress?.Report("Dataset is empty - no features to process");
                     AddinLog.Write("Early exit: Dataset contains no rows");

@@ -81,6 +81,20 @@ namespace DuckDBGeoparquet.Tests
             Assert.False(isWkb);
         }
 
+        [Theory]
+        [InlineData("GEOMETRY('OGC:CRS84')")]
+        [InlineData("GEOMETRY('EPSG:4326')")]
+        [InlineData("geometry")]
+        public void PickGeometryColumn_AcceptsCrsParameterizedGeometryTypes(string type)
+        {
+            var (column, isWkb) = UserSourceStore.PickGeometryColumn(new List<(string, string)>
+            {
+                ("id", "VARCHAR"), ("geom", type)
+            });
+            Assert.Equal("geom", column);
+            Assert.False(isWkb);
+        }
+
         [Fact]
         public void PickGeometryColumn_FallsBackToWkbByConventionalName()
         {

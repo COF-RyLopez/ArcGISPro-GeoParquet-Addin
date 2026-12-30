@@ -206,8 +206,8 @@ namespace DuckDBGeoparquet.Services
                         o.overture_number_norm,
                         o.overture_street_rest_norm,
                         ST_Distance_Spheroid(
-                            ST_Point(u.latitude, u.longitude)::POINT_2D,
-                            ST_Point(o.overture_latitude, o.overture_longitude)::POINT_2D
+                            ST_Point(u.longitude, u.latitude)::POINT_2D,
+                            ST_Point(o.overture_longitude, o.overture_latitude)::POINT_2D
                         ) AS distance_m
                     FROM user_prepared u
                     JOIN overture_places o
@@ -504,8 +504,8 @@ namespace DuckDBGeoparquet.Services
                         o.overture_number_norm,
                         o.overture_postcode_norm,
                         ST_Distance_Spheroid(
-                            ST_Point(u.latitude, u.longitude)::POINT_2D,
-                            ST_Point(o.overture_latitude, o.overture_longitude)::POINT_2D
+                            ST_Point(u.longitude, u.latitude)::POINT_2D,
+                            ST_Point(o.overture_longitude, o.overture_latitude)::POINT_2D
                         ) AS distance_m
                     FROM user_prepared u
                     JOIN overture_addresses o

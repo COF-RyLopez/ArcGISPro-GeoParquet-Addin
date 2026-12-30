@@ -237,6 +237,7 @@ SET memory_limit='{GeoParquetSql.EscapeSqlLiteral(memoryLimit)}';
 SET max_memory='{GeoParquetSql.EscapeSqlLiteral(maxMemory)}';
 SET temp_directory='{tempDir}';
 SET threads={Math.Max(1, threads)};
+SET geometry_always_xy=true; -- DuckDB 2.0: spheroid functions error unless set; true is x=lon, y=lat
 {PresetCatalog.SourceCoopSecretSql}";
         }
 
