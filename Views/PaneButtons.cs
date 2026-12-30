@@ -69,6 +69,14 @@ namespace DuckDBGeoparquet.Views
             new AddSourceWindow { Owner = FrameworkApplication.Current.MainWindow }.ShowDialog();
     }
 
+    /// <summary>Opens the dialog that builds a county's NENA geodatabase from its agencies' own services.</summary>
+    internal class NenaBuildButton : PaneButton
+    {
+        protected override string PaneTitle => "Build NENA Data";
+        protected override void ShowPane() =>
+            new NenaBuildWindow { Owner = FrameworkApplication.Current.MainWindow }.ShowDialog();
+    }
+
     /// <summary>
     /// Per-provider ribbon buttons. Each opens the GeoParquet Data Loader scoped to that
     /// provider's group in the theme tree. Overture themes are the top-level nodes, so

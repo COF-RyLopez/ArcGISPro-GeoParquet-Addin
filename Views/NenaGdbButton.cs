@@ -41,11 +41,18 @@ namespace DuckDBGeoparquet.Views
                 string addInFolder = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location) ?? ".";
                 var builder = new NenaGdbBuilder(new ArcGisGeoprocessingRunner());
                 var result = await builder.BuildAsync(gpkg, gdb, NenaGdbBuilder.BundledTemplatePath(addInFolder), overwrite);
+                if (!result.Succeeded) // nothing was replaced, so the .load.txt beside an existing geodatabase stays too
+                {
+                    AddinLog.Write("NENA GDB build failed: " + string.Join(" | ", result.Messages));
+                    MessageBox.Show(result.Messages.LastOrDefault() ?? "The geodatabase could not be built.", Title,
+                        MessageBoxButton.OK, MessageBoxImage.Error);
+                    return;
+                }
                 string log = Path.ChangeExtension(gdb, ".load.txt");
                 await File.WriteAllLinesAsync(log, result.Messages);
                 string last = result.Messages.LastOrDefault() ?? string.Empty;
                 MessageBox.Show($"{last}\n\nDetails: {log}", Title,
-                    MessageBoxButton.OK, result.Succeeded ? MessageBoxImage.Information : MessageBoxImage.Error);
+                    MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch (Exception ex)
             {
