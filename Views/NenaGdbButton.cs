@@ -11,7 +11,7 @@ namespace DuckDBGeoparquet.Views
 {
     /// <summary>
     /// Builds a NENA NG9-1-1 file geodatabase from a statewide NENA GeoPackage and its export report, using
-    /// NENA's v3.0 template bundled with the add-in (no download).
+    /// NENA's v3.0 template bundled with the add-in (no download). Not on the ribbon yet; see Config.daml.
     /// </summary>
     internal class NenaGdbButton : Button
     {
