@@ -1,5 +1,6 @@
 using DuckDBGeoparquet.Models;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 using Xunit;
 
@@ -30,13 +31,17 @@ namespace DuckDBGeoparquet.Tests
         }
 
         [Theory]
-        [InlineData("snappy", "SNAPPY")]
-        [InlineData("GZIP", "GZIP")]
-        [InlineData("lz4", "ZSTD")]
-        [InlineData(null, "ZSTD")]
-        public void Compression_AcceptsOnlyOfferedOptions(string stored, string expected)
+        [InlineData("snappy", true, "SNAPPY")]
+        [InlineData("GZIP", true, "GZIP")]
+        [InlineData("lz4", true, "ZSTD")]
+        [InlineData(null, true, "ZSTD")]
+        [InlineData("ZSTD", false, "SNAPPY")] // Pro 3.5
+        [InlineData("GZIP", false, "GZIP")]
+        [InlineData(null, false, "SNAPPY")]
+        public void Compression_AcceptsOnlyWhatThisProReads(string stored, bool proReadsZstd, string expected)
         {
-            Assert.Equal(expected, new AddinSettings { Compression = stored }.EffectiveCompression);
+            Assert.Equal(expected, new AddinSettings { Compression = stored }.EffectiveCompression(proReadsZstd));
+            Assert.Equal(proReadsZstd, AddinSettings.CompressionOptionsFor(proReadsZstd).Contains("ZSTD"));
         }
 
         [Fact]
@@ -53,7 +58,7 @@ namespace DuckDBGeoparquet.Tests
             };
             var loaded = JsonSerializer.Deserialize<AddinSettings>(JsonSerializer.Serialize(saved));
             Assert.Equal(saved.CustomDataOutputPath, loaded.CustomDataOutputPath);
-            Assert.Equal("SNAPPY", loaded.EffectiveCompression);
+            Assert.Equal("SNAPPY", loaded.EffectiveCompression(proReadsZstd: true));
             Assert.Equal("2.0", loaded.GeoParquetVersion);
             Assert.True(loaded.AddSourceProvenanceFields);
             Assert.True(loaded.SaveToFileGeodatabase);
@@ -65,7 +70,7 @@ namespace DuckDBGeoparquet.Tests
         {
             var loaded = JsonSerializer.Deserialize<AddinSettings>("{\"HttpProxy\":\"proxy:8080\",\"MemoryLimit\":\"2GB\"}");
             Assert.Null(loaded.CustomDataOutputPath);
-            Assert.Equal("ZSTD", loaded.EffectiveCompression);
+            Assert.Equal("ZSTD", loaded.EffectiveCompression(proReadsZstd: true));
             Assert.False(loaded.AddSourceProvenanceFields);
             Assert.False(loaded.SaveToFileGeodatabase);
         }

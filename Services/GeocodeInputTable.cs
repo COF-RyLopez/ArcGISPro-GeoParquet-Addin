@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Text.RegularExpressions;
 
 namespace DuckDBGeoparquet.Services
 {
@@ -68,6 +69,10 @@ namespace DuckDBGeoparquet.Services
             string[] names = [.. columnNames.Select(NormalizeName)];
             return Find(names, AddressNames) >= 0 || Find(names, StreetNames) >= 0;
         }
+
+        /// <summary>Without a header: the first cell that reads like "123 Main St", or else the first cell.</summary>
+        public static int FindAddressCell(IEnumerable<string> cells) =>
+            Math.Max(cells.ToList().FindIndex(c => Regex.IsMatch(c, @"^\s*\d+\S*\s+\S*\p{L}")), 0);
 
         /// <summary>Whether a first row reads as column names rather than as an address.</summary>
         public static bool LooksLikeHeader(IEnumerable<string> cells)

@@ -1,3 +1,4 @@
+using ArcGIS.Desktop.Core.Events;
 using ArcGIS.Core.CIM;
 using ArcGIS.Desktop.Framework;
 using ArcGIS.Desktop.Framework.Contracts;
@@ -209,6 +210,7 @@ namespace DuckDBGeoparquet.Views
             UseSelectedFeaturesCommand = new RelayCommand(() => CaptureSelectedFeatures(), () => UseSelectedFeatureExtent);
             RefreshExtentLayersCommand = new RelayCommand(async () => await RefreshExtentLayersAsync());
             BrowseDataLocationCommand = new RelayCommand(() => BrowseDataLocation());
+            UseProjectDownloadFolderCommand = new RelayCommand(() => UseProjectDownloadFolder());
             BrowseFileGeodatabaseCommand = new RelayCommand(() => BrowseFileGeodatabase(), () => SaveToFileGeodatabase);
             ApplyManualReleaseCommand = new RelayCommand(() => ApplyManualRelease(), () => !string.IsNullOrWhiteSpace(ManualReleaseText));
             NextCommand = new RelayCommand(async () => {
@@ -251,6 +253,7 @@ namespace DuckDBGeoparquet.Views
 
             CustomExtentTool.ExtentCreatedStatic += OnExtentCreated;
             CustomPolygonTool.PolygonCreatedStatic += OnAoiPolygonCreated;
+            ProjectOpenedEvent.Subscribe(OnProjectOpened);
 
             Themes = new ObservableCollection<SelectableThemeItem>();
             LogOutput = new StringBuilder();
@@ -271,6 +274,15 @@ namespace DuckDBGeoparquet.Views
             // explicitly would cause double initialization which leads to
             // errors such as attempting to open the DuckDB connection twice.
         }
+
+        // The pane outlives the project it was opened in, and the default download folder and
+        // the custom sources belong to the project.
+        private void OnProjectOpened(ProjectEventArgs args) => FrameworkApplication.Current.Dispatcher.InvokeAsync(() =>
+        {
+            if (IsWorking) return;
+            DataOutputPath = ResolveDataOutputPath();
+            RebuildCustomSourcesNode();
+        });
 
         protected override async Task InitializeAsync()
         {
@@ -599,6 +611,7 @@ namespace DuckDBGeoparquet.Views
                 string aoiPolygonWkt = UsePolygonExtent ? _aoiPolygonWkt
                     : UseSelectedFeatureExtent ? _selectedFeatureWkt : null;
                 bool clipToAoi = aoiPolygonWkt != null && ClipToAoiPolygon;
+                DataOutputPath = ResolveDataOutputPath(); // the open project's folder, unless one was picked
                 string dataDirectory = Path.GetFullPath(DataOutputPath);
                 var targetView = ActiveMapResolver.GetMapView();
                 var targetMap = targetView?.Map;
@@ -687,6 +700,8 @@ namespace DuckDBGeoparquet.Views
                     throw new InvalidOperationException($"{failed} of {selected.Count} datasets failed. Previous data is preserved; retry the download.");
                 // Commit is a short, non-cancellable publish boundary after all files validate.
                 string adoptedPath = await Task.Run(() => snapshot.Commit());
+                try { OvertureDataPaths.RememberDownloadFolder(DeterminedDefaultMfcBasePath, dataDirectory); }
+                catch (Exception ex) { AddinLog.Write($"Could not remember the download folder: {ex.Message}"); }
                 _dataProcessor.LayerManager.RelocatePendingLayers(snapshot.StagingPath, adoptedPath);
                 if (SaveToFileGeodatabase)
                 {

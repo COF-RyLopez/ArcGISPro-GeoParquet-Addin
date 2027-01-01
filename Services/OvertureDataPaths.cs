@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.Json;
 
 namespace DuckDBGeoparquet.Services
 {
@@ -19,7 +20,72 @@ namespace DuckDBGeoparquet.Services
         /// that MFC generation consumes. Returns null when the directory is
         /// missing or has no subfolders.
         /// </summary>
-        public static string ResolveNewestReleaseFolder(string dataDirectory)
+        /// <param name="downloadFolders">Folders picked under Save options. A download in one of
+        /// them is used when it is newer than the one in <paramref name="dataDirectory"/>.</param>
+        public static string ResolveNewestReleaseFolder(string dataDirectory, IEnumerable<string> downloadFolders = null)
+        {
+            string inProject = ResolveNewestIn(dataDirectory);
+            var picked = DownloadsIn(downloadFolders).OrderByDescending(d => d.Stamp).FirstOrDefault();
+            if (picked.Path == null) return inProject;
+            return inProject == null || picked.Stamp > Stamp(inProject) ? picked.Path : inProject;
+        }
+
+        private static DateTime Stamp(string folder)
+        {
+            string manifest = Path.Combine(folder, DownloadSnapshot.ManifestName);
+            return File.Exists(manifest) ? File.GetLastWriteTimeUtc(manifest) : Directory.GetLastWriteTimeUtc(folder);
+        }
+
+        /// <summary>
+        /// Finished downloads directly in folders the user picked. Downloads are saved directly
+        /// in them; anything else there is the user's own. A folder that can't be read is skipped.
+        /// </summary>
+        private static List<(string Path, DateTime Stamp)> DownloadsIn(IEnumerable<string> folders)
+        {
+            var found = new List<(string, DateTime)>();
+            foreach (string folder in folders ?? [])
+            {
+                if (string.IsNullOrWhiteSpace(folder) || !Directory.Exists(folder)) continue;
+                try
+                {
+                    found.AddRange(Directory.GetDirectories(folder)
+                        .Where(d => !Path.GetFileName(d).StartsWith('.') && File.Exists(Path.Combine(d, DownloadSnapshot.ManifestName)))
+                        .Select(d => (Path.GetFullPath(d), Stamp(d))));
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            }
+            return found;
+        }
+
+        private const string DownloadFoldersFile = "download-folders.json";
+
+        /// <summary>
+        /// Remembers a folder outside the project that this project saved a download in, so its
+        /// tools still find that download after another folder is picked.
+        /// </summary>
+        public static void RememberDownloadFolder(string addinDataBase, string folder)
+        {
+            var folders = ReadDownloadFolders(addinDataBase);
+            string full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
+            string own = Path.GetFullPath(Path.Combine(addinDataBase, "Data"));
+            if ((full + Path.DirectorySeparatorChar).StartsWith(own + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) ||
+                folders.Contains(full, StringComparer.OrdinalIgnoreCase)) return;
+            folders.Add(full);
+            Directory.CreateDirectory(addinDataBase);
+            File.WriteAllText(Path.Combine(addinDataBase, DownloadFoldersFile), JsonSerializer.Serialize(folders));
+        }
+
+        public static List<string> ReadDownloadFolders(string addinDataBase)
+        {
+            string file = Path.Combine(addinDataBase, DownloadFoldersFile);
+            try
+            {
+                return File.Exists(file) ? JsonSerializer.Deserialize<List<string>>(File.ReadAllText(file)) ?? [] : [];
+            }
+            catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException) { return []; }
+        }
+
+        private static string ResolveNewestIn(string dataDirectory)
         {
             if (string.IsNullOrWhiteSpace(dataDirectory) || !Directory.Exists(dataDirectory))
                 return null;
@@ -49,11 +115,11 @@ namespace DuckDBGeoparquet.Services
         /// <paramref name="root"/> itself is tried; the project data folder passes false so a
         /// first download still in staging is never read. Null when none match.
         /// </summary>
-        public static string FindNewestFolderContaining(string root, Func<string, bool> hasData, bool allowPlainRoot = true)
+        /// <param name="downloadFolders">Folders picked under Save options, searched as well.</param>
+        public static string FindNewestFolderContaining(string root, Func<string, bool> hasData, bool allowPlainRoot = true,
+            IEnumerable<string> downloadFolders = null)
         {
             if (hasData == null) throw new ArgumentNullException(nameof(hasData));
-            if (string.IsNullOrWhiteSpace(root) || !Directory.Exists(root))
-                return null;
 
             var candidates = new List<(string Path, DateTime Stamp)>();
             void AddSnapshotsAndLegacy(DirectoryInfo parent)
@@ -66,14 +132,19 @@ namespace DuckDBGeoparquet.Services
                 }
             }
 
-            var rootInfo = new DirectoryInfo(root);
-            string rootManifest = Path.Combine(root, DownloadSnapshot.ManifestName);
-            if (File.Exists(rootManifest)) candidates.Add((rootInfo.FullName, File.GetLastWriteTimeUtc(rootManifest)));
-            AddSnapshotsAndLegacy(rootInfo);
-            foreach (var release in rootInfo.EnumerateDirectories().Where(d => !d.Name.StartsWith(".") &&
-                         !File.Exists(Path.Combine(d.FullName, DownloadSnapshot.ManifestName))))
-                AddSnapshotsAndLegacy(release);
-            if (candidates.Count == 0 && allowPlainRoot) candidates.Add((rootInfo.FullName, rootInfo.LastWriteTimeUtc)); // a plain folder the user picked
+            if (!string.IsNullOrWhiteSpace(root) && Directory.Exists(root))
+            {
+                var rootInfo = new DirectoryInfo(root);
+                string rootManifest = Path.Combine(root, DownloadSnapshot.ManifestName);
+                if (File.Exists(rootManifest)) candidates.Add((rootInfo.FullName, File.GetLastWriteTimeUtc(rootManifest)));
+                AddSnapshotsAndLegacy(rootInfo);
+                foreach (var release in rootInfo.EnumerateDirectories().Where(d => !d.Name.StartsWith(".") &&
+                             !File.Exists(Path.Combine(d.FullName, DownloadSnapshot.ManifestName))))
+                    AddSnapshotsAndLegacy(release);
+                if (candidates.Count == 0 && allowPlainRoot) candidates.Add((rootInfo.FullName, rootInfo.LastWriteTimeUtc)); // a plain folder the user picked
+            }
+
+            candidates.AddRange(DownloadsIn(downloadFolders));
 
             return candidates
                 .GroupBy(c => c.Path, StringComparer.OrdinalIgnoreCase).Select(g => g.First())

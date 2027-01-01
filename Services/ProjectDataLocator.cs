@@ -1,6 +1,7 @@
 using ArcGIS.Desktop.Core;
 using DuckDBGeoparquet.Models;
 using System;
+using System.Collections.Generic;
 using System.IO;
 
 namespace DuckDBGeoparquet.Services
@@ -61,11 +62,19 @@ namespace DuckDBGeoparquet.Services
         public static string GetDataDirectory() => Path.Combine(GetAddinDataBase(), "Data");
 
         /// <summary>
-        /// The most recently loaded release folder under <see cref="GetDataDirectory"/>,
-        /// or null if nothing has been loaded. This is the folder the MFC
+        /// Folders outside <see cref="GetDataDirectory"/> that can hold this project's downloads:
+        /// the one now picked under the Data Loader's Save options, and those this project saved
+        /// to before. The Geocoder, locator, GERSify and MFC tools look here too.
+        /// </summary>
+        public static IReadOnlyList<string> GetDownloadFolders() =>
+            [AddinSettingsStore.Load().CustomDataOutputPath, .. OvertureDataPaths.ReadDownloadFolders(GetAddinDataBase())];
+
+        /// <summary>
+        /// The most recent download under <see cref="GetDataDirectory"/> or in
+        /// <see cref="GetDownloadFolders"/>, or null if nothing has been loaded. This is the folder the MFC
         /// generator needs (it directly contains the per-type subfolders).
         /// </summary>
         public static string GetNewestLoadedReleaseFolder() =>
-            OvertureDataPaths.ResolveNewestReleaseFolder(GetDataDirectory());
+            OvertureDataPaths.ResolveNewestReleaseFolder(GetDataDirectory(), GetDownloadFolders());
     }
 }

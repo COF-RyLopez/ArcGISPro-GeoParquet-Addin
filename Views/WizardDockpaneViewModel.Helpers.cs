@@ -590,6 +590,14 @@ namespace DuckDBGeoparquet.Views
             }
         }
 
+        private void UseProjectDownloadFolder()
+        {
+            _customDataOutputPath = null;
+            DataOutputPath = ResolveDataOutputPath();
+            PersistAddinSettings();
+            AddToLog($"Data files will be saved to: {DataOutputPath}");
+        }
+
         private void BrowseFileGeodatabase()
         {
             string folder = UiActions.BrowseForGeodatabaseOrFolder(

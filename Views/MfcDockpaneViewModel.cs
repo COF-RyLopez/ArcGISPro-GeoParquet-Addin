@@ -1,4 +1,5 @@
 using ArcGIS.Desktop.Core;
+using ArcGIS.Desktop.Core.Events;
 using ArcGIS.Desktop.Framework;
 using ArcGIS.Desktop.Framework.Threading.Tasks;
 using ArcGIS.Desktop.Framework.Contracts;
@@ -29,8 +30,22 @@ namespace DuckDBGeoparquet.Views
 
             // Default output under the add-in's data base, matching the wizard
             // (<project>\OvertureProAddinData\Connections, MyDocuments fallback).
-            MfcOutputPath = Path.Combine(ProjectDataLocator.GetAddinDataBase(), "Connections");
+            UseProjectOutputFolder();
+            ProjectOpenedEvent.Subscribe(OnProjectOpened);
         }
+
+        private string _projectOutputPath;
+
+        private void UseProjectOutputFolder()
+        {
+            string projectPath = Path.Combine(ProjectDataLocator.GetAddinDataBase(), "Connections");
+            if (MfcOutputPath == _projectOutputPath) MfcOutputPath = projectPath; // else the user picked one
+            _projectOutputPath = projectPath;
+        }
+
+        // The pane outlives the project it was opened in.
+        private void OnProjectOpened(ProjectEventArgs args) =>
+            FrameworkApplication.Current.Dispatcher.InvokeAsync(UseProjectOutputFolder);
 
         protected override Task InitializeAsync()
         {
@@ -197,9 +212,10 @@ namespace DuckDBGeoparquet.Views
                 string sourceDataPath;
                 if (UsePreviouslyLoadedData)
                 {
-                    // Newest release folder under <project>\OvertureProAddinData\Data —
-                    // the folder that directly holds the per-type subfolders the MFC needs.
-                    sourceDataPath = ProjectDataLocator.GetNewestLoadedReleaseFolder();
+                    // Newest download in the project's data folder or the folder picked under
+                    // Save options: the folder that directly holds the per-type subfolders the MFC needs.
+                    sourceDataPath = ProjectDataLocator.GetNewestLoadedReleaseFolder()
+                        ?? throw new InvalidOperationException("No downloaded data was found. Download data with the Data Loader first, or choose a folder.");
                 }
                 else
                 {

@@ -316,12 +316,12 @@ namespace DuckDBGeoparquet.Services
         private static string FindNewestFolder(string dataType)
         {
             string dataRoot = ResolveDataRootPath();
-            if (string.IsNullOrWhiteSpace(dataRoot) || !Directory.Exists(dataRoot)) return null;
+            if (string.IsNullOrWhiteSpace(dataRoot)) return null;
             return OvertureDataPaths.FindNewestFolderContaining(dataRoot, folder =>
             {
                 string dir = Path.Combine(folder, dataType);
                 return Directory.Exists(dir) && Directory.EnumerateFiles(dir, "*.parquet").Any();
-            }, allowPlainRoot: false);
+            }, allowPlainRoot: false, downloadFolders: ProjectDataLocator.GetDownloadFolders());
         }
 
         /// <summary>The newest downloaded file of a type, preferring the original over the display copy.</summary>

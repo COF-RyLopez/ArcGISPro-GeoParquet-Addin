@@ -18,6 +18,11 @@ snapshot folders, and added to the map as styled layers.
   test suite against the real DuckDB engine. It must stay green. The test
   project compiles a curated set of product files (linked in its csproj);
   code referenced from those files must not pull in ArcGIS assemblies.
+- **Oldest supported ArcGIS Pro: 3.5.** The add-in is built once, with the 3.5 SDK
+  on .NET 8, and newer 3.x versions load it. Don't raise the Esri package, the
+  target framework or `desktopVersion`, and don't use APIs added after 3.5; each
+  drops users on older versions. A behavior that needs a newer Pro checks
+  `ArcGISProVersionHelper` first.
 - **Windows only**: the full add-in (`DuckDBGeoparquet.csproj`) compiles only
   where the ArcGIS Pro SDK is installed. ArcGIS-facing code (anything under
   `Views/` touching `ArcGIS.*`, plus `Config.daml`) cannot be compiled or run
@@ -92,7 +97,8 @@ comes up.
 
 `.mcp.json` registers Esri's developer documentation MCP server
 (`https://developers-mcp.arcgis.com/mcp`, free, no ArcGIS login). Use its
-`pro-sdk` focus area to check Pro SDK 3.7 APIs instead of guessing. Esri's
+`pro-sdk` focus area to check Pro SDK APIs instead of guessing (its answers may describe
+APIs newer than the 3.5 SDK this add-in is built with). Esri's
 `esri-developer-agent-skills` plugin itself is not installed: it has no Pro SDK
 skill (its routing file says so). GitHub Copilot reads
 `.github/copilot-instructions.md`, which points here.

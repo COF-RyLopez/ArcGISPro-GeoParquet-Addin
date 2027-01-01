@@ -22,6 +22,7 @@ namespace DuckDBGeoparquet.Services
     {
         public const string AddressTable = "address_points";
         public const string PlaceTable = "place_points";
+        private const string PointCompression = "SNAPPY"; // a Pro tool reads these files, and Pro 3.5 can't read ZSTD
 
         // Role fields as in the samples of Esri's Create Locator help page; unit is from Esri's NENA locator sample.
         private static readonly (string Role, string Column)[] AddressFields =
@@ -111,7 +112,7 @@ namespace DuckDBGeoparquet.Services
                         ST_Point(any_value(a.longitude), any_value(a.latitude)) AS geometry
                     FROM locator_addresses a JOIN locator_streets s ON s.street = a.street
                         LEFT JOIN locator_regions r ON r.code = a.state LEFT JOIN locator_countries c ON c.code2 = upper(a.country)
-                    GROUP BY ALL", addressOutput)).ConfigureAwait(false);
+                    GROUP BY ALL", addressOutput, PointCompression)).ConfigureAwait(false);
 
                 if (placeFile != null)
                     await WritePlacesAsync(command, connection, placeFile, placeOutput, List, Run, token).ConfigureAwait(false);
@@ -159,7 +160,7 @@ namespace DuckDBGeoparquet.Services
                 SELECT p.place_name, p.category, l.house_number, l.street_name, p.city, coalesce(r.name, p.region) AS region, p.postal,
                     c.code3 AS country_code, p.geometry
                 FROM locator_places p LEFT JOIN locator_place_lines l ON l.line = p.line
-                    LEFT JOIN locator_regions r ON r.code = p.region LEFT JOIN locator_countries c ON c.code2 = upper(p.country)", output)).ConfigureAwait(false);
+                    LEFT JOIN locator_regions r ON r.code = p.region LEFT JOIN locator_countries c ON c.code2 = upper(p.country)", output, PointCompression)).ConfigureAwait(false);
         }
 
         private static async Task WriteLookupAsync(DuckDBCommand command, DuckDBConnection connection, string table, string[] columns,

@@ -46,7 +46,7 @@ namespace DuckDBGeoparquet.Services
                 case ".xls":
                     throw new InvalidOperationException("Old Excel files (.xls) can't be read. Open the file in Excel and save it as .xlsx.");
                 case ".gdb" or ".xlsx" or ".gpkg" or ".dbf":
-                    return await ReadWithSpatialAsync(connection, file, table, token).ConfigureAwait(false);
+                    return await ReadWithSpatialAsync(connection, file, table, path[file.Length..].Contains('$'), token).ConfigureAwait(false);
                 case ".csv" or ".txt" or ".tsv" or ".tab":
                     return ParseDelimited(await File.ReadAllLinesAsync(file, token).ConfigureAwait(false));
                 default:
@@ -55,29 +55,147 @@ namespace DuckDBGeoparquet.Services
             }
         }
 
-        private static async Task<GeocodeInputTable> ReadWithSpatialAsync(DuckDBConnection connection, string file, string table, CancellationToken token)
+        private static async Task<GeocodeInputTable> ReadWithSpatialAsync(DuckDBConnection connection, string file, string table, bool namesSheet, CancellationToken token)
         {
             string source = GeoParquetSql.EscapeSqlLiteral(file.Replace('\\', '/'));
-            using var command = connection.CreateCommand();
-            if (table == null)
+            string name = Path.GetFileName(file);
+            bool excel = file.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase);
+            if (file.EndsWith(".gdb", StringComparison.OrdinalIgnoreCase))
             {
-                if (file.EndsWith(".gdb", StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidOperationException($"Open {Path.GetFileName(file)} in the browse window and pick one table in it.");
-                command.CommandText = $"SELECT l.name, list_transform(l.fields, lambda f: f.name) FROM (SELECT unnest(layers) AS l FROM st_read_meta('{source}'))";
-                var tables = new List<(string Name, List<string> Fields)>();
-                using (var reader = await command.ExecuteReaderAsync(token).ConfigureAwait(false))
-                    while (await reader.ReadAsync(token).ConfigureAwait(false))
-                        tables.Add((reader.GetString(0), reader.GetFieldValue<List<string>>(1)));
-                var usable = tables.Where(t => GeocodeInputTable.HasAddressColumn(t.Fields)).Select(t => t.Name).ToList();
-                if (usable.Count == 0)
-                    throw new InvalidOperationException($"No sheet or table in {Path.GetFileName(file)} has an address column. Name one column Address.");
-                if (usable.Count > 1)
-                    throw new InvalidOperationException(
-                        $"{Path.GetFileName(file)} has several tables with addresses: {string.Join(", ", usable)}. Open it in the browse window and pick one.");
-                table = usable[0];
+                if (table == null) throw new InvalidOperationException($"Open {name} in the browse window and pick one table in it.");
+                // st_read_meta lists nothing for a geodatabase, so its table name can't be checked below.
+                return await ReadTableAsync(connection, source, table, excel, token).ConfigureAwait(false);
             }
 
-            source = $"st_read('{source}', layer='{GeoParquetSql.EscapeSqlLiteral(table)}')";
+            var tables = new List<(string Name, List<string> Fields)>();
+            using (var command = connection.CreateCommand())
+            {
+                command.CommandText = $"SELECT l.name, list_transform(l.fields, lambda f: f.name) FROM (SELECT unnest(layers) AS l FROM st_read_meta('{source}'))";
+                using var reader = await command.ExecuteReaderAsync(token).ConfigureAwait(false);
+                while (await reader.ReadAsync(token).ConfigureAwait(false))
+                    tables.Add((reader.GetString(0), reader.GetFieldValue<List<string>>(1)));
+            }
+
+            if (table != null)
+            {
+                // st_read crashes the whole process when it is asked for a table that isn't there,
+                // for example a named range, which Pro lists beside a workbook's sheets.
+                var names = tables.Select(t => t.Name).ToList();
+                string found = excel ? FindSheet(names, table, namesSheet)
+                    : names.FirstOrDefault(n => n == table) ?? names.FirstOrDefault(n => string.Equals(n, table, StringComparison.OrdinalIgnoreCase));
+                table = found ?? throw new InvalidOperationException(
+                    $"{table} is not a {(excel ? "sheet" : "table")} that can be read in {name}. Pick one of these: {string.Join(", ", tables.Select(t => t.Name))}.");
+                return await ReadTableAsync(connection, source, table, excel, token).ConfigureAwait(false);
+            }
+
+            if (excel)
+            {
+                // The names listed above miss a header row when the sheet holds only text, so read each sheet.
+                var sheets = tables.Where(t => t.Fields.Count > 0).Select(t => t.Name).ToList();
+                if (sheets.Count == 0) throw new InvalidOperationException($"{name} is empty.");
+                if (sheets.Count == 1) return await ReadTableAsync(connection, source, sheets[0], excel, token).ConfigureAwait(false);
+                var withAddresses = new List<(string Name, GeocodeInputTable Table)>();
+                foreach (string sheet in sheets)
+                {
+                    var (columns, rows) = await ReadRowsAsync(connection, source, sheet, excel, token).ConfigureAwait(false);
+                    if (GeocodeInputTable.HasAddressColumn(columns.Select(c => c.Name)))
+                        withAddresses.Add((sheet, GeocodeInputTable.Create(columns, rows)));
+                }
+                return PickOnly(withAddresses, t => t.Name, name).Table;
+            }
+            table = PickOnly(tables.Where(t => GeocodeInputTable.HasAddressColumn(t.Fields)).ToList(), t => t.Name, name).Name;
+            return await ReadTableAsync(connection, source, table, excel, token).ConfigureAwait(false);
+        }
+
+        private static T PickOnly<T>(List<T> usable, Func<T, string> nameOf, string file) => usable.Count switch
+        {
+            1 => usable[0],
+            0 => throw new InvalidOperationException($"No sheet or table in {file} has an address column. Name one column Address."),
+            _ => throw new InvalidOperationException(
+                $"{file} has several tables with addresses: {string.Join(", ", usable.Select(nameOf))}. Open it in the browse window and pick one.")
+        };
+
+        /// <summary>
+        /// The sheet that <paramref name="picked"/> stands for, or null when none or several fit.
+        /// ArcGIS Pro turns a sheet name into a table name: it adds $, puts quotes around a name
+        /// with a space or other special character, then writes each character a table name can't
+        /// hold as _ (or #), with a T in front if it would not start with a letter. The sheet
+        /// My Sites arrives as T_My_Sites$_. A name without $ is a named range, not a sheet.
+        /// </summary>
+        public static string FindSheet(IReadOnlyList<string> sheets, string picked, bool namesSheet = true)
+        {
+            string exact = sheets.FirstOrDefault(s => s == picked)
+                ?? sheets.FirstOrDefault(s => string.Equals(s, picked, StringComparison.OrdinalIgnoreCase));
+            if (exact != null || !namesSheet) return exact;
+
+            string wanted = picked.TrimEnd('$');
+            var fits = sheets.Where(s => WrittenNames(s).Any(w => Stands(wanted, w))).ToList();
+            // My_Sites needs no quotes, so beside My Sites it is not the one that arrived with them.
+            if (fits.Count > 1) fits.RemoveAll(s => Regex.IsMatch(s, "^[A-Za-z][A-Za-z0-9_]*$"));
+            return fits.Count == 1 ? fits[0] : null;
+        }
+
+        private static IEnumerable<string> WrittenNames(string sheet)
+        {
+            foreach (string name in new[] { sheet, $"'{sheet}$'", $"'{sheet.Replace("'", "''")}$'" })
+            {
+                yield return name;
+                if (!char.IsLetter(name[0])) yield return "T" + name;
+            }
+        }
+
+        private static bool Stands(string written, string original) =>
+            written.Length == original.Length && written.Zip(original).All(c =>
+                char.ToUpperInvariant(c.First) == char.ToUpperInvariant(c.Second) ||
+                (c.First is '_' or '#' && !char.IsAsciiLetterOrDigit(c.Second)));
+
+        private static async Task<GeocodeInputTable> ReadTableAsync(DuckDBConnection connection, string source, string table, bool excel, CancellationToken token)
+        {
+            var (columns, rows) = await ReadRowsAsync(connection, source, table, excel, token).ConfigureAwait(false);
+            // An Excel sheet without column names is read like a text file without them.
+            if (excel && rows.Count > 0 && HasGeneratedNames(columns))
+                return GeocodeInputTable.CreateWithoutHeader(rows, GeocodeInputTable.FindAddressCell(rows[0].Select(c => c?.ToString() ?? "")));
+            return GeocodeInputTable.Create(columns, rows);
+        }
+
+        private static bool HasGeneratedNames(IReadOnlyList<GeocodeInputColumn> columns) =>
+            columns.Count > 0 && columns.Select((c, i) => c.Name == $"Field{i + 1}").All(generated => generated);
+
+        /// <summary>
+        /// A table's columns and rows. GDAL takes a sheet's first row as column names only when the
+        /// next row holds a number or date; in a sheet of text it names them Field1, Field2 and so on
+        /// and returns the real names as a row. Those are put back here.
+        /// </summary>
+        private static async Task<(List<GeocodeInputColumn> Columns, List<object[]> Rows)> ReadRowsAsync(
+            DuckDBConnection connection, string source, string table, bool excel, CancellationToken token)
+        {
+            string from = $"st_read('{source}', layer='{GeoParquetSql.EscapeSqlLiteral(table)}'";
+            (List<GeocodeInputColumn> Columns, List<object[]> Rows) result;
+            try
+            {
+                result = await QueryRowsAsync(connection, from + ")", token).ConfigureAwait(false);
+            }
+            catch (DuckDBException ex) when (excel && ex.Message.Contains("duplicate column name", StringComparison.OrdinalIgnoreCase))
+            {
+                result = await QueryRowsAsync(connection, from + ", open_options=['HEADERS=DISABLE'])", token).ConfigureAwait(false);
+            }
+            if (!excel || !HasGeneratedNames(result.Columns)) return result;
+
+            int header = result.Rows.FindIndex(r => r.Any(c => !string.IsNullOrWhiteSpace(c?.ToString())));
+            if (header < 0 || !GeocodeInputTable.LooksLikeHeader(result.Rows[header].Select(c => c?.ToString()))) return result;
+            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var columns = result.Rows[header].Select((cell, i) =>
+            {
+                string wanted = string.IsNullOrWhiteSpace(cell?.ToString()) ? $"Column{i + 1}" : cell.ToString().Trim(), unique = wanted;
+                for (int n = 2; !names.Add(unique); n++) unique = $"{wanted}_{n}";
+                return new GeocodeInputColumn(unique, result.Columns[i].Kind);
+            }).ToList();
+            return (columns, result.Rows.Skip(header + 1).ToList());
+        }
+
+        private static async Task<(List<GeocodeInputColumn> Columns, List<object[]> Rows)> QueryRowsAsync(DuckDBConnection connection, string source, CancellationToken token)
+        {
+            using var command = connection.CreateCommand();
             var kept = new List<string>();
             var columns = new List<GeocodeInputColumn>();
             command.CommandText = $"DESCRIBE SELECT * FROM {source}";
@@ -112,7 +230,7 @@ namespace DuckDBGeoparquet.Services
             var rows = new List<object[]>();
             while (await rowsReader.ReadAsync(token).ConfigureAwait(false))
                 rows.Add([.. kept.Select((_, i) => rowsReader.IsDBNull(i) ? null : rowsReader.GetValue(i))]);
-            return GeocodeInputTable.Create(columns, rows);
+            return (columns, rows);
         }
 
         public static GeocodeInputTable ParseDelimited(IReadOnlyList<string> lines)
@@ -130,9 +248,7 @@ namespace DuckDBGeoparquet.Services
                     columns.Add(new($"Column{i + 1}"));
                 return GeocodeInputTable.Create(columns, rows);
             }
-            // No header: use the first column that reads like "123 Main St".
-            int address = Array.FindIndex(first, c => Regex.IsMatch(c, @"^\s*\d+\S*\s+\S*\p{L}"));
-            return GeocodeInputTable.CreateWithoutHeader(Cells(records, delimiter), Math.Max(address, 0));
+            return GeocodeInputTable.CreateWithoutHeader(Cells(records, delimiter), GeocodeInputTable.FindAddressCell(first));
         }
 
         private static List<object[]> Cells(IEnumerable<string> records, char delimiter) =>
