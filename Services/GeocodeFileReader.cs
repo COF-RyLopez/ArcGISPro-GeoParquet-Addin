@@ -46,7 +46,7 @@ namespace DuckDBGeoparquet.Services
                 case ".xls":
                     throw new InvalidOperationException("Old Excel files (.xls) can't be read. Open the file in Excel and save it as .xlsx.");
                 case ".gdb" or ".xlsx" or ".gpkg" or ".dbf":
-                    return await ReadWithSpatialAsync(connection, file, table, token).ConfigureAwait(false);
+                    return await ReadWithSpatialAsync(connection, file, table, path[file.Length..].Contains('$'), token).ConfigureAwait(false);
                 case ".csv" or ".txt" or ".tsv" or ".tab":
                     return ParseDelimited(await File.ReadAllLinesAsync(file, token).ConfigureAwait(false));
                 default:
@@ -55,7 +55,7 @@ namespace DuckDBGeoparquet.Services
             }
         }
 
-        private static async Task<GeocodeInputTable> ReadWithSpatialAsync(DuckDBConnection connection, string file, string table, CancellationToken token)
+        private static async Task<GeocodeInputTable> ReadWithSpatialAsync(DuckDBConnection connection, string file, string table, bool namesSheet, CancellationToken token)
         {
             string source = GeoParquetSql.EscapeSqlLiteral(file.Replace('\\', '/'));
             string name = Path.GetFileName(file);
@@ -80,8 +80,9 @@ namespace DuckDBGeoparquet.Services
             {
                 // st_read crashes the whole process when it is asked for a table that isn't there,
                 // for example a named range, which Pro lists beside a workbook's sheets.
-                string found = tables.Select(t => t.Name).FirstOrDefault(n => n == table)
-                    ?? tables.Select(t => t.Name).FirstOrDefault(n => string.Equals(SheetKey(n), SheetKey(table), StringComparison.OrdinalIgnoreCase));
+                var names = tables.Select(t => t.Name).ToList();
+                string found = excel ? FindSheet(names, table, namesSheet)
+                    : names.FirstOrDefault(n => n == table) ?? names.FirstOrDefault(n => string.Equals(n, table, StringComparison.OrdinalIgnoreCase));
                 table = found ?? throw new InvalidOperationException(
                     $"{table} is not a {(excel ? "sheet" : "table")} that can be read in {name}. Pick one of these: {string.Join(", ", tables.Select(t => t.Name))}.");
                 return await ReadTableAsync(connection, source, table, excel, token).ConfigureAwait(false);
@@ -114,8 +115,39 @@ namespace DuckDBGeoparquet.Services
                 $"{file} has several tables with addresses: {string.Join(", ", usable.Select(nameOf))}. Open it in the browse window and pick one.")
         };
 
-        /// <summary>Pro shows some characters of a sheet name, such as a period, as # or _.</summary>
-        private static string SheetKey(string name) => Regex.Replace(name, @"[.!#_]", "_");
+        /// <summary>
+        /// The sheet that <paramref name="picked"/> stands for, or null when none or several fit.
+        /// ArcGIS Pro turns a sheet name into a table name: it adds $, puts quotes around a name
+        /// with a space or other special character, then writes each character a table name can't
+        /// hold as _ (or #), with a T in front if it would not start with a letter. The sheet
+        /// My Sites arrives as T_My_Sites$_. A name without $ is a named range, not a sheet.
+        /// </summary>
+        public static string FindSheet(IReadOnlyList<string> sheets, string picked, bool namesSheet = true)
+        {
+            string exact = sheets.FirstOrDefault(s => s == picked)
+                ?? sheets.FirstOrDefault(s => string.Equals(s, picked, StringComparison.OrdinalIgnoreCase));
+            if (exact != null || !namesSheet) return exact;
+
+            string wanted = picked.TrimEnd('$');
+            var fits = sheets.Where(s => WrittenNames(s).Any(w => Stands(wanted, w))).ToList();
+            // My_Sites needs no quotes, so beside My Sites it is not the one that arrived with them.
+            if (fits.Count > 1) fits.RemoveAll(s => Regex.IsMatch(s, "^[A-Za-z][A-Za-z0-9_]*$"));
+            return fits.Count == 1 ? fits[0] : null;
+        }
+
+        private static IEnumerable<string> WrittenNames(string sheet)
+        {
+            foreach (string name in new[] { sheet, $"'{sheet}$'", $"'{sheet.Replace("'", "''")}$'" })
+            {
+                yield return name;
+                if (!char.IsLetter(name[0])) yield return "T" + name;
+            }
+        }
+
+        private static bool Stands(string written, string original) =>
+            written.Length == original.Length && written.Zip(original).All(c =>
+                char.ToUpperInvariant(c.First) == char.ToUpperInvariant(c.Second) ||
+                (c.First is '_' or '#' && !char.IsAsciiLetterOrDigit(c.Second)));
 
         private static async Task<GeocodeInputTable> ReadTableAsync(DuckDBConnection connection, string source, string table, bool excel, CancellationToken token)
         {
