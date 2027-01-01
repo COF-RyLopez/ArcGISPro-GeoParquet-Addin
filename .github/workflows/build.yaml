@@ -87,6 +87,9 @@ jobs:
         DOTNET_ROLL_FORWARD: LatestMajor
       run: dotnet test DuckDBGeoparquet.Tests/DuckDBGeoparquet.Tests.csproj -c Release --nologo --no-build
 
+    - name: Test the ArcGIS Online description update
+      run: python -m unittest discover -s .github/workflows -p "test_*.py"
+
     - name: Test the add-in signature check
       shell: powershell
       run: |
@@ -218,65 +221,6 @@ jobs:
       if: startsWith(github.ref, 'refs/tags/v') && !contains(github.ref, '-dev')
       run: pip install arcgis
     
-    - name: Generate AGOL description
-      if: startsWith(github.ref, 'refs/tags/v') && !contains(github.ref, '-dev')
-      id: generate_description
-      shell: bash
-      run: |
-        set +e  # Don't exit on errors for this step
-        VERSION=${GITHUB_REF#refs/tags/v}
-        
-        # Get all tags sorted by version, find the one before current
-        # Get current tag name
-        CURRENT_TAG=$(git describe --tags --exact-match HEAD 2>/dev/null || echo "")
-        
-        # Get previous tag (excluding -dev and -test tags)
-        PREV_TAG=$(git tag --sort=-version:refname | grep -E "^v[0-9]+\.[0-9]+\.[0-9]+$" | grep -v "$CURRENT_TAG" | head -1 || echo "")
-        
-        # Get commits - handle errors gracefully, filter out CI/CD noise and technical commits
-        COMMITS=""
-        if [ -z "$PREV_TAG" ]; then
-          # If no previous tag, get last 10 commits
-          COMMITS=$(git log --oneline --pretty=format:"%s" -10 2>/dev/null || echo "")
-        else
-          # Get commits since previous release (excluding merge commits, version bumps, debug, and CI/CD commits)
-          # Filter out: version bumps, CI/CD, workflow fixes, technical improvements, regex, metadata, description updates
-          COMMITS=$(git log ${PREV_TAG}..HEAD --oneline --pretty=format:"%s" --no-merges 2>/dev/null | \
-            grep -v -iE "(bump version|version to|chore:.*version|debug:|fix:.*workflow|feat:.*workflow|ci:|skip ci|\[skip ci\]|\[ci skip\]|regex|metadata|description|AGOL|publish|separate file|improve.*update|update.*reliability)" | \
-            grep -v -iE "(fix:.*description|fix:.*AGOL|improve.*AGOL|improve.*description|separate.*upload)" | \
-            head -3 || echo "")
-        fi
-        
-        # Build a clean version line with meaningful, user-facing improvements
-        VERSION_LINE="Latest Version: v${VERSION}"
-        if [ -n "$COMMITS" ] && [ "$COMMITS" != "" ]; then
-          # Extract meaningful improvements (remove prefixes, make user-friendly, filter technical terms)
-          # Capitalize first letter and make it readable
-          IMPROVEMENTS=$(echo "$COMMITS" | \
-            sed 's/^fix: //' | sed 's/^feat: //' | sed 's/^chore: //' | \
-            sed 's/^docs: //' | sed 's/^refactor: //' | \
-            grep -v -iE "(regex|metadata|description|AGOL|publish|workflow|ci|separate|upload|reliability|improve.*update)" | \
-            head -2 | \
-            sed 's/^\(.\)/\U\1/' | \
-            sed 's/$/./' | \
-            tr '\n' ' ' | sed 's/  */ /g' | sed 's/\. /\. /g')
-          
-          if [ -n "$IMPROVEMENTS" ] && [ "$IMPROVEMENTS" != "" ]; then
-            # Format as clean text with proper capitalization
-            VERSION_LINE="${VERSION_LINE} - ${IMPROVEMENTS}"
-          fi
-        fi
-        
-        # Build description - only the version line to update existing description
-        {
-          echo 'DESCRIPTION<<EOF'
-          echo "$VERSION_LINE"
-          echo 'EOF'
-        } >> $GITHUB_OUTPUT
-        
-        echo "Generated description for v${VERSION}"
-        set -e  # Re-enable error exit
-    
     - name: Find add-in file
       if: startsWith(github.ref, 'refs/tags/v') && !contains(github.ref, '-dev')
       id: find_addin
@@ -312,7 +256,7 @@ jobs:
         echo "AGOL target: ${PORTAL_URL}/home/item.html?id=${ITEM_ID}"
         
         # Determine authentication method and build Python command
-        # Note: Description updates disabled - just uploading the file
+        # In the item description, only the number after "Latest version:" changes.
         if [ -n "$AGOL_CLIENT_ID" ] && [ -n "$AGOL_CLIENT_SECRET" ]; then
           echo "✅ Using OAuth2 token authentication"
           python ./.github/workflows/publish-agol.py \
@@ -320,6 +264,7 @@ jobs:
             --client-id "$AGOL_CLIENT_ID" \
             --client-secret "$AGOL_CLIENT_SECRET" \
             --addin-file "$ADDIN_FILE" \
+            --version "$VERSION" \
             --item-id "$ITEM_ID" \
             --portal-url "$PORTAL_URL" \
             ${AGOL_TITLE:+--title "$AGOL_TITLE"} \
@@ -331,6 +276,7 @@ jobs:
             --username "$AGOL_USERNAME" \
             --password "$AGOL_PASSWORD" \
             --addin-file "$ADDIN_FILE" \
+            --version "$VERSION" \
             --item-id "$ITEM_ID" \
             --portal-url "$PORTAL_URL" \
             ${AGOL_TITLE:+--title "$AGOL_TITLE"} \
@@ -341,6 +287,7 @@ jobs:
           exit 0
         fi
       env:
+        VERSION: ${{ steps.get_version.outputs.VERSION }}
         AGOL_CLIENT_ID: ${{ secrets.AGOL_CLIENT_ID }}
         AGOL_CLIENT_SECRET: ${{ secrets.AGOL_CLIENT_SECRET }}
         AGOL_USERNAME: ${{ secrets.AGOL_USERNAME }}
@@ -348,7 +295,6 @@ jobs:
         AGOL_ITEM_ID: ${{ secrets.AGOL_ITEM_ID }}
         AGOL_PORTAL_URL: ${{ secrets.AGOL_PORTAL_URL }}
         AGOL_TITLE: ${{ secrets.AGOL_TITLE }}
-        AGOL_DESCRIPTION: ${{ secrets.AGOL_DESCRIPTION }}
         AGOL_TAGS: ${{ secrets.AGOL_TAGS }}
 
     - name: Find locator package artifact (optional)

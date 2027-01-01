@@ -3,13 +3,15 @@
 Publishes ArcGIS Pro add-in to ArcGIS Online using arcgis-python-api.
 
 Uploads the .esriAddInX file and optionally updates metadata (title,
-description version line, tags) on the existing AGOL item.
+version number in the description, tags) on the existing AGOL item.
 """
 
 import os
 import sys
 import argparse
 from pathlib import Path
+
+from agol_description import set_latest_version
 
 if sys.platform == "win32":
     if hasattr(sys.stdout, 'reconfigure'):
@@ -24,22 +26,6 @@ try:
 except ImportError:
     print("ERROR: arcgis-python-api is not installed. Install with: pip install arcgis")
     sys.exit(1)
-
-
-def update_version_line(current_description: str, new_version_line: str) -> str:
-    """Replace the 'Latest Version:' line in the description, or prepend it."""
-    lines = (current_description or "").split('\n')
-    updated = []
-    replaced = False
-    for line in lines:
-        if line.strip().startswith('Latest Version:'):
-            updated.append(new_version_line)
-            replaced = True
-        else:
-            updated.append(line)
-    if not replaced:
-        return new_version_line + "\n\n" + (current_description or "")
-    return '\n'.join(updated)
 
 
 def main():
@@ -61,7 +47,7 @@ def main():
     parser.add_argument("--username", help="Portal username (for username auth)")
     parser.add_argument("--password", help="Portal password (for username auth)")
     parser.add_argument("--title", help="Item title (optional)")
-    parser.add_argument("--description", help="Description or 'Latest Version: ...' line (optional)")
+    parser.add_argument("--version", help="Version to show after 'Latest version:' in the description (optional)")
     parser.add_argument("--tags", help="Comma-separated tags (optional)")
 
     args = parser.parse_args()
@@ -107,11 +93,12 @@ def main():
         metadata = {}
         if args.title:
             metadata["title"] = args.title
-        if args.description:
-            if args.description.startswith("Latest Version:"):
-                metadata["description"] = update_version_line(item.description, args.description.strip())
-            else:
-                metadata["description"] = args.description
+        if args.version:
+            description = set_latest_version(item.description, args.version)
+            if description is None:
+                print("::warning::The ArcGIS Online description needs exactly one 'Latest version: vX.Y.Z', so its text was not changed.")
+            elif description != item.description:
+                metadata["description"] = description
         if args.tags:
             metadata["tags"] = [t.strip() for t in args.tags.split(",")]
 
@@ -126,7 +113,7 @@ def main():
         if metadata:
             print(f"[META] Updating: {', '.join(metadata.keys())}...")
             if not item.update(item_properties=metadata):
-                print("WARNING: metadata update returned False")
+                print("::warning::ArcGIS Online did not accept the item text update. The file upload is separate.")
             else:
                 print("[OK]   Metadata updated")
 

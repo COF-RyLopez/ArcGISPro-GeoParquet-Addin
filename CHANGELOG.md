@@ -69,6 +69,7 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 - **One ArcGIS locator for addresses and places**, built with Esri's documented role fields. **Save locator…** saves a `.loc` copy or a `.gcpk` package. **Rebuild** is gone; **Build locator** always builds from the newest downloads.
 
 ### Added (developer tooling)
+- **Releases update the version on the ArcGIS Online page.** Only the number after "Latest version:" in the item description changes; the rest of the text stays as written. If the page doesn't have exactly one such number, its text is left alone and the release run shows a warning.
 - **Static ribbon and pane checks** (`AddinContractTests`, any OS): every DAML `className` has a class, every `refID` resolves, every button or tool is reachable, ribbon buttons have distinct captions and icons (current shared Overture icons are listed as known debt), keytips are unique, ribbon images ship in light and dark themes, and every XAML `Command` binding exists on its view model.
 - Esri developer documentation MCP server in `.mcp.json`, `.github/copilot-instructions.md`, the `daml-contract-check` and `pro-addin-ui-test` skills, and the full Windows click-through in `docs/testing/windows-ui-test.md`.
 
