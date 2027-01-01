@@ -68,6 +68,7 @@ jobs:
         fi
         python ./.github/workflows/publish-agol.py "${AUTH[@]}" \
           --addin-file "$ADDIN_FILE" \
+          --version "${TAG#v}" \
           --item-id "${AGOL_ITEM_ID:-8293d1220b7848848ce316b4fa3263b5}" \
           --portal-url "${AGOL_PORTAL_URL:-https://cofgisonline.maps.arcgis.com}" \
           ${AGOL_TITLE:+--title "$AGOL_TITLE"} \
