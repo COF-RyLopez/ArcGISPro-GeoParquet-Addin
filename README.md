@@ -27,7 +27,7 @@ Watch the add-in in action loading Overture Maps data with incredible performanc
 
 ## Requirements
 
-- **ArcGIS Pro**: Version 3.5 or later (3.x). Release v0.9.1 needs ArcGIS Pro 3.7 or later.
+- **ArcGIS Pro**: Version 3.5 or later (3.x). Tested on 3.8; 3.5 to 3.7 should work but haven't been tested yet. Release v0.9.1 needs ArcGIS Pro 3.7 or later.
   - ArcGIS Pro 3.5 can't read ZSTD-compressed Parquet files, so the add-in saves SNAPPY files there. Column names in custom sources can be up to 32 characters long in 3.5 and 128 in later versions.
 - **Internet access** to download data
 - **Storage**: Minimum 4GB free disk space for temporary data
