@@ -27,7 +27,7 @@ Watch the add-in in action loading Overture Maps data with incredible performanc
 
 ## Requirements
 
-- **ArcGIS Pro**: Version 3.5 or later (3.x). Release v0.9.1 needs ArcGIS Pro 3.7 or later.
+- **ArcGIS Pro**: Version 3.5 or later (3.x). Tested on 3.8; 3.5 to 3.7 should work but haven't been tested yet. Release v0.9.1 needs ArcGIS Pro 3.7 or later.
   - ArcGIS Pro 3.5 can't read ZSTD-compressed Parquet files, so the add-in saves SNAPPY files there. Column names in custom sources can be up to 32 characters long in 3.5 and 128 in later versions.
 - **Internet access** to download data
 - **Storage**: Minimum 4GB free disk space for temporary data
@@ -164,10 +164,6 @@ A multifile feature connection (MFC) lets ArcGIS Pro treat many GeoParquet files
 ### Build NENA Data
 
 Pick a state and county, and the add-in builds its NENA NG9-1-1 file geodatabase from the agencies' own web services (address points, roads, and PSAP, police, fire and EMS boundaries where they are published). It covers the states and provinces the [open-ng911-addresses](https://github.com/COF-RyLopez/open-ng911-addresses) pipeline has worked out; each one is a recipe file in `Nena/recipes` that holds the services and cleanup rules, not data. Fields only the agency can fill stay empty and are listed in the report beside the geodatabase, and unique IDs use a placeholder domain (`.unclaimed.invalid`) until the agency supplies its own. Check each source's licence, shown in the dialog, before sharing the result.
-
-### NENA File GDB
-
-Load a statewide NENA GeoPackage you already have into NENA's NG9-1-1 file geodatabase template.
 
 ### Advanced Features
 
